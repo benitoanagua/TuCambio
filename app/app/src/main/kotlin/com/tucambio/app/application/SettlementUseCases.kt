@@ -49,7 +49,20 @@ class SettlementUseCases(
         actor.require(Capability.LIQUIDAR)
         require(idempotencyKey.isNotBlank()) { "Se requiere clave de idempotencia" }
 
-        settlements.findPayoutByIdempotencyKey(idempotencyKey)?.let { return it }
+        settlements.findPayoutByIdempotencyKey(idempotencyKey)?.let { existing ->
+            require(
+                existing.operationId == operationId &&
+                    existing.amount == amount &&
+                    existing.paidAt == paidAt &&
+                    existing.reference == reference?.takeIf { it.isNotBlank() } &&
+                    existing.institution == institution?.takeIf { it.isNotBlank() } &&
+                    existing.registeredBy == actor.id &&
+                    existing.batchId == batchId
+            ) {
+                "La clave de idempotencia ya fue utilizada con otro contenido"
+            }
+            return existing
+        }
 
         val op = operations.operation(operationId) ?: error("Operación inexistente")
         require(op.status == OperationStatus.EN_LIQUIDACION) {

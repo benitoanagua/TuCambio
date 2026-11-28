@@ -58,7 +58,22 @@ class MovementUseCases(
         }
 
         idempotencyKey?.let { key ->
-            movements.findByIdempotencyKey(key)?.let { return it }
+            movements.findByIdempotencyKey(key)?.let { existing ->
+                require(
+                    existing.currencyCode == amount.currencyCode &&
+                        existing.amount == amount &&
+                        existing.direction == direction &&
+                        existing.effectiveAt == effectiveAt &&
+                        existing.institution == institution?.takeIf { it.isNotBlank() } &&
+                        existing.reference == reference?.takeIf { it.isNotBlank() } &&
+                        existing.accountLabel == accountLabel?.takeIf { it.isNotBlank() } &&
+                        existing.notes == notes?.takeIf { it.isNotBlank() } &&
+                        existing.createdBy == actor.id
+                ) {
+                    "La clave de idempotencia ya fue utilizada con otro contenido"
+                }
+                return existing
+            }
         }
 
         val movement = Movement(

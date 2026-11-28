@@ -290,6 +290,63 @@ class FlowTest {
         assertEquals(1, movements.movements().size)
     }
 
+
+    @Test
+    fun `clave idempotencia movimiento no acepta payload diferente`() = runTest {
+        seedCatalog()
+        val now = System.currentTimeMillis()
+        val first = movUC.registerMovement(
+            socio, "USD", Money.of("USD", "10"), MovementDirection.INGRESO,
+            now, "Banco A", "REF-A", null, "depósito", "same-key",
+        )
+
+        try {
+            movUC.registerMovement(
+                socio, "USD", Money.of("USD", "11"), MovementDirection.INGRESO,
+                now, "Banco A", "REF-A", null, "depósito", "same-key",
+            )
+            fail("una clave repetida con monto diferente debe rechazarse")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("otro contenido"))
+        }
+
+        assertEquals(first.id, movements.findByIdempotencyKey("same-key")?.id)
+        assertEquals(1, movements.movements().count { it.idempotencyKey == "same-key" })
+    }
+
+    @Test
+    fun `clave idempotencia liquidacion no acepta otro importe u operacion`() = runTest {
+        seedCatalog()
+        val op = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB", Money.of("USD", "10"))
+        opUC.submit(socio, op.id)
+        val source = movUC.registerMovement(
+            socio, "USD", Money.of("USD", "10"), MovementDirection.INGRESO,
+            System.currentTimeMillis(), null, null, null, null, "idempotent-payout-source",
+        )
+        movUC.associate(socio, source.id, op.id, MovementOperationRole.ORIGEN)
+        movUC.setVerification(operaciones, source.id, MovementStatus.CONFIRMADO)
+        opUC.approveForLiquidation(operaciones, op.id)
+        opUC.requestLiquidation(operaciones, op.id, "dst-1")
+
+        val operation = operations.operation(op.id)!!
+        val payout = settleUC.registerPayout(
+            operaciones, op.id, operation.finalTargetAmount!!, System.currentTimeMillis(),
+            "P-1", "Banco", "payout-same-key")
+
+        try {
+            settleUC.registerPayout(
+                operaciones, op.id, Money.of("BOB", "999"), System.currentTimeMillis(),
+                "P-1", "Banco", "payout-same-key")
+            fail("una clave repetida con importe distinto debe rechazarse")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("otro contenido"))
+        }
+
+        assertEquals(payout.id, settlements.findPayoutByIdempotencyKey("payout-same-key")?.id)
+        assertEquals(1, settleUC.payouts().count { it.idempotencyKey == "payout-same-key" })
+    }
+
     @Test
     fun `lote con error parcial no pierde operaciones`() = runTest {
         seedCatalog()
