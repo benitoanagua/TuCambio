@@ -11,6 +11,7 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
+import androidx.navigation.navDeepLink
 import com.tucambio.app.domain.model.UserProfile
 import com.tucambio.app.ui.screens.*
 import kotlinx.coroutines.launch
@@ -83,6 +84,7 @@ fun TuCambioApp(container: com.tucambio.app.di.AppContainer) {
                 composable(
                     "operation/{id}",
                     arguments = listOf(navArgument("id") { type = NavType.StringType }),
+                    deepLinks = listOf(navDeepLink { uriPattern = "tucambio://operation/{id}" }),
                 ) { entry ->
                     OperationDetailScreen(vm, entry.arguments?.getString("id") ?: "")
                 }
