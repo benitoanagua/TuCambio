@@ -1,5 +1,8 @@
 package com.tucambio.app.ui.screens
 
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
@@ -473,7 +476,9 @@ fun ReportsScreen(vm: AppViewModel) {
 @Composable
 fun EvidencesScreen(vm: AppViewModel) {
     val evidences by vm.evidences.collectAsStateWithLifecycle()
+    val evidenceFile by vm.evidenceFile.collectAsStateWithLifecycle()
     val profile by vm.profile.collectAsStateWithLifecycle()
+    var previewEvidenceId by remember { mutableStateOf<String?>(null) }
     val me = profile ?: return
 
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -490,6 +495,20 @@ fun EvidencesScreen(vm: AppViewModel) {
                     e.operationId?.let { Text("Op: ${it.take(13)}", style = MaterialTheme.typography.labelSmall) }
                     e.movementId?.let { Text("Mov: ${it.take(13)}", style = MaterialTheme.typography.labelSmall) }
                     e.reviewNote?.let { Text("Nota: $it", style = MaterialTheme.typography.bodySmall) }
+                    TextButton(onClick = {
+                        previewEvidenceId = e.id
+                        vm.loadEvidenceFile(e)
+                    }) { Text("Vista previa") }
+                    if (previewEvidenceId == e.id) {
+                        val bitmap = remember(evidenceFile, e.id) {
+                            evidenceFile?.let { bytes -> BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }
+                        }
+                        bitmap?.let {
+                            Image(it.asImageBitmap(), contentDescription = "Vista previa de evidencia",
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp))
+                        } ?: Text("Archivo almacenado localmente. La vista previa de este tipo de archivo no está disponible.",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
                     if (me.can(Capability.VERIFICAR)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             if (e.reviewStatus == EvidenceReviewStatus.PRESENTADA) {
