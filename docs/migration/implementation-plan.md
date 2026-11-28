@@ -15,33 +15,33 @@
 ## Fases y entregables
 
 ### Fase 0 — Hardening del núcleo (P0)
-- **PR-0.1:** ampliar tests de Money, ExchangeCalculator, tasa/snapshots; escalas 0–18, pares invertidos, división no exacta, sin tasa → incidencia, idempotencia.
-- **PR-0.2:** documentar comportamiento seguro ante políticas pendientes; ninguna comisión, redondeo o ajuste automático inventado; diferencia de monto → incidencia, sin modificar hechos originales.
+- **PR-0.1 (main):** tests monetarios ampliados, límites, pares invertidos, división no exacta y rechazo de tasa de otro par; idempotencia de movimiento/payout rechaza payload diferente.
+- **PR-0.2 (main):** comportamiento seguro documentado; tests confirman diferencia → incidencia y preservación del monto solicitado y movimiento externo.
 
 ### Fase 1 — Destinos, QR textual y permisos locales (P1)
-- **PR-1.1:** completar CRUD de Destination, validar moneda de liquidación y ofrecer selector de destino.
-- **PR-1.2:** matriz de permisos por Role y pruebas negativas.
-- **PR-1.3:** perfiles locales/seed; cuatro roles utilizables offline.
+- **PR-1.1 (main):** CRUD Destination, validación de moneda habilitada, selector de liquidación y QR bitmap desde qrPayload.
+- **PR-1.2 (main):** matriz de permisos por Role y pruebas negativas.
+- **PR-1.3 (main):** cuatro perfiles locales (ADMIN/OPERACIONES/TASAS/SOCIO) disponibles offline; CRUD de usuarios/invitaciones queda fuera de la fase offline.
 
 ### Fase 2 — Liquidación avanzada y caja (P1)
 - **PR-2.1:** reintentos y errores parciales de lote (base existente; hardening).
-- **PR-2.2:** arqueo y cierre con saldos por moneda; ajuste con movimiento de contrapartida y snapshot de cierre.
+- **PR-2.2 (main):** arqueo/cierre con saldos por moneda; ajuste con movimiento de contrapartida y test de snapshot.
 
 ### Fase 3 — Captura y evidencias (P2)
-- **PR-3.1:** fecha/hora editable, preview y edición de monto/fecha antes de verificación; archivo persistido.
-- **PR-3.2 (opcional):** OCR on-device/servicio; solo sugerencia, nunca auto-confirmación.
-- **PR-3.3 (opcional):** QR bitmap a partir de qrPayload.
+- **PR-3.1 (main):** archivo persistido y preview; monto/fecha efectivos editables solo mientras el movimiento está DECLARADO.
+- **PR-3.2 (main):** OCR on-device bundled; texto editable como sugerencia, nunca auto-confirmación.
+- **PR-3.3 (main):** QR bitmap generado localmente desde qrPayload.
 
 ### Fase 4 — Reportes, notificaciones y pulido (P2/P3)
-- **PR-4.1:** filtros de historial y export CSV offline.
-- **PR-4.2:** notificaciones locales y recordatorios básicos de liquidación pendiente mediante WorkManager, sin FCM.
-- **PR-4.3 (opcional):** deep links internos.
+- **PR-4.1 (main):** filtros de moneda/rango temporal y export CSV offline para operaciones, movimientos, pagos e incidencias.
+- **PR-4.2 (main):** recordatorio único por operación con ≥24 h en liquidación mediante WorkManager, en la bandeja local y sin FCM.
+- **PR-4.3 (main):** deep link interno tucambio://operation/{id}.
 
 ### Fase 5 — Preparación de sincronización (futuro)
 - **PR-5.1:** puertos de repositorio listos para adaptador remoto; sin sync real.
 - **PR-5.2:** Supabase JWT como adaptador, después de decisión de producto.
 
-## Orden recomendado
+## Estado de integración (2026-11-28)\n\nLos cambios anteriores se están integrando directamente en `main`. El workflow `android-app-ci` se añadió para ejecutar `:app:testDebugUnitTest` y `:app:assembleDebug`; considerar los cambios validados solo cuando el run más reciente termine en success.\n\n## Orden recomendado
 PR-0.1 → PR-0.2 → PR-1.1 → PR-1.2 → PR-1.3 → PR-2.1 → PR-2.2 → PR-3.1 → decisiones OCR/QR → PR-4.x.
 
 ## Integración y aceptación
@@ -52,8 +52,7 @@ PR-0.1 → PR-0.2 → PR-1.1 → PR-1.2 → PR-1.3 → PR-2.1 → PR-2.2 → PR-
 
 ## Decisiones que no se deben asumir
 - Políticas P01–P22 (diferencias, comisiones, límites, tasas especiales, cancelaciones y devoluciones).
-- Alcance de QR bitmap/image cards.
-- OCR.
+- Image cards/compartir WhatsApp.
 - Auth de producción y multi-tenant UI.
 - Export adicional PDF, widgets y prioridad de negocio.
 - Mapeo de roles origen → roles/capacidades TuCambio.
