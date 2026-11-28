@@ -1,5 +1,14 @@
 package com.tucambio.app.ui.screens
 
+import android.content.Context
+import android.content.Intent
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.net.Uri
+import androidx.core.content.FileProvider
+import androidx.compose.ui.platform.LocalContext
+import java.io.File
+import java.io.FileOutputStream
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.Image
@@ -373,6 +382,7 @@ private fun DestinationsAdmin(vm: AppViewModel) {
     val destinations by vm.destinations.collectAsStateWithLifecycle()
     val currencies by vm.currencies.collectAsStateWithLifecycle()
     val me = vm.profile.collectAsStateWithLifecycle().value ?: return
+    val context = LocalContext.current
     var editing by remember { mutableStateOf<Destination?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var label by remember { mutableStateOf("") }
@@ -424,6 +434,17 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                     d.walletAddress?.let { Text("Billetera: $it", style = MaterialTheme.typography.bodySmall) }
                     d.qrPayload?.let { Text("QR: $it", style = MaterialTheme.typography.bodySmall) }
                     d.qrPayload?.takeIf { it.isNotBlank() }?.let { DestinationQrPreview(it) }
+                    TextButton(onClick = {
+                        runCatching {
+                            val imageUri = createDestinationShareCard(context, d)
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "image/png"
+                                putExtra(Intent.EXTRA_STREAM, imageUri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            context.startActivity(Intent.createChooser(shareIntent, "Compartir destino"))
+                        }.onFailure { vm.notify("No se pudo compartir: \${it.message}") }
+                    }) { Text("Compartir tarjeta") }
                     TextButton(onClick = { openEditor(d) }) { Text("Editar") }
                 }
             }
@@ -501,20 +522,20 @@ private fun DestinationsAdmin(vm: AppViewModel) {
 }
 
 
+private fun generateQrBitmap(payload: String, size: Int): Bitmap {
+    val matrix = MultiFormatWriter().encode(payload, BarcodeFormat.QR_CODE, size, size)
+    return Bitmap.createBitmap(matrix.width, matrix.height, Bitmap.Config.ARGB_8888).apply {
+        for (x in 0 until matrix.width) {
+            for (y in 0 until matrix.height) {
+                setPixel(x, y, if (matrix[x, y]) AndroidColor.BLACK else AndroidColor.WHITE)
+            }
+        }
+    }
+}
+
 @Composable
 private fun DestinationQrPreview(payload: String) {
-    val bitmap = remember(payload) {
-        runCatching {
-            val matrix = MultiFormatWriter().encode(payload, BarcodeFormat.QR_CODE, 320, 320)
-            Bitmap.createBitmap(matrix.width, matrix.height, Bitmap.Config.ARGB_8888).apply {
-                for (x in 0 until matrix.width) {
-                    for (y in 0 until matrix.height) {
-                        setPixel(x, y, if (matrix[x, y]) AndroidColor.BLACK else AndroidColor.WHITE)
-                    }
-                }
-            }
-        }.getOrNull()
-    }
+    val bitmap = remember(payload) { runCatching { generateQrBitmap(payload, 320) }.getOrNull() }
     bitmap?.let {
         Image(
             bitmap = it.asImageBitmap(),
@@ -523,6 +544,39 @@ private fun DestinationQrPreview(payload: String) {
         )
     }
 }
+
+private fun createDestinationShareCard(context: Context, destination: Destination): Uri {
+    val payload = destination.qrPayload?.takeIf { it.isNotBlank() }
+        ?: destination.walletAddress?.takeIf { it.isNotBlank() }
+        ?: destination.accountNumber?.takeIf { it.isNotBlank() }
+        ?: error("El destino no tiene datos para generar QR")
+    val card = Bitmap.createBitmap(720, 900, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(card)
+    canvas.drawColor(AndroidColor.WHITE)
+    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AndroidColor.BLACK
+        textSize = 42f
+        isFakeBoldText = true
+    }
+    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AndroidColor.DKGRAY
+        textSize = 30f
+    }
+    canvas.drawText(destination.label.take(28), 48f, 80f, titlePaint)
+    canvas.drawText(destination.institution.take(34), 48f, 132f, bodyPaint)
+    canvas.drawText("Moneda: " + destination.currencyCode, 48f, 180f, bodyPaint)
+    destination.accountHolder?.let { canvas.drawText("Titular: " + it.take(28), 48f, 222f, bodyPaint) }
+    val qr = generateQrBitmap(payload, 420)
+    canvas.drawBitmap(qr, 150f, 270f, Paint(Paint.ANTI_ALIAS_FLAG))
+    destination.accountNumber?.let { canvas.drawText("Cuenta: " + it.take(30), 48f, 760f, bodyPaint) }
+    destination.walletAddress?.let { canvas.drawText("Billetera: " + it.take(30), 48f, 810f, bodyPaint) }
+    canvas.drawText("TuCambio", 48f, 860f, bodyPaint)
+    val directory = File(context.cacheDir, "share").apply { mkdirs() }
+    val file = File(directory, "destination-" + destination.id + ".png")
+    FileOutputStream(file).use { card.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    return FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+}
+
 
 @Composable
 private fun SettingsAdmin(vm: AppViewModel) {
