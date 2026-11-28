@@ -267,10 +267,9 @@ class SettlementUseCases(
                     operationId = op.id,
                     amount = amount,
                     paidAt = previousPayout?.paidAt ?: System.currentTimeMillis(),
-                    reference = previousPayout?.reference ?: "LOTE-${batch.id.take(8)}",
-                    institution = previousPayout?.institution ?: op.destinationSnapshot?.let {
-                        Destination.parseSnapshot(it)["institution"]
-                    },
+                    reference = previousPayout?.let { it.reference } ?: "LOTE-${batch.id.take(8)}",
+                    institution = if (previousPayout != null) previousPayout.institution
+                    else op.destinationSnapshot?.let { Destination.parseSnapshot(it)["institution"] },
                     idempotencyKey = item.idempotencyKey,
                     batchId = batch.id,
                 )
