@@ -10,6 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.tucambio.app.ui.TuCambioApp
+import com.tucambio.app.work.SettlementReminderScheduler
 
 class MainActivity : ComponentActivity() {
     private var deepLinkUri by mutableStateOf<Uri?>(null)
@@ -25,6 +26,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         deepLinkUri = intent.data
         val container = (application as TuCambioApplication).container
+        SettlementReminderScheduler.schedule(this)
         setContent {
             TuCambioApp(container = container, initialDeepLink = deepLinkUri)
         }
