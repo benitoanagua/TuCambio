@@ -1,5 +1,8 @@
 package com.tucambio.app.domain.model
 
+import java.time.Instant
+import java.time.ZoneId
+
 /**
  * Configuración por par: habilitación por dirección e intervalo de tasa.
  * La disponibilidad se evalúa por dimensión (spec §28): moneda activa,
@@ -14,7 +17,34 @@ data class PairConfiguration(
     /** Límites opcionales por operación (P05–P08 pendientes: null = sin límite configurado). */
     val minOperationAmount: Money? = null,
     val maxOperationAmount: Money? = null,
-)
+    /** Ventana diaria de depósitos, opcional. null/null significa sin restricción horaria. */
+    val depositWindowStartMinute: Int? = null,
+    val depositWindowEndMinute: Int? = null,
+    val depositWindowTimeZone: String? = null,
+) {
+    init {
+        require((depositWindowStartMinute == null) == (depositWindowEndMinute == null)) {
+            "La ventana requiere hora inicial y final"
+        }
+        require(depositWindowStartMinute == null || depositWindowStartMinute in 0..1439) {
+            "Minuto inicial fuera de rango"
+        }
+        require(depositWindowEndMinute == null || depositWindowEndMinute in 0..1439) {
+            "Minuto final fuera de rango"
+        }
+        depositWindowTimeZone?.takeIf { it.isNotBlank() }?.let { ZoneId.of(it) }
+    }
+
+    fun isWithinDepositWindow(instant: Long): Boolean {
+        val start = depositWindowStartMinute ?: return true
+        val end = depositWindowEndMinute ?: return true
+        val zone = ZoneId.of(depositWindowTimeZone?.takeIf { it.isNotBlank() } ?: ZoneId.systemDefault().id)
+        val local = Instant.ofEpochMilli(instant).atZone(zone)
+        val minute = local.hour * 60 + local.minute
+        return if (start <= end) minute >= start && minute < end
+        else minute >= start || minute < end
+    }
+}
 
 /** Configuración global de la aplicación local. */
 data class AppSettings(
