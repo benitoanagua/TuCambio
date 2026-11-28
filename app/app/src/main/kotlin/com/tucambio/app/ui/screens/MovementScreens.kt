@@ -164,6 +164,9 @@ fun MovementDetailScreen(vm: AppViewModel, movementId: String, onOpenOperation: 
     var showAssociate by remember { mutableStateOf(false) }
     var selectedOp by remember { mutableStateOf<String?>(null) }
     var selectedRole by remember { mutableStateOf(MovementOperationRole.ORIGEN) }
+    var showEditDeclared by remember { mutableStateOf(false) }
+    var editAmount by remember(m.id) { mutableStateOf(m.amount.toPlainString()) }
+    var editEffectiveAt by remember(m.id) { mutableStateOf(m.effectiveAt.toString()) }
 
     val candidates = operations.filter { op ->
         !op.isTerminal && when (selectedRole) {
@@ -199,6 +202,9 @@ fun MovementDetailScreen(vm: AppViewModel, movementId: String, onOpenOperation: 
 
         item {
             SectionCard("Acciones") {
+                if (me.can(Capability.OPERAR) && m.status == MovementStatus.DECLARADO && m.verifiedAt == null) {
+                    OutlinedButton(onClick = { showEditDeclared = true }) { Text("Editar monto/fecha") }
+                }
                 if (me.can(Capability.OPERAR)) {
                     if (m.operationId == null && m.status != MovementStatus.CONFIRMADO) {
                         Button(onClick = { showAssociate = true }) { Text("Asociar a operación") }
@@ -222,6 +228,39 @@ fun MovementDetailScreen(vm: AppViewModel, movementId: String, onOpenOperation: 
                 m.operationId?.let {
                     TextButton(onClick = { onOpenOperation(it) }) { Text("Ver operación") }
                 }
+            }
+        }
+
+
+        if (showEditDeclared) {
+            item {
+                AlertDialog(
+                    onDismissRequest = { showEditDeclared = false },
+                    title = { Text("Editar declaración") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(editAmount, { editAmount = it },
+                                label = { Text("Monto en \${m.currencyCode}") }, singleLine = true)
+                            OutlinedTextField(editEffectiveAt, { editEffectiveAt = it.filter(Char::isDigit) },
+                                label = { Text("Fecha efectiva (epoch ms)") }, singleLine = true)
+                            Text("Solo se permite antes de confirmar el movimiento.",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(
+                            enabled = Money.parseOrNull(m.currencyCode, editAmount) != null &&
+                                editEffectiveAt.toLongOrNull() != null,
+                            onClick = {
+                                val amount = Money.parseOrNull(m.currencyCode, editAmount) ?: return@TextButton
+                                val effectiveAt = editEffectiveAt.toLongOrNull() ?: return@TextButton
+                                vm.run { movUC.editDeclaredMovement(me, m.id, amount, effectiveAt) }
+                                showEditDeclared = false
+                            },
+                        ) { Text("Guardar") }
+                    },
+                    dismissButton = { TextButton(onClick = { showEditDeclared = false }) { Text("Cancelar") } },
+                )
             }
         }
 
