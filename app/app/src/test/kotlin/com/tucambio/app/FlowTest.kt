@@ -225,6 +225,39 @@ class FlowTest {
         assertNotNull("debió registrarse incidencia SIN_TASA_APLICABLE", inc)
     }
 
+
+    @Test
+    fun depositOutsideConfiguredWindowCreatesIncidenceWithoutApplyingRate() = runTest {
+        seedCatalog()
+        val now = System.currentTimeMillis()
+        val utc = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.of("UTC"))
+        val currentMinute = utc.hour * 60 + utc.minute
+        val start = (currentMinute + 3) % 1440
+        val end = (currentMinute + 4) % 1440
+        catalog.upsertPairConfiguration(PairConfiguration(
+            pairId = "pair-usd-bob",
+            depositWindowStartMinute = start,
+            depositWindowEndMinute = end,
+            depositWindowTimeZone = "UTC",
+        ))
+        val op = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB", Money.of("USD", "100"),
+        )
+        opUC.submit(socio, op.id)
+        val movement = movUC.registerMovement(
+            socio, "USD", Money.of("USD", "100"), MovementDirection.INGRESO,
+            now, null, null, null, null, "outside-deposit-window",
+        )
+        movUC.associate(socio, movement.id, op.id, MovementOperationRole.ORIGEN)
+        movUC.setVerification(operaciones, movement.id, MovementStatus.CONFIRMADO)
+
+        val updated = operations.operation(op.id)!!
+        assertNull(updated.appliedRateId)
+        assertNotNull(incidences.incidences().firstOrNull {
+            it.entityId == op.id && it.type == IncidenceType.FUERA_VENTANA_DEPOSITO
+        })
+    }
+
     @Test
     fun `diferencia de monto genera incidencia sin ajustar`() = runTest {
         seedCatalog()
