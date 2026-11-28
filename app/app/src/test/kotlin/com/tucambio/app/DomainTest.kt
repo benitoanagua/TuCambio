@@ -6,6 +6,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.Instant
 
 class MoneyTest {
 
@@ -359,3 +360,32 @@ class CurrencyPairTest {
         } catch (e: IllegalArgumentException) { }
     }
 }
+
+
+class DepositWindowTest {
+    @Test
+    fun configuredWindowUsesTimezoneAndHalfOpenBounds() {
+        val window = PairConfiguration(
+            pairId = "pair-window",
+            depositWindowStartMinute = 9 * 60,
+            depositWindowEndMinute = 17 * 60,
+            depositWindowTimeZone = "UTC",
+        )
+        assertTrue(window.isWithinDepositWindow(Instant.parse("2026-11-28T12:30:00Z").toEpochMilli()))
+        assertFalse(window.isWithinDepositWindow(Instant.parse("2026-11-28T17:00:00Z").toEpochMilli()))
+    }
+
+    @Test
+    fun overnightWindowAndUnrestrictedDefaultsWork() {
+        val overnight = PairConfiguration(
+            pairId = "pair-night",
+            depositWindowStartMinute = 22 * 60,
+            depositWindowEndMinute = 6 * 60,
+            depositWindowTimeZone = "UTC",
+        )
+        assertTrue(overnight.isWithinDepositWindow(Instant.parse("2026-11-28T02:00:00Z").toEpochMilli()))
+        assertFalse(overnight.isWithinDepositWindow(Instant.parse("2026-11-28T12:00:00Z").toEpochMilli()))
+        assertTrue(PairConfiguration(pairId = "pair-open").isWithinDepositWindow(0))
+    }
+}
+
