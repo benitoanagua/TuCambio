@@ -36,6 +36,9 @@ data class PairConfigurationEntity(
     /** "CODE=amount" o null. */
     val minAmount: String?,
     val maxAmount: String?,
+    val depositWindowStartMinute: Int?,
+    val depositWindowEndMinute: Int?,
+    val depositWindowTimeZone: String?,
 )
 
 @Entity(tableName = "app_settings")
