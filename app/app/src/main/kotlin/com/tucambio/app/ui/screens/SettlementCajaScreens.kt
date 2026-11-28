@@ -1,5 +1,8 @@
 package com.tucambio.app.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -343,37 +346,120 @@ fun ReportsScreen(vm: AppViewModel) {
     }
     val incidences by vm.incidences.collectAsStateWithLifecycle()
     var tab by remember { mutableStateOf(0) }
-    val tabs = listOf("Operaciones", "Movimientos", "Pagos", "Incidencias")
+    var currencyFilter by remember { mutableStateOf("") }
+    var fromRaw by remember { mutableStateOf("") }
+    var toRaw by remember { mutableStateOf("") }
+    var csvToExport by remember { mutableStateOf("") }
+    val context = LocalContext.current
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
+                    it.write(csvToExport)
+                } ?: error("No se pudo abrir el archivo de destino")
+            }.onSuccess { vm.notify("CSV exportado") }
+                .onFailure { vm.notify("No se pudo exportar: ${it.message}") }
+        }
+    }
+
+    val from = fromRaw.toLongOrNull()
+    val to = toRaw.toLongOrNull()
+    fun inRange(timestamp: Long) = (from == null || timestamp >= from) && (to == null || timestamp <= to)
+    val currency = currencyFilter.trim().uppercase().ifBlank { null }
+    val filteredOperations = operations.filter {
+        inRange(it.createdAt) && (currency == null || currency == it.sourceCurrencyCode || currency == it.targetCurrencyCode)
+    }
+    val filteredMovements = movements.filter {
+        inRange(it.effectiveAt) && (currency == null || currency == it.currencyCode)
+    }
+    val filteredPayouts = payouts.filter {
+        inRange(it.paidAt) && (currency == null || currency == it.amount.currencyCode)
+    }
+    val filteredIncidences = incidences.filter { inRange(it.createdAt) }
+
+    fun exportCurrent() {
+        val rows = when (tab) {
+            0 -> buildList {
+                add(listOf("id", "tipo", "estado", "moneda_origen", "moneda_destino", "monto_solicitado", "monto_final", "creada"))
+                filteredOperations.forEach { op ->
+                    add(listOf(op.id, op.type.name, op.status.name, op.sourceCurrencyCode,
+                        op.targetCurrencyCode, op.requestedAmount.toPlainString(),
+                        op.finalTargetAmount?.toPlainString().orEmpty(), op.createdAt.toString()))
+                }
+            }
+            1 -> buildList {
+                add(listOf("id", "direccion", "estado", "moneda", "monto", "fecha_efectiva", "operacion", "referencia"))
+                filteredMovements.forEach { m ->
+                    add(listOf(m.id, m.direction.name, m.status.name, m.currencyCode,
+                        m.amount.toPlainString(), m.effectiveAt.toString(), m.operationId.orEmpty(), m.reference.orEmpty()))
+                }
+            }
+            2 -> buildList {
+                add(listOf("id", "operacion", "moneda", "monto", "fecha_pago", "referencia", "lote"))
+                filteredPayouts.forEach { p ->
+                    add(listOf(p.id, p.operationId, p.amount.currencyCode, p.amount.toPlainString(),
+                        p.paidAt.toString(), p.reference.orEmpty(), p.batchId.orEmpty()))
+                }
+            }
+            else -> buildList {
+                add(listOf("id", "tipo", "estado", "entidad", "entidad_id", "descripcion", "creada"))
+                filteredIncidences.forEach { i ->
+                    add(listOf(i.id, i.type.name, i.status.name, i.entityType, i.entityId,
+                        i.description, i.createdAt.toString()))
+                }
+            }
+        }
+        csvToExport = rows.joinToString("\r\n") { row ->
+            row.joinToString(",") { value -> "\"" + value.replace("\"", "\"\"") + "\"" }
+        }
+        val fileName = listOf("operaciones", "movimientos", "pagos", "incidencias")[tab] + "-tucambio.csv"
+        exportLauncher.launch(fileName)
+    }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text("Reportes e historial", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(8.dp))
         TabRow(selectedTabIndex = tab) {
-            tabs.forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) }) }
+            listOf("Operaciones", "Movimientos", "Pagos", "Incidencias").forEachIndexed { i, title ->
+                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title) })
+            }
         }
-        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(currencyFilter, { currencyFilter = it.take(12) },
+                label = { Text("Moneda (opcional)") }, modifier = Modifier.weight(1f), singleLine = true)
+            Button(onClick = { exportCurrent() }) { Text("Exportar CSV") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(fromRaw, { fromRaw = it.filter(Char::isDigit) },
+                label = { Text("Desde epoch ms") }, modifier = Modifier.weight(1f), singleLine = true)
+            OutlinedTextField(toRaw, { toRaw = it.filter(Char::isDigit) },
+                label = { Text("Hasta epoch ms") }, modifier = Modifier.weight(1f), singleLine = true)
+        }
+        Text("Filas: " + when (tab) {
+            0 -> filteredOperations.size
+            1 -> filteredMovements.size
+            2 -> filteredPayouts.size
+            else -> filteredIncidences.size
+        }, style = MaterialTheme.typography.labelSmall)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             when (tab) {
-                0 -> items(operations, key = { "op-${it.id}" }) { op ->
-                    OperationRow(op) {}
-                }
-                1 -> items(movements, key = { "mov-${it.id}" }) { m ->
-                    MovementRow(m) {}
-                }
-                2 -> items(payouts, key = { "pay-${it.id}" }) { p ->
+                0 -> items(filteredOperations, key = { "op-${it.id}" }) { op -> OperationRow(op) {} }
+                1 -> items(filteredMovements, key = { "mov-${it.id}" }) { m -> MovementRow(m) {} }
+                2 -> items(filteredPayouts, key = { "pay-${it.id}" }) { p ->
                     Card(Modifier.fillMaxWidth()) {
-                        Row(Modifier.fillMaxWidth().padding(10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${formatMoneyShort(p.amount)} → ${p.operationId.take(13)}",
-                                style = MaterialTheme.typography.bodyMedium)
+                        Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("${formatMoneyShort(p.amount)} → ${p.operationId.take(13)}")
                             Text(formatInstant(p.paidAt), style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
-                3 -> items(incidences, key = { "inc-${it.id}" }) { inc ->
+                3 -> items(filteredIncidences, key = { "inc-${it.id}" }) { inc ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(10.dp)) {
-                            Text("${inc.type.label} — ${inc.status.label}", style = MaterialTheme.typography.bodyMedium)
+                            Text("${inc.type.label} — ${inc.status.label}")
                             Text(inc.description, style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -383,7 +469,6 @@ fun ReportsScreen(vm: AppViewModel) {
     }
 }
 
-// ── Evidencias ───────────────────────────────────────────────────────
 
 @Composable
 fun EvidencesScreen(vm: AppViewModel) {
