@@ -1,5 +1,6 @@
 package com.tucambio.app.ui
 
+import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -30,7 +31,7 @@ private val navItems = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TuCambioApp(container: com.tucambio.app.di.AppContainer) {
+fun TuCambioApp(container: com.tucambio.app.di.AppContainer, initialDeepLink: Uri? = null) {
     MaterialTheme {
         val vm = appViewModel()
         val profile by vm.profile.collectAsState()
@@ -47,6 +48,14 @@ fun TuCambioApp(container: com.tucambio.app.di.AppContainer) {
         }
 
         val navController = rememberNavController()
+        LaunchedEffect(initialDeepLink) {
+            val uri = initialDeepLink
+            val operationId = uri?.takeIf { it.scheme == "tucambio" && it.host == "operation" }
+                ?.lastPathSegment
+            if (!operationId.isNullOrBlank()) {
+                navController.navigate("operation/${operationId}") { launchSingleTop = true }
+            }
+        }
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
