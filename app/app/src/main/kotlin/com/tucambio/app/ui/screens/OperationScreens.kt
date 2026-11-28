@@ -1,0 +1,366 @@
+package com.tucambio.app.ui.screens
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tucambio.app.domain.model.*
+import com.tucambio.app.application.rounding
+import com.tucambio.app.ui.*
+import kotlinx.coroutines.launch
+
+// ── Lista de operaciones ─────────────────────────────────────────────
+
+@Composable
+fun OperationsScreen(vm: AppViewModel, onOpen: (String) -> Unit, onCreate: () -> Unit) {
+    val operations by vm.operations.collectAsStateWithLifecycle()
+    val profile by vm.profile.collectAsStateWithLifecycle()
+    var filter by remember { mutableStateOf<OperationStatus?>(null) }
+    val me = profile
+
+    val visible = operations.filter { filter == null || it.status == filter }
+        .let { list ->
+            if (me?.role == Role.SOCIO) list.filter { it.ownerId == me.id } else list
+        }
+
+    Scaffold(
+        floatingActionButton = {
+            if (me?.can(Capability.OPERAR) == true) {
+                FloatingActionButton(onClick = onCreate) { Icon(Icons.Default.Add, "Nueva operación") }
+            }
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
+            Text("Operaciones", style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text("Todas") })
+                OperationStatus.entries.take(6).forEach { s ->
+                    FilterChip(selected = filter == s, onClick = { filter = if (filter == s) null else s },
+                        label = { Text(s.label) })
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(visible, key = { it.id }) { op ->
+                    OperationRow(op, onClick = { onOpen(op.id) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun OperationRow(op: Operation, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(op.id.take(13), style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                StatusChip(op.status.name, op.status.label)
+            }
+            Spacer(Modifier.height(4.dp))
+            Text("${op.type.label}: ${formatMoneyShort(op.requestedAmount)} → ${op.targetCurrencyCode}",
+                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            op.finalTargetAmount?.let {
+                Text("Final: ${formatMoneyShort(it)}", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+// ── Crear operación ──────────────────────────────────────────────────
+
+@Composable
+fun OperationCreateScreen(vm: AppViewModel, onDone: () -> Unit) {
+    val pairs by vm.pairs.collectAsStateWithLifecycle()
+    val currencies by vm.currencies.collectAsStateWithLifecycle()
+    val profile by vm.profile.collectAsStateWithLifecycle()
+    val me = profile ?: return
+
+    var type by remember { mutableStateOf(CommercialType.COMPRA) }
+    var pairId by remember { mutableStateOf<String?>(null) }
+    var amount by remember { mutableStateOf("") }
+    var estimate by remember { mutableStateOf<Money?>(null) }
+    val scope = rememberCoroutineScope()
+
+    val selectedPair = pairs.firstOrNull { it.id == pairId }
+    val expectedSource = selectedPair?.let {
+        when (type) { CommercialType.COMPRA -> it.baseCurrencyCode; CommercialType.VENTA -> it.quoteCurrencyCode }
+    }
+
+    LaunchedEffect(type, pairId, amount) {
+        estimate = null
+        val p = selectedPair ?: return@LaunchedEffect
+        val src = expectedSource ?: return@LaunchedEffect
+        val m = Money.parseOrNull(src, amount) ?: return@LaunchedEffect
+        estimate = vm.rateUC.estimate(p, m, vm.settings.value.rounding()) { code ->
+            currencies.firstOrNull { it.code == code }?.decimalPlaces ?: 2
+        }?.first
+    }
+
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Text("Nueva operación", style = MaterialTheme.typography.headlineSmall) }
+        item {
+            SectionCard("Tipo") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CommercialType.entries.forEach { t ->
+                        FilterChip(selected = type == t, onClick = { type = t }, label = { Text(t.label) })
+                    }
+                }
+            }
+        }
+        item {
+            SectionCard("Par de monedas") {
+                pairs.filter { it.enabled }.forEach { p ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text("${p.baseCurrencyCode} / ${p.quoteCurrencyCode}",
+                            style = MaterialTheme.typography.bodyLarge)
+                        RadioButton(selected = pairId == p.id, onClick = { pairId = p.id })
+                    }
+                }
+            }
+        }
+        item {
+            SectionCard("Monto") {
+                OutlinedTextField(
+                    value = amount, onValueChange = { amount = it },
+                    label = { Text("Monto en ${expectedSource ?: "moneda origen"}") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                estimate?.let {
+                    Text("Estimación: ${formatMoneyShort(it)} (sujeta a tasa vigente al verificar)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        item {
+            Button(
+                enabled = pairId != null && Money.parseOrNull(expectedSource ?: "", amount) != null,
+                onClick = {
+                    val p = selectedPair ?: return@Button
+                    val src = expectedSource ?: return@Button
+                    val m = Money.parseOrNull(src, amount) ?: return@Button
+                    vm.run {
+                        opUC.createOperation(me, type, p.id, src, p.other(src), m)
+                    }
+                    onDone()
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Crear operación") }
+        }
+    }
+}
+
+// ── Detalle de operación ─────────────────────────────────────────────
+
+@Composable
+fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
+    val operations by vm.operations.collectAsStateWithLifecycle()
+    val movements by vm.movements.collectAsStateWithLifecycle()
+    val evidences by vm.evidences.collectAsStateWithLifecycle()
+    val incidences by vm.incidences.collectAsStateWithLifecycle()
+    val profile by vm.profile.collectAsStateWithLifecycle()
+    val me = profile ?: return
+    val op = operations.firstOrNull { it.id == operationId } ?: return
+
+    val opMovements = movements.filter { it.operationId == op.id }
+    val opEvidences = evidences.filter { it.operationId == op.id || it.movementId in opMovements.map { it.id } }
+    val opIncidences = incidences.filter { it.entityId == op.id }
+    var destinations by remember { mutableStateOf<List<Destination>>(emptyList()) }
+    var auditEvents by remember { mutableStateOf<List<AuditEvent>>(emptyList()) }
+    LaunchedEffect(op.id) {
+        destinations = vm.usableDestinations(op.targetCurrencyCode)
+        auditEvents = vm.eventsFor("Operation", op.id)
+    }
+
+    var showDestPicker by remember { mutableStateOf(false) }
+    var reason by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+
+    val evidencePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        uri?.let {
+            scope.launch {
+                val bytes = vm.container.appContext.contentResolver.openInputStream(it)?.use { s -> s.readBytes() }
+                val mime = vm.container.appContext.contentResolver.getType(it) ?: "application/octet-stream"
+                val name = it.lastPathSegment ?: "evidencia"
+                bytes?.let { b ->
+                    vm.run {
+                        evUC.registerEvidence(
+                            actor = me, kind = EvidenceKind.COMPROBANTE_BANCARIO,
+                            fileName = name, mimeType = mime, bytes = b,
+                            operationId = op.id,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(op.id, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                StatusChip(op.status.name, op.status.label)
+            }
+        }
+        item {
+            SectionCard("Detalle") {
+                KvRow("Tipo", op.type.label)
+                KvRow("Origen", "${op.sourceCurrencyCode} (${formatMoneyShort(op.requestedAmount)})")
+                KvRow("Destino", op.targetCurrencyCode)
+                op.estimatedTargetAmount?.let { KvRow("Estimación", formatMoneyShort(it)) }
+                op.finalTargetAmount?.let { KvRow("Monto final", formatMoneyShort(it)) }
+                op.appliedRateValue?.let { KvRow("Tasa aplicada", it.toPlainString()) }
+                op.appliedRateAt?.let { KvRow("Tasa vigente desde", formatInstant(it)) }
+                op.destinationSnapshot?.let { snap ->
+                    val d = Destination.parseSnapshot(snap)
+                    KvRow("Destino liquidación", "${d["label"]} — ${d["institution"]}")
+                }
+                op.rejectReason?.let { KvRow("Motivo rechazo", it) }
+                op.cancelReason?.let { KvRow("Motivo cancelación", it) }
+            }
+        }
+
+        // Acciones por estado y capacidad
+        item {
+            SectionCard("Acciones") {
+                when (op.status) {
+                    OperationStatus.BORRADOR -> {
+                        if (me.can(Capability.OPERAR)) {
+                            Button(onClick = { vm.run { opUC.submit(me, op.id) } }) { Text("Enviar a pendiente") }
+                        }
+                    }
+                    OperationStatus.PENDIENTE -> {
+                        Text("Esperando movimiento de origen y verificación.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    OperationStatus.EN_VERIFICACION -> {
+                        if (me.can(Capability.VERIFICAR)) {
+                            Button(onClick = { vm.run { opUC.approveForLiquidation(me, op.id) } }) { Text("Aprobar para liquidación") }
+                            OutlinedTextField(value = reason, onValueChange = { reason = it },
+                                label = { Text("Motivo (para rechazar)") }, modifier = Modifier.fillMaxWidth())
+                            OutlinedButton(onClick = {
+                                vm.run { opUC.reject(me, op.id, reason.ifBlank { "Rechazado en revisión" }) }
+                            }) { Text("Rechazar") }
+                        }
+                    }
+                    OperationStatus.PENDIENTE_LIQUIDACION -> {
+                        if (me.can(Capability.LIQUIDAR)) {
+                            Button(onClick = { showDestPicker = true }) { Text("Solicitar liquidación") }
+                        }
+                    }
+                    OperationStatus.EN_LIQUIDACION -> {
+                        if (me.can(Capability.OPERAR) && op.ownerId == me.id) {
+                            Button(onClick = { vm.run { opUC.confirmReceipt(me, op.id) } }) {
+                                Text("Confirmar recepción")
+                            }
+                        }
+                    }
+                    else -> {}
+                }
+                if (op.status !in OperationStatus.TERMINAL && me.can(Capability.OPERAR)) {
+                    OutlinedButton(onClick = {
+                        vm.run { opUC.cancel(me, op.id, "Cancelada por el usuario") }
+                    }) { Text("Cancelar operación") }
+                }
+            }
+        }
+
+        if (showDestPicker) {
+            item {
+                AlertDialog(
+                    onDismissRequest = { showDestPicker = false },
+                    title = { Text("Seleccionar destino") },
+                    text = {
+                        Column {
+                            destinations.forEach { d ->
+                                TextButton(onClick = {
+                                    vm.run { opUC.requestLiquidation(me, op.id, d.id) }
+                                    showDestPicker = false
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("${d.label} — ${d.institution} (${d.currencyCode})")
+                                }
+                            }
+                            if (destinations.isEmpty()) Text("No hay destinos vigentes para ${op.targetCurrencyCode}")
+                        }
+                    },
+                    confirmButton = {},
+                    dismissButton = { TextButton(onClick = { showDestPicker = false }) { Text("Cerrar") } },
+                )
+            }
+        }
+
+        item {
+            SectionCard("Movimientos (${opMovements.size})") {
+                if (opMovements.isEmpty()) Text("Sin movimientos asociados", style = MaterialTheme.typography.bodySmall)
+                opMovements.forEach { m ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("${m.operationRole?.label ?: ""} ${formatMoneyShort(m.amount)} — ${m.status.label}",
+                            style = MaterialTheme.typography.bodySmall)
+                        StatusChip(m.status.name, m.status.label)
+                    }
+                }
+            }
+        }
+
+        item {
+            SectionCard("Evidencias (${opEvidences.size})") {
+                opEvidences.forEach { e ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(e.fileName, style = MaterialTheme.typography.bodySmall)
+                            Text(e.reviewStatus.label, style = MaterialTheme.typography.labelSmall)
+                        }
+                        StatusChip(e.reviewStatus.name, e.reviewStatus.label)
+                    }
+                }
+                if (me.can(Capability.OPERAR)) {
+                    OutlinedButton(onClick = {
+                        evidencePicker.launch(arrayOf("image/*", "application/pdf"))
+                    }) { Text("Adjuntar comprobante") }
+                }
+            }
+        }
+
+        if (opIncidences.isNotEmpty()) {
+            item {
+                SectionCard("Incidencias") {
+                    opIncidences.forEach { inc ->
+                        Text("• ${inc.type.label}: ${inc.description} (${inc.status.label})",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+
+        item {
+            SectionCard("Auditoría (${auditEvents.size})") {
+                auditEvents.takeLast(15).forEach { ev ->
+                    Text("${formatInstant(ev.at)} — ${ev.action} (${ev.actorId})",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}

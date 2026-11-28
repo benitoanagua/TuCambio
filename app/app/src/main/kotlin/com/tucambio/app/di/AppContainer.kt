@@ -1,0 +1,70 @@
+package com.tucambio.app.di
+
+import android.content.Context
+import androidx.room.Room
+import com.tucambio.app.application.*
+import com.tucambio.app.data.local.*
+import com.tucambio.app.data.repository.*
+import com.tucambio.app.domain.repository.*
+
+/** Contenedor de dependencias manual (sin Hilt): offline-first, una sola fuente. */
+class AppContainer(context: Context) {
+
+    val appContext: Context = context.applicationContext
+
+    val database: TuCambioDatabase = Room.databaseBuilder(
+        context.applicationContext,
+        TuCambioDatabase::class.java,
+        "tucambio.db",
+    ).build()
+
+    // Repositories
+    val catalogRepository: CatalogRepository = CatalogRepositoryImpl(
+        database.currencyDao(), database.pairDao(),
+        database.pairConfigurationDao(), database.appSettingsDao(),
+    )
+    val rateRepository: RateRepository = RateRepositoryImpl(database.exchangeRateDao())
+    val operationRepository: OperationRepository = OperationRepositoryImpl(database.operationDao())
+    val movementRepository: MovementRepository = MovementRepositoryImpl(database.movementDao())
+    val evidenceRepository: EvidenceRepository = EvidenceRepositoryImpl(database.evidenceDao())
+    val destinationRepository: DestinationRepository =
+        DestinationRepositoryImpl(database.destinationDao())
+    val incidenceRepository: IncidenceRepository =
+        IncidenceRepositoryImpl(database.incidenceDao())
+    val settlementRepository: SettlementRepository =
+        SettlementRepositoryImpl(database.settlementDao())
+    val auditRepository: AuditRepository = AuditRepositoryImpl(database.auditDao())
+    val notificationRepository: NotificationRepository =
+        NotificationRepositoryImpl(database.notificationDao())
+    val cajaRepository: CajaRepository = CajaRepositoryImpl(database.cajaClosingDao())
+    val profileRepository: ProfileRepository = ProfileRepositoryImpl(context)
+    val evidenceFileStore: EvidenceFileStore = LocalEvidenceFileStore(context)
+
+    // Use cases
+    val catalogUseCases = CatalogUseCases(catalogRepository)
+    val rateUseCases = RateUseCases(rateRepository, catalogRepository, auditRepository, notificationRepository)
+    val operationUseCases = OperationUseCases(
+        operationRepository, movementRepository, rateRepository, catalogRepository,
+        destinationRepository, settlementRepository, incidenceRepository,
+        auditRepository, notificationRepository,
+    )
+    val movementUseCases = MovementUseCases(
+        movementRepository, operationRepository, evidenceRepository, incidenceRepository,
+        auditRepository, notificationRepository, operationUseCases,
+    )
+    val evidenceUseCases = EvidenceUseCases(
+        evidenceRepository, evidenceFileStore, operationRepository, movementRepository,
+        auditRepository, notificationRepository,
+    )
+    val destinationUseCases = DestinationUseCases(destinationRepository, auditRepository)
+    val settlementUseCases = SettlementUseCases(
+        settlementRepository, operationRepository, movementRepository,
+        destinationRepository, auditRepository, notificationRepository, operationUseCases,
+    )
+    val cajaUseCases = CajaUseCases(
+        movementRepository, cajaRepository, catalogRepository, auditRepository, notificationRepository,
+    )
+    val incidenceUseCases = IncidenceUseCases(incidenceRepository, auditRepository)
+
+    fun seed() = DatabaseSeeder.launch(appContext, database)
+}
