@@ -427,7 +427,7 @@ class FlowTest {
         )
         val m2 = movUC.registerMovement(
             socio, "USD", Money.of("USD", "10"), MovementDirection.INGRESO,
-            effectiveAt = System.currentTimeMillis(), institution = null,
+            effectiveAt = now, institution = null,
             reference = null, accountLabel = null, notes = null,
             idempotencyKey = "same-key",
         )
