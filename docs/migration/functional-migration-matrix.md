@@ -51,7 +51,7 @@ existente en `backend/` no fue modificado.
 
 - Autenticación real y sincronización remota: fuera del alcance offline-first;
   los perfiles locales son herramienta de desarrollo/pruebas.
-- Image cards/compartir WhatsApp: pendiente de decisión de producto.
+- WhatsApp se invoca por Android Sharesheet; no hay integración API dedicada.
 - Políticas P01–P22 del spec que seguían pendientes en TuCambio no fueron
   inventadas; los flujos que dependían de ellas usan el comportamiento seguro
   documentado en `especificacion/`.
