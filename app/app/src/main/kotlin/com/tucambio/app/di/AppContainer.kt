@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.tucambio.app.application.*
 import com.tucambio.app.data.local.*
+import com.tucambio.app.data.local.MIGRATION_1_2
 import com.tucambio.app.data.repository.*
 import com.tucambio.app.domain.repository.*
 
@@ -16,7 +17,7 @@ class AppContainer(context: Context) {
         context.applicationContext,
         TuCambioDatabase::class.java,
         "tucambio.db",
-    ).build()
+    ).addMigrations(MIGRATION_1_2).build()
 
     // Repositories
     val catalogRepository: CatalogRepository = CatalogRepositoryImpl(
