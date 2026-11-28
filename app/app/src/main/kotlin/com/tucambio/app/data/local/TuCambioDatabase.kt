@@ -5,6 +5,35 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
+/** Protege la bitácora de auditoría incluso ante escrituras SQL fuera del DAO. */
+private fun installAuditImmutability(database: SupportSQLiteDatabase) {
+    database.execSQL("""
+        CREATE TRIGGER IF NOT EXISTS audit_events_no_update
+        BEFORE UPDATE ON audit_events
+        BEGIN
+            SELECT RAISE(ABORT, 'audit_events is append-only');
+        END
+    """.trimIndent())
+    database.execSQL("""
+        CREATE TRIGGER IF NOT EXISTS audit_events_no_delete
+        BEFORE DELETE ON audit_events
+        BEGIN
+            SELECT RAISE(ABORT, 'audit_events is append-only');
+        END
+    """.trimIndent())
+}
+
+/** Reinstala la protección al crear/abrir la base local. */
+val AUDIT_IMMUTABILITY_CALLBACK = object : RoomDatabase.Callback() {
+    override fun onCreate(db: SupportSQLiteDatabase) {
+        installAuditImmutability(db)
+    }
+
+    override fun onOpen(db: SupportSQLiteDatabase) {
+        installAuditImmutability(db)
+    }
+}
+
 /** Conserva los datos existentes al añadir la configuración opcional de ventana. */
 val MIGRATION_1_2 = object : Migration(1, 2) {
     override fun migrate(database: SupportSQLiteDatabase) {

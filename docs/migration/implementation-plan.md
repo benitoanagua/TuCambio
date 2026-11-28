@@ -15,6 +15,8 @@
 ## Fases y entregables
 
 ### Fase 0 — Hardening del núcleo (P0)
+
+- **PR-0.3 (en curso en main):** auditoría append-only protegida por triggers SQLite y migración Room 2→3; carga demo solo en debug; seed completo dentro de una transacción Room.
 - **PR-0.1 (main):** tests monetarios ampliados, límites, pares invertidos, división no exacta y rechazo de tasa de otro par; idempotencia de movimiento/payout rechaza payload diferente.
 - **PR-0.2 (main):** comportamiento seguro documentado; tests confirman diferencia → incidencia y preservación del monto solicitado y movimiento externo.
 

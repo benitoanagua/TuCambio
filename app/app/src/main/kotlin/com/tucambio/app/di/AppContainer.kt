@@ -17,7 +17,7 @@ class AppContainer(context: Context) {
         context.applicationContext,
         TuCambioDatabase::class.java,
         "tucambio.db",
-    ).addMigrations(MIGRATION_1_2).build()
+    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3)\n        .addCallback(AUDIT_IMMUTABILITY_CALLBACK)\n        .build()
 
     // Repositories
     val catalogRepository: CatalogRepository = CatalogRepositoryImpl(
@@ -67,5 +67,5 @@ class AppContainer(context: Context) {
     )
     val incidenceUseCases = IncidenceUseCases(incidenceRepository, auditRepository)
 
-    fun seed() = DatabaseSeeder.launch(appContext, database)
+    /** Los datos ficticios solo se cargan en builds debug; release inicia vacío. */\n    fun seed() {\n        if (BuildConfig.DEBUG) DatabaseSeeder.launch(appContext, database)\n    }
 }

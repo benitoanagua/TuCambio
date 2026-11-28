@@ -33,7 +33,7 @@ El análisis fuente identificó 28 flujos funcionales principales/secundarios y 
 | G20 | Notas | Parcial | notas/incidencias; no copiar chat legacy |
 | G21 | Zona horaria | Diferente válido | Instant + zona de tenant/perfil; no hardcodear por moneda |
 | G22 | Idempotencia/concurrencia | Completo local, parcial remoto | claves repetidas con payload diferente se rechazan en movimientos y payouts; FlowTest |
-| G23 | Auditoría | Completo | eventos append-only |
+| G23 | Auditoría | Hardening local añadido | DAO append-only más triggers SQLite que rechazan UPDATE/DELETE; validar migración 2→3 en Gradle local |
 | G24 | Políticas P01–P22 | Pendiente decisión | no automatizar diferencias, comisiones, límites, expiraciones, cancelaciones o devoluciones sin aprobación |
 | G25 | Sync remoto | N/A offline/futuro | repositorios detrás de puertos; no sync real en esta fase |
 | G26 | Image cards/WhatsApp | Implementado parcial | PNG local con QR y datos del destino; compartir por Android Sharesheet, sin API dedicada de WhatsApp |
