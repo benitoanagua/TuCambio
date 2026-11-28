@@ -19,20 +19,20 @@ El análisis fuente identificó 28 flujos funcionales principales/secundarios y 
 | G04 | Calculadora previa | Completo | BigDecimal y rounding explícito |
 | G05 | Operaciones/FSM | Diferente válido | FSM TuCambio/spec prevalece; documentar mapeo |
 | G06 | Evidencias | Completo | Evidencia local, efectiva por movimiento |
-| G07 | OCR | Ausente/opcional | Si se integra, solo sugerencia editable; nunca auto-confirmación |
+| G07 | OCR | Implementado en app | ML Kit bundled on-device; texto OCR editable como sugerencia, nunca auto-confirmación |
 | G08–G10 | Movimientos, verificación y liquidación individual | Completo | Preservar hechos y snapshots |
 | G11 | Lotes | Completo, hardening | Errores parciales y reintentos idempotentes |
-| G12 | Destinos/QR | Parcial | CRUD, moneda compatible; QR textual existente; bitmap opcional |
+| G12 | Destinos/QR | Parcial | CRUD, moneda compatible, selector y QR bitmap local; image cards/compartir pendiente |
 | G13 | Usuarios/casas | Parcial | perfiles locales; multiusuario/invitaciones no incluidos offline |
-| G14 | Cuentas de cobro/ventana | Parcial | configurar canales y vigencia/ventana solo sin inventar política económica |
+| G14 | Cuentas de cobro/ventana | Parcial | Ventana diaria opcional por par y zona IANA; fuera de ventana registra incidencia y no aplica tasa |
 | G15 | Caja/arqueo/cierre | Completo | ajuste con movimiento de contrapartida; snapshot por moneda |
-| G16 | Historial/reportes | Parcial | filtros y export CSV offline |
-| G17 | Notificaciones | Parcial | bandeja local; recordatorios locales; no FCM |
+| G16 | Historial/reportes | Implementado en app | Filtro por moneda/rango temporal y CSV offline para operaciones, movimientos, pagos e incidencias |
+| G17 | Notificaciones | Parcial | Bandeja local y WorkManager con recordatorio único ≥24 h; sin FCM ni notification system |
 | G18 | Widgets | N/A offline | fuera de alcance |
-| G19 | Deep links | Ausente/opcional | navegación interna opcional |
+| G19 | Deep links | Implementado en app | `tucambio://operation/{id}` y navegación posterior al selector de perfil |
 | G20 | Notas | Parcial | notas/incidencias; no copiar chat legacy |
 | G21 | Zona horaria | Diferente válido | Instant + zona de tenant/perfil; no hardcodear por moneda |
-| G22 | Idempotencia/concurrencia | Completo local, parcial remoto | reforzar pruebas negativas y claves/payload |
+| G22 | Idempotencia/concurrencia | Completo local, parcial remoto | claves repetidas con payload diferente se rechazan en movimientos y payouts; FlowTest |
 | G23 | Auditoría | Completo | eventos append-only |
 | G24 | Políticas P01–P22 | Pendiente decisión | no automatizar diferencias, comisiones, límites, expiraciones, cancelaciones o devoluciones sin aprobación |
 | G25 | Sync remoto | N/A offline/futuro | repositorios detrás de puertos; no sync real en esta fase |
