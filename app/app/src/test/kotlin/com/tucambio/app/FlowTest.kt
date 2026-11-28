@@ -292,7 +292,7 @@ class FlowTest {
         seedCatalog()
         val mov = movUC.registerMovement(
             socio, "USD", Money.of("USD", "10"), MovementDirection.INGRESO,
-            effectiveAt = System.currentTimeMillis(), institution = null,
+            effectiveAt = now, institution = null,
             reference = null, accountLabel = null, notes = null,
         )
         try {
@@ -418,9 +418,10 @@ class FlowTest {
     @Test
     fun `idempotencia de registro de movimiento`() = runTest {
         seedCatalog()
+        val now = System.currentTimeMillis()
         val m1 = movUC.registerMovement(
             socio, "USD", Money.of("USD", "10"), MovementDirection.INGRESO,
-            effectiveAt = System.currentTimeMillis(), institution = null,
+            effectiveAt = now, institution = null,
             reference = null, accountLabel = null, notes = null,
             idempotencyKey = "same-key",
         )
