@@ -36,7 +36,7 @@ El análisis fuente identificó 28 flujos funcionales principales/secundarios y 
 | G23 | Auditoría | Completo | eventos append-only |
 | G24 | Políticas P01–P22 | Pendiente decisión | no automatizar diferencias, comisiones, límites, expiraciones, cancelaciones o devoluciones sin aprobación |
 | G25 | Sync remoto | N/A offline/futuro | repositorios detrás de puertos; no sync real en esta fase |
-| G26 | Image cards/WhatsApp | Ausente/opcional | requiere decisión de producto |
+| G26 | Image cards/WhatsApp | Implementado parcial | PNG local con QR y datos del destino; compartir por Android Sharesheet, sin API dedicada de WhatsApp |
 | G27 | Observability | N/A | fuera de fase offline |
 | G28 | E2E instrumentados | Parcial | fortalecer FlowTest/Room; UI E2E instrumentados es trabajo futuro |
 
@@ -57,7 +57,7 @@ El análisis fuente identificó 28 flujos funcionales principales/secundarios y 
 
 ## Decisiones abiertas
 1. P01–P22: políticas de negocio.
-2. QR bitmap/image cards y canal WhatsApp.
+2. Integración API dedicada de WhatsApp (Sharesheet ya permite compartir PNG).
 3. OCR (ML Kit on-device o servicio).
 4. Auth de producción/multi-tenant y Supabase JWT.
 5. Export PDF, widgets y prioridades de producto.
