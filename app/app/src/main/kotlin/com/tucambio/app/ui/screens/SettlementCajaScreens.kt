@@ -1,0 +1,574 @@
+package com.tucambio.app.ui.screens
+
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tucambio.app.domain.model.*
+import com.tucambio.app.ui.*
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.text.SimpleDateFormat
+import java.util.*
+
+// ── Liquidaciones ────────────────────────────────────────────────────
+
+@Composable
+fun LiquidationsScreen(vm: AppViewModel) {
+    val batches by vm.batches.collectAsStateWithLifecycle()
+    val operations by vm.operations.collectAsStateWithLifecycle()
+    val payouts by produceState(initialValue = emptyList<PayoutRecord>()) {
+        value = vm.payouts()
+    }
+    val profile by vm.profile.collectAsStateWithLifecycle()
+    val me = profile ?: return
+
+    var showBatchCreate by remember { mutableStateOf(false) }
+    var selectedOps by remember { mutableStateOf(setOf<String>()) }
+    var payoutOp by remember { mutableStateOf<Operation?>(null) }
+    var payoutAmount by remember { mutableStateOf("") }
+    var payoutRef by remember { mutableStateOf("") }
+    var payoutInstitution by remember { mutableStateOf("") }
+
+    val eligibleForBatch = operations.filter { it.status == OperationStatus.EN_LIQUIDACION }
+    val eligibleForPayout = operations.filter { it.status == OperationStatus.EN_LIQUIDACION }
+
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Text("Liquidaciones", style = MaterialTheme.typography.headlineSmall) }
+
+        item {
+            SectionCard("Pagos de destino (${payouts.size})") {
+                payouts.take(20).forEach { p ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column {
+                            Text(formatMoneyShort(p.amount), style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium)
+                            Text("${p.operationId.take(13)} · ${formatInstant(p.paidAt)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(p.batchId?.let { "lote" } ?: "individual",
+                            style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                if (payouts.isEmpty()) Text("Sin pagos registrados", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+
+        item {
+            SectionCard("Operaciones en liquidación (${eligibleForPayout.size})") {
+                eligibleForPayout.forEach { op ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(op.id.take(13), style = MaterialTheme.typography.bodySmall)
+                            op.finalTargetAmount?.let { Text(formatMoneyShort(it), style = MaterialTheme.typography.bodyMedium) }
+                        }
+                        if (me.can(Capability.LIQUIDAR)) {
+                            TextButton(onClick = {
+                                payoutOp = op
+                                payoutAmount = op.finalTargetAmount?.toPlainString() ?: ""
+                            }) { Text("Pagar") }
+                        }
+                    }
+                }
+                if (eligibleForPayout.isEmpty()) Text("Ninguna operación en liquidación", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+
+        item {
+            SectionCard("Lotes (${batches.size})") {
+                batches.forEach { b ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Column {
+                            Text(b.id.take(13), style = MaterialTheme.typography.bodySmall)
+                            Text("${b.operationIds.size} operaciones · ${b.status.label}",
+                                style = MaterialTheme.typography.labelSmall)
+                        }
+                        if (me.can(Capability.LIQUIDAR) &&
+                            (b.status == SettlementBatchStatus.CREADO || b.status == SettlementBatchStatus.COMPLETADO_CON_ERRORES)) {
+                            TextButton(onClick = { vm.run { settleUC.processBatch(me, b.id) } }) {
+                                Text("Procesar")
+                            }
+                        }
+                    }
+                }
+                if (me.can(Capability.LIQUIDAR)) {
+                    OutlinedButton(onClick = { showBatchCreate = true }, modifier = Modifier.padding(top = 4.dp)) {
+                        Text("Crear lote con seleccionadas")
+                    }
+                }
+            }
+        }
+    }
+
+    // Selector de lote
+    if (showBatchCreate) {
+        AlertDialog(
+            onDismissRequest = { showBatchCreate = false },
+            title = { Text("Crear lote") },
+            text = {
+                Column {
+                    operations.filter { it.status == OperationStatus.PENDIENTE_LIQUIDACION || it.status == OperationStatus.EN_LIQUIDACION }
+                        .forEach { op ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(
+                                    checked = op.id in selectedOps,
+                                    onCheckedChange = {
+                                        selectedOps = if (it) selectedOps + op.id else selectedOps - op.id
+                                    },
+                                )
+                                Text("${op.id.take(13)} — ${op.status.label}")
+                            }
+                        }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = selectedOps.isNotEmpty(),
+                    onClick = {
+                        vm.run { settleUC.createBatch(me, selectedOps.toList(), null) }
+                        selectedOps = emptySet()
+                        showBatchCreate = false
+                    },
+                ) { Text("Crear") }
+            },
+            dismissButton = { TextButton(onClick = { showBatchCreate = false }) { Text("Cancelar") } },
+        )
+    }
+
+    // Registrar pago individual
+    payoutOp?.let { op ->
+        AlertDialog(
+            onDismissRequest = { payoutOp = null },
+            title = { Text("Registrar pago — ${op.id.take(13)}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Monto final esperado: ${op.finalTargetAmount?.let { formatMoneyShort(it) } ?: "—"}",
+                        style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(payoutAmount, { payoutAmount = it }, label = { Text("Monto") }, singleLine = true)
+                    OutlinedTextField(payoutRef, { payoutRef = it }, label = { Text("Referencia") }, singleLine = true)
+                    OutlinedTextField(payoutInstitution, { payoutInstitution = it }, label = { Text("Institución") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = Money.parseOrNull(op.targetCurrencyCode, payoutAmount) != null,
+                    onClick = {
+                        val amount = Money.parseOrNull(op.targetCurrencyCode, payoutAmount) ?: return@TextButton
+                        vm.run {
+                            settleUC.registerPayout(
+                                actor = me, operationId = op.id, amount = amount,
+                                paidAt = System.currentTimeMillis(),
+                                reference = payoutRef, institution = payoutInstitution,
+                                idempotencyKey = "pay-${op.id}-${System.currentTimeMillis()}",
+                            )
+                        }
+                        payoutOp = null
+                    },
+                ) { Text("Registrar pago") }
+            },
+            dismissButton = { TextButton(onClick = { payoutOp = null }) { Text("Cancelar") } },
+        )
+    }
+}
+
+// ── Caja ─────────────────────────────────────────────────────────────
+
+@Composable
+fun CajaScreen(vm: AppViewModel) {
+    val movements by vm.movements.collectAsStateWithLifecycle()
+    val closings by vm.closings.collectAsStateWithLifecycle()
+    val profile by vm.profile.collectAsStateWithLifecycle()
+    val me = profile ?: return
+    var balances by remember { mutableStateOf<Map<String, BigDecimal>>(emptyMap()) }
+    LaunchedEffect(Unit) { balances = vm.balances() }
+
+    var showAdjustment by remember { mutableStateOf(false) }
+    var adjCurrency by remember { mutableStateOf("USD") }
+    var adjAmount by remember { mutableStateOf("") }
+    var adjDirection by remember { mutableStateOf(MovementDirection.INGRESO) }
+    var adjReason by remember { mutableStateOf("") }
+
+    val currencies by vm.currencies.collectAsStateWithLifecycle()
+
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Text("Caja", style = MaterialTheme.typography.headlineSmall) }
+        item {
+            SectionCard("Saldos por moneda (confirmados)") {
+                if (balances.isEmpty()) Text("Sin movimientos confirmados", style = MaterialTheme.typography.bodySmall)
+                balances.forEach { (code, v) ->
+                    KvRow(code, v.setScale(8, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString())
+                }
+            }
+        }
+        item {
+            SectionCard("Acciones") {
+                if (me.can(Capability.ADMINISTRAR)) {
+                    Button(onClick = { showAdjustment = true }) { Text("Registrar ajuste") }
+                    OutlinedButton(onClick = {
+                        vm.run { cajaUC.closeCaja(me, null) }
+                    }) { Text("Cerrar caja (snapshot)") }
+                } else {
+                    Text("Solo administradores pueden ajustar o cerrar cajaUC.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        item {
+            SectionCard("Movimientos recientes (${movements.size})") {
+                movements.take(30).forEach { m ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("${formatMoneyShort(m.amount)} · ${m.direction.label} · ${m.kind.label}",
+                            style = MaterialTheme.typography.bodySmall)
+                        Text(m.status.label, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+        item {
+            SectionCard("Cierres (${closings.size})") {
+                closings.forEach { c ->
+                    Text("${formatInstant(c.closedAt)} — ${c.closedBy}: ${c.balancesSnapshot}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (closings.isEmpty()) Text("Sin cierres", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+
+    if (showAdjustment) {
+        AlertDialog(
+            onDismissRequest = { showAdjustment = false },
+            title = { Text("Ajuste contable") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    currencies.filter { it.enabled }.forEach { c ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = adjCurrency == c.code, onClick = { adjCurrency = c.code })
+                            Text(c.code)
+                        }
+                    }
+                    OutlinedTextField(adjAmount, { adjAmount = it }, label = { Text("Monto") }, singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = adjDirection == MovementDirection.INGRESO,
+                            onClick = { adjDirection = MovementDirection.INGRESO }, label = { Text("Ingreso") })
+                        FilterChip(selected = adjDirection == MovementDirection.EGRESO,
+                            onClick = { adjDirection = MovementDirection.EGRESO }, label = { Text("Egreso") })
+                    }
+                    OutlinedTextField(adjReason, { adjReason = it }, label = { Text("Motivo (obligatorio)") })
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = Money.parseOrNull(adjCurrency, adjAmount) != null && adjReason.isNotBlank(),
+                    onClick = {
+                        val m = Money.parseOrNull(adjCurrency, adjAmount) ?: return@TextButton
+                        vm.run {
+                            cajaUC.registerAdjustment(
+                                me, adjCurrency, m, adjDirection, adjReason,
+                                "adj-${System.currentTimeMillis()}",
+                            )
+                            balances = vm.balances()
+                        }
+                        showAdjustment = false
+                    },
+                ) { Text("Registrar") }
+            },
+            dismissButton = { TextButton(onClick = { showAdjustment = false }) { Text("Cancelar") } },
+        )
+    }
+}
+
+// ── Incidencias ──────────────────────────────────────────────────────
+
+@Composable
+fun IncidencesScreen(vm: AppViewModel) {
+    val incidences by vm.incidences.collectAsStateWithLifecycle()
+    val profile by vm.profile.collectAsStateWithLifecycle()
+    val me = profile ?: return
+
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { Text("Incidencias", style = MaterialTheme.typography.headlineSmall) }
+        items(incidences, key = { it.id }) { inc ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(inc.type.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        StatusChip(inc.status.name, inc.status.label)
+                    }
+                    Text(inc.description, style = MaterialTheme.typography.bodySmall)
+                    Text("${inc.entityType}:${inc.entityId.take(13)} · ${formatInstant(inc.createdAt)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    inc.resolution?.let { Text("Resolución: $it", style = MaterialTheme.typography.bodySmall) }
+                    if (inc.status == IncidenceStatus.ABIERTA || inc.status == IncidenceStatus.EN_REVISION) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = {
+                                vm.run { incUC.transition(me, inc.id, IncidenceStatus.EN_REVISION, null) }
+                            }) { Text("Revisar") }
+                            TextButton(onClick = {
+                                vm.run { incUC.transition(me, inc.id, IncidenceStatus.RESUELTA, "Resuelta manualmente") }
+                            }) { Text("Resolver") }
+                            TextButton(onClick = {
+                                vm.run { incUC.transition(me, inc.id, IncidenceStatus.DESCARTADA, "Sin acción") }
+                            }) { Text("Descartar") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ── Reportes e historial ─────────────────────────────────────────────
+
+@Composable
+fun ReportsScreen(vm: AppViewModel) {
+    val operations by vm.operations.collectAsStateWithLifecycle()
+    val movements by vm.movements.collectAsStateWithLifecycle()
+    val payouts by produceState(initialValue = emptyList<PayoutRecord>()) {
+        value = vm.payouts()
+    }
+    val incidences by vm.incidences.collectAsStateWithLifecycle()
+    var tab by remember { mutableStateOf(0) }
+    var currencyFilter by remember { mutableStateOf("") }
+    var fromRaw by remember { mutableStateOf("") }
+    var toRaw by remember { mutableStateOf("") }
+    var csvToExport by remember { mutableStateOf("") }
+    val context = LocalContext.current
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
+                    it.write(csvToExport)
+                } ?: error("No se pudo abrir el archivo de destino")
+            }.onSuccess { vm.notify("CSV exportado") }
+                .onFailure { vm.notify("No se pudo exportar: ${it.message}") }
+        }
+    }
+
+    val from = fromRaw.toLongOrNull()
+    val to = toRaw.toLongOrNull()
+    fun inRange(timestamp: Long) = (from == null || timestamp >= from) && (to == null || timestamp <= to)
+    val currency = currencyFilter.trim().uppercase().ifBlank { null }
+    val filteredOperations = operations.filter {
+        inRange(it.createdAt) && (currency == null || currency == it.sourceCurrencyCode || currency == it.targetCurrencyCode)
+    }
+    val filteredMovements = movements.filter {
+        inRange(it.effectiveAt) && (currency == null || currency == it.currencyCode)
+    }
+    val filteredPayouts = payouts.filter {
+        inRange(it.paidAt) && (currency == null || currency == it.amount.currencyCode)
+    }
+    val filteredIncidences = incidences.filter { inRange(it.createdAt) }
+
+    fun exportCurrent() {
+        val rows = when (tab) {
+            0 -> buildList {
+                add(listOf("id", "tipo", "estado", "moneda_origen", "moneda_destino", "monto_solicitado", "monto_final", "creada"))
+                filteredOperations.forEach { op ->
+                    add(listOf(op.id, op.type.name, op.status.name, op.sourceCurrencyCode,
+                        op.targetCurrencyCode, op.requestedAmount.toPlainString(),
+                        op.finalTargetAmount?.toPlainString().orEmpty(), op.createdAt.toString()))
+                }
+            }
+            1 -> buildList {
+                add(listOf("id", "direccion", "estado", "moneda", "monto", "fecha_efectiva", "operacion", "referencia"))
+                filteredMovements.forEach { m ->
+                    add(listOf(m.id, m.direction.name, m.status.name, m.currencyCode,
+                        m.amount.toPlainString(), m.effectiveAt.toString(), m.operationId.orEmpty(), m.reference.orEmpty()))
+                }
+            }
+            2 -> buildList {
+                add(listOf("id", "operacion", "moneda", "monto", "fecha_pago", "referencia", "lote"))
+                filteredPayouts.forEach { p ->
+                    add(listOf(p.id, p.operationId, p.amount.currencyCode, p.amount.toPlainString(),
+                        p.paidAt.toString(), p.reference.orEmpty(), p.batchId.orEmpty()))
+                }
+            }
+            else -> buildList {
+                add(listOf("id", "tipo", "estado", "entidad", "entidad_id", "descripcion", "creada"))
+                filteredIncidences.forEach { i ->
+                    add(listOf(i.id, i.type.name, i.status.name, i.entityType, i.entityId,
+                        i.description, i.createdAt.toString()))
+                }
+            }
+        }
+        csvToExport = rows.joinToString("\r\n") { row ->
+            row.joinToString(",") { value -> "\"" + value.replace("\"", "\"\"") + "\"" }
+        }
+        val fileName = listOf("operaciones", "movimientos", "pagos", "incidencias")[tab] + "-tucambio.csv"
+        exportLauncher.launch(fileName)
+    }
+
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Text("Reportes e historial", style = MaterialTheme.typography.headlineSmall)
+        Spacer(Modifier.height(8.dp))
+        TabRow(selectedTabIndex = tab) {
+            listOf("Operaciones", "Movimientos", "Pagos", "Incidencias").forEachIndexed { i, title ->
+                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title) })
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(currencyFilter, { currencyFilter = it.take(12) },
+                label = { Text("Moneda (opcional)") }, modifier = Modifier.weight(1f), singleLine = true)
+            Button(onClick = { exportCurrent() }) { Text("Exportar CSV") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(fromRaw, { fromRaw = it.filter(Char::isDigit) },
+                label = { Text("Desde epoch ms") }, modifier = Modifier.weight(1f), singleLine = true)
+            OutlinedTextField(toRaw, { toRaw = it.filter(Char::isDigit) },
+                label = { Text("Hasta epoch ms") }, modifier = Modifier.weight(1f), singleLine = true)
+        }
+        Text("Filas: " + when (tab) {
+            0 -> filteredOperations.size
+            1 -> filteredMovements.size
+            2 -> filteredPayouts.size
+            else -> filteredIncidences.size
+        }, style = MaterialTheme.typography.labelSmall)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            when (tab) {
+                0 -> items(filteredOperations, key = { "op-${it.id}" }) { op -> OperationRow(op) {} }
+                1 -> items(filteredMovements, key = { "mov-${it.id}" }) { m -> MovementRow(m) {} }
+                2 -> items(filteredPayouts, key = { "pay-${it.id}" }) { p ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("${formatMoneyShort(p.amount)} → ${p.operationId.take(13)}")
+                            Text(formatInstant(p.paidAt), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+                3 -> items(filteredIncidences, key = { "inc-${it.id}" }) { inc ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(10.dp)) {
+                            Text("${inc.type.label} — ${inc.status.label}")
+                            Text(inc.description, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+fun EvidencesScreen(vm: AppViewModel) {
+    val evidences by vm.evidences.collectAsStateWithLifecycle()
+    val evidenceFile by vm.evidenceFile.collectAsStateWithLifecycle()
+    val profile by vm.profile.collectAsStateWithLifecycle()
+    var previewEvidenceId by remember { mutableStateOf<String?>(null) }
+    var ocrEvidenceId by remember { mutableStateOf<String?>(null) }
+    var ocrText by remember { mutableStateOf("") }
+    val me = profile ?: return
+
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { Text("Evidencias", style = MaterialTheme.typography.headlineSmall) }
+        items(evidences, key = { it.id }) { e ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(e.fileName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        StatusChip(e.reviewStatus.name, e.reviewStatus.label)
+                    }
+                    Text("${e.kind.label} · ${e.mimeType} · ${e.sizeBytes / 1024} KB",
+                        style = MaterialTheme.typography.bodySmall)
+                    e.operationId?.let { Text("Op: ${it.take(13)}", style = MaterialTheme.typography.labelSmall) }
+                    e.movementId?.let { Text("Mov: ${it.take(13)}", style = MaterialTheme.typography.labelSmall) }
+                    e.reviewNote?.let { Text("Nota: $it", style = MaterialTheme.typography.bodySmall) }
+                    TextButton(onClick = {
+                        previewEvidenceId = e.id
+                        vm.loadEvidenceFile(e)
+                    }) { Text("Vista previa") }
+                    if (e.mimeType.startsWith("image/")) {
+                        TextButton(onClick = {
+                            ocrEvidenceId = e.id
+                            ocrText = "Procesando OCR..."
+                            vm.run {
+                                val bytes = evUC.readFile(e)
+                                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                    ?: error("No se pudo decodificar la imagen")
+                                val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                                try {
+                                    val result = withContext(Dispatchers.IO) {
+                                        Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, 0)))
+                                    }
+                                    ocrText = result.text
+                                    notify("OCR terminado: revisa manualmente el texto detectado")
+                                } finally {
+                                    recognizer.close()
+                                }
+                            }
+                        }) { Text("Reconocer texto (OCR)") }
+                    }
+                    if (ocrEvidenceId == e.id) {
+                        OutlinedTextField(
+                            value = ocrText,
+                            onValueChange = { ocrText = it },
+                            label = { Text("Texto OCR — revisar manualmente") },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 3,
+                        )
+                        Text("El OCR solo propone texto. No modifica el monto, la fecha ni confirma el movimiento.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (previewEvidenceId == e.id) {
+                        val bitmap = remember(evidenceFile, e.id) {
+                            evidenceFile?.let { bytes -> BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }
+                        }
+                        bitmap?.let {
+                            Image(it.asImageBitmap(), contentDescription = "Vista previa de evidencia",
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp))
+                        } ?: Text("Archivo almacenado localmente. La vista previa de este tipo de archivo no está disponible.",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (me.can(Capability.VERIFICAR)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (e.reviewStatus == EvidenceReviewStatus.PRESENTADA) {
+                                TextButton(onClick = {
+                                    vm.run { evUC.review(me, e.id, EvidenceReviewStatus.EN_REVISION, null) }
+                                }) { Text("Revisar") }
+                            }
+                            if (e.reviewStatus == EvidenceReviewStatus.EN_REVISION) {
+                                TextButton(onClick = {
+                                    vm.run { evUC.review(me, e.id, EvidenceReviewStatus.VALIDA, null) }
+                                }) { Text("Válida") }
+                                TextButton(onClick = {
+                                    vm.run { evUC.review(me, e.id, EvidenceReviewStatus.OBSERVADA, "Observada en revisión") }
+                                }) { Text("Observar") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

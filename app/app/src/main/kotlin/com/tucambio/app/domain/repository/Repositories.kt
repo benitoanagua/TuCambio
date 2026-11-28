@@ -1,0 +1,148 @@
+package com.tucambio.app.domain.repository
+
+import com.tucambio.app.domain.model.*
+import kotlinx.coroutines.flow.Flow
+
+/** Catálogo de monedas, pares y su configuración. */
+interface CatalogRepository {
+    fun observeCurrencies(): Flow<List<Currency>>
+    suspend fun currencies(): List<Currency>
+    suspend fun currency(code: String): Currency?
+    suspend fun upsertCurrency(currency: Currency)
+    suspend fun setCurrencyEnabled(code: String, enabled: Boolean)
+
+    fun observePairs(): Flow<List<CurrencyPair>>
+    suspend fun pairs(): List<CurrencyPair>
+    suspend fun pair(id: String): CurrencyPair?
+    suspend fun pairByCurrencies(first: String, second: String): CurrencyPair?
+    suspend fun upsertPair(pair: CurrencyPair)
+    suspend fun setPairEnabled(id: String, enabled: Boolean)
+
+    fun observePairConfigurations(): Flow<List<PairConfiguration>>
+    suspend fun pairConfiguration(pairId: String): PairConfiguration?
+    suspend fun upsertPairConfiguration(config: PairConfiguration)
+
+    fun observeSettings(): Flow<AppSettings>
+    suspend fun settings(): AppSettings
+    suspend fun updateSettings(transform: (AppSettings) -> AppSettings)
+}
+
+/** Tasas históricas inmutables. */
+interface RateRepository {
+    fun observeRates(pairId: String): Flow<List<ExchangeRate>>
+    suspend fun ratesForPair(pairId: String): List<ExchangeRate>
+    suspend fun rateAt(pairId: String, instant: Long): ExchangeRate?
+    /** Publica una tasa nueva cerrando la ventana abierta previa. Atómico. */
+    suspend fun publishRate(rate: ExchangeRate)
+}
+
+/** Operaciones. */
+interface OperationRepository {
+    fun observeOperations(): Flow<List<Operation>>
+    fun observeOperation(id: String): Flow<Operation?>
+    suspend fun operations(): List<Operation>
+    suspend fun operation(id: String): Operation?
+    suspend fun upsertOperation(operation: Operation)
+    suspend fun operationsByStatus(statuses: Set<OperationStatus>): List<Operation>
+    suspend fun operationsForOwner(ownerId: String): List<Operation>
+    /** Conteo de operaciones con idempotency key (operaciones usan id propio UUID). */
+    suspend fun countOperations(): Long
+}
+
+/** Movimientos (libro de hechos externos + ajustes). */
+interface MovementRepository {
+    fun observeMovements(): Flow<List<Movement>>
+    fun observeMovement(id: String): Flow<Movement?>
+    suspend fun movements(): List<Movement>
+    suspend fun movement(id: String): Movement?
+    suspend fun movementsForOperation(operationId: String): List<Movement>
+    suspend fun unassociatedMovements(): List<Movement>
+    suspend fun upsertMovement(movement: Movement)
+    /** Saldos por moneda: suma de INGRESO - EGRESO de movimientos CONFIRMADOS. */
+    suspend fun balancesByCurrency(): Map<String, java.math.BigDecimal>
+    suspend fun findByIdempotencyKey(key: String): Movement?
+}
+
+/** Evidencias documentales. */
+interface EvidenceRepository {
+    fun observeEvidences(): Flow<List<Evidence>>
+    fun observeEvidence(id: String): Flow<Evidence?>
+    suspend fun evidences(): List<Evidence>
+    suspend fun evidence(id: String): Evidence?
+    suspend fun evidencesForOperation(operationId: String): List<Evidence>
+    suspend fun evidencesForMovement(movementId: String): List<Evidence>
+    suspend fun upsertEvidence(evidence: Evidence)
+    suspend fun findBySha256(sha256: String): List<Evidence>
+    suspend fun confirmedMovementIdsUsingSha256(sha256: String): Set<String>
+}
+
+/** Canales/destinos de pago. */
+interface DestinationRepository {
+    fun observeDestinations(): Flow<List<Destination>>
+    suspend fun destinations(): List<Destination>
+    suspend fun destination(id: String): Destination?
+    suspend fun upsertDestination(destination: Destination)
+    suspend fun usableDestinationsFor(currencyCode: String, instant: Long): List<Destination>
+}
+
+/** Incidencias. */
+interface IncidenceRepository {
+    fun observeIncidences(): Flow<List<Incidence>>
+    suspend fun incidences(): List<Incidence>
+    suspend fun openIncidencesFor(entityType: String, entityId: String): List<Incidence>
+    suspend fun upsertIncidence(incidence: Incidence)
+}
+
+/** Lotes y payouts de liquidación. */
+interface SettlementRepository {
+    fun observeBatches(): Flow<List<SettlementBatch>>
+    suspend fun batches(): List<SettlementBatch>
+    suspend fun batch(id: String): SettlementBatch?
+    suspend fun upsertBatch(batch: SettlementBatch)
+    suspend fun itemsForBatch(batchId: String): List<SettlementBatchItem>
+    suspend fun upsertItem(item: SettlementBatchItem)
+    suspend fun findItemByIdempotencyKey(key: String): SettlementBatchItem?
+    suspend fun payoutsForOperation(operationId: String): List<PayoutRecord>
+    suspend fun findPayoutByIdempotencyKey(key: String): PayoutRecord?
+    suspend fun upsertPayout(payout: PayoutRecord)
+    suspend fun payouts(): List<PayoutRecord>
+}
+
+/** Auditoría append-only. */
+interface AuditRepository {
+    suspend fun append(event: AuditEvent)
+    fun observeEvents(entityType: String, entityId: String): Flow<List<AuditEvent>>
+    suspend fun eventsFor(entityType: String, entityId: String): List<AuditEvent>
+}
+
+/** Notificaciones locales. */
+interface NotificationRepository {
+    fun observeNotifications(): Flow<List<NotificationEntry>>
+    suspend fun notifications(): List<NotificationEntry>
+    suspend fun upsert(notification: NotificationEntry)
+    suspend fun markRead(id: String)
+    suspend fun markAllRead()
+}
+
+/** Cierres de caja. */
+interface CajaRepository {
+    fun observeClosings(): Flow<List<CajaClosing>>
+    suspend fun closings(): List<CajaClosing>
+    suspend fun upsertClosing(closing: CajaClosing)
+}
+
+/** Almacenamiento local de archivos de evidencia (privado, offline). */
+interface EvidenceFileStore {
+    /** Persiste bytes y devuelve la ruta relativa de almacenamiento. */
+    suspend fun save(fileName: String, bytes: ByteArray): String
+    suspend fun read(storagePath: String): ByteArray
+    suspend fun delete(storagePath: String)
+}
+
+/** Perfiles de prueba locales. */
+interface ProfileRepository {
+    fun observeSelectedProfileId(): Flow<String?>
+    suspend fun selectedProfileId(): String?
+    suspend fun selectProfile(id: String?)
+    suspend fun profiles(): List<UserProfile>
+}
