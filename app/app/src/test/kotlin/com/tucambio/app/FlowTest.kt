@@ -292,7 +292,7 @@ class FlowTest {
         seedCatalog()
         val mov = movUC.registerMovement(
             socio, "USD", Money.of("USD", "10"), MovementDirection.INGRESO,
-            effectiveAt = now, institution = null,
+            effectiveAt = System.currentTimeMillis(), institution = null,
             reference = null, accountLabel = null, notes = null,
         )
         try {
