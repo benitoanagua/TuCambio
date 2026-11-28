@@ -246,6 +246,8 @@ class FlowTest {
         // El cálculo usa el monto VERIFICADO (98 USD × 6.95 = 681.10 BOB), no el solicitado
         assertEquals("BOB", updated.finalTargetAmount!!.currencyCode)
         assertEquals(0, Money.of("BOB", "681.10").compareTo(updated.finalTargetAmount!!))
+        assertEquals(0, Money.of("USD", "100").compareTo(updated.requestedAmount))
+        assertEquals(0, Money.of("USD", "98").compareTo(movements.movement(mov.id)!!.amount))
         val inc = incidences.incidences().firstOrNull {
             it.entityId == op.id && it.type == IncidenceType.DIFERENCIA_MONTO_MENOR
         }
