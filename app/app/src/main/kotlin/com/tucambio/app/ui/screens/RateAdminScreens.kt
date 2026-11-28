@@ -193,6 +193,63 @@ private fun CurrenciesAdmin(vm: AppViewModel) {
         }
     }
 
+
+    if (windowPair != null) {
+        val startMinute = parseMinuteOfDay(windowStart)
+        val endMinute = parseMinuteOfDay(windowEnd)
+        val zoneValid = runCatching { java.time.ZoneId.of(windowZone) }.isSuccess
+        AlertDialog(
+            onDismissRequest = { windowPair = null },
+            title = { Text("Ventana de depósitos") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Se valida la fecha/hora efectiva del movimiento. Sin ventana, el par no tiene restricción horaria.")
+                    OutlinedTextField(windowStart, { windowStart = it.take(5) }, label = { Text("Desde HH:mm") }, singleLine = true)
+                    OutlinedTextField(windowEnd, { windowEnd = it.take(5) }, label = { Text("Hasta HH:mm") }, singleLine = true)
+                    OutlinedTextField(windowZone, { windowZone = it }, label = { Text("Zona horaria IANA") }, singleLine = true)
+                    Text("Una hora final menor que la inicial indica una ventana que cruza medianoche.",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = startMinute != null && endMinute != null && zoneValid,
+                    onClick = {
+                        val pair = windowPair ?: return@TextButton
+                        val current = configs.firstOrNull { it.pairId == pair.id } ?: PairConfiguration(pairId = pair.id)
+                        vm.run {
+                            catalogUC.updatePairConfiguration(me, current.copy(
+                                depositWindowStartMinute = startMinute,
+                                depositWindowEndMinute = endMinute,
+                                depositWindowTimeZone = windowZone.trim(),
+                            ))
+                        }
+                        windowPair = null
+                    },
+                ) { Text("Guardar") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        val pair = windowPair
+                        if (pair != null) {
+                            val current = configs.firstOrNull { it.pairId == pair.id } ?: PairConfiguration(pairId = pair.id)
+                            vm.run {
+                                catalogUC.updatePairConfiguration(me, current.copy(
+                                    depositWindowStartMinute = null,
+                                    depositWindowEndMinute = null,
+                                    depositWindowTimeZone = null,
+                                ))
+                            }
+                        }
+                        windowPair = null
+                    }) { Text("Sin restricción") }
+                    TextButton(onClick = { windowPair = null }) { Text("Cancelar") }
+                }
+            },
+        )
+    }
+
     if (showCreate) {
         AlertDialog(
             onDismissRequest = { showCreate = false },
@@ -228,6 +285,10 @@ private fun PairsAdmin(vm: AppViewModel) {
     var showCreate by remember { mutableStateOf(false) }
     var base by remember { mutableStateOf("") }
     var quote by remember { mutableStateOf("") }
+    var windowPair by remember { mutableStateOf<CurrencyPair?>(null) }
+    var windowStart by remember { mutableStateOf("09:00") }
+    var windowEnd by remember { mutableStateOf("17:00") }
+    var windowZone by remember { mutableStateOf(java.time.ZoneId.systemDefault().id) }
     val currencies by vm.currencies.collectAsStateWithLifecycle()
 
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -247,6 +308,13 @@ private fun PairsAdmin(vm: AppViewModel) {
                         Text("Compra ${if (it.buyEnabled) "on" else "off"} · Venta ${if (it.sellEnabled) "on" else "off"} · intervalo ${it.rateIntervalMinutes}min",
                             style = MaterialTheme.typography.bodySmall)
                     }
+                    TextButton(onClick = {
+                        val current = cfg ?: PairConfiguration(pairId = p.id)
+                        windowPair = p
+                        windowStart = current.depositWindowStartMinute?.let { formatMinuteOfDay(it) } ?: "09:00"
+                        windowEnd = current.depositWindowEndMinute?.let { formatMinuteOfDay(it) } ?: "17:00"
+                        windowZone = current.depositWindowTimeZone ?: java.time.ZoneId.systemDefault().id
+                    }) { Text("Ventana de depósitos") }
                 }
             }
         }
@@ -286,6 +354,19 @@ private fun PairsAdmin(vm: AppViewModel) {
         )
     }
 }
+
+
+private fun parseMinuteOfDay(raw: String): Int? {
+    val parts = raw.split(":")
+    if (parts.size != 2) return null
+    val hour = parts[0].toIntOrNull() ?: return null
+    val minute = parts[1].toIntOrNull() ?: return null
+    if (hour !in 0..23 || minute !in 0..59) return null
+    return hour * 60 + minute
+}
+
+private fun formatMinuteOfDay(value: Int): String =
+    "%02d:%02d".format(value / 60, value % 60)
 
 @Composable
 private fun DestinationsAdmin(vm: AppViewModel) {
