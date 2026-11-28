@@ -54,7 +54,7 @@ compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 
 [plugins]
-androidApplication = { id = "com.android.application",             version = "8.6.0" }
+androidApplication = { id = "com.android.application",             version = "8.11.1" }
 kotlinAndroid      = { id = "org.jetbrains.kotlin.android",        version.ref = "kotlin" }
 kotlinCompose      = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 ksp                = { id = "com.google.devtools.ksp",             version.ref = "ksp" }
