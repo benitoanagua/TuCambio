@@ -1,5 +1,11 @@
 package com.tucambio.app.ui.screens
 
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
@@ -479,6 +485,8 @@ fun EvidencesScreen(vm: AppViewModel) {
     val evidenceFile by vm.evidenceFile.collectAsStateWithLifecycle()
     val profile by vm.profile.collectAsStateWithLifecycle()
     var previewEvidenceId by remember { mutableStateOf<String?>(null) }
+    var ocrEvidenceId by remember { mutableStateOf<String?>(null) }
+    var ocrText by remember { mutableStateOf("") }
     val me = profile ?: return
 
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -499,6 +507,39 @@ fun EvidencesScreen(vm: AppViewModel) {
                         previewEvidenceId = e.id
                         vm.loadEvidenceFile(e)
                     }) { Text("Vista previa") }
+                    if (e.mimeType.startsWith("image/")) {
+                        TextButton(onClick = {
+                            ocrEvidenceId = e.id
+                            ocrText = "Procesando OCR..."
+                            vm.run {
+                                val bytes = evUC.readFile(e)
+                                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                    ?: error("No se pudo decodificar la imagen")
+                                val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                                try {
+                                    val result = withContext(Dispatchers.IO) {
+                                        Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, 0)))
+                                    }
+                                    ocrText = result.text
+                                    notify("OCR terminado: revisa manualmente el texto detectado")
+                                } finally {
+                                    recognizer.close()
+                                }
+                            }
+                        }) { Text("Reconocer texto (OCR)") }
+                    }
+                    if (ocrEvidenceId == e.id) {
+                        OutlinedTextField(
+                            value = ocrText,
+                            onValueChange = { ocrText = it },
+                            label = { Text("Texto OCR — revisar manualmente") },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 3,
+                        )
+                        Text("El OCR solo propone texto. No modifica el monto, la fecha ni confirma el movimiento.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     if (previewEvidenceId == e.id) {
                         val bitmap = remember(evidenceFile, e.id) {
                             evidenceFile?.let { bytes -> BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }
