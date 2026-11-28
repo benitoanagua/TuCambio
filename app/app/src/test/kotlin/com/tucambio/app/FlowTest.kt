@@ -61,7 +61,9 @@ class FlowTest {
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        db = Room.inMemoryDatabaseBuilder(context, TuCambioDatabase::class.java).build()
+        db = Room.inMemoryDatabaseBuilder(context, TuCambioDatabase::class.java)
+            .addCallback(AUDIT_IMMUTABILITY_CALLBACK)
+            .build()
         catalog = CatalogRepositoryImpl(db.currencyDao(), db.pairDao(), db.pairConfigurationDao(), db.appSettingsDao())
         rates = RateRepositoryImpl(db.exchangeRateDao())
         operations = OperationRepositoryImpl(db.operationDao())

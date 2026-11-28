@@ -2,6 +2,7 @@ package com.tucambio.app.di
 
 import android.content.Context
 import androidx.room.Room
+import com.tucambio.app.BuildConfig
 import com.tucambio.app.application.*
 import com.tucambio.app.data.local.*
 import com.tucambio.app.data.local.MIGRATION_1_2

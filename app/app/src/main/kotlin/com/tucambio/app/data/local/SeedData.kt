@@ -2,6 +2,7 @@ package com.tucambio.app.data.local
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.withTransaction
 import com.tucambio.app.data.repository.*
 import com.tucambio.app.domain.model.*
 import com.tucambio.app.domain.repository.*
@@ -19,6 +20,10 @@ import java.math.RoundingMode
 object DatabaseSeeder {
 
     suspend fun seedIfNeeded(db: TuCambioDatabase) {
+        db.withTransaction { seedWithinTransaction(db) }
+    }
+
+    private suspend fun seedWithinTransaction(db: TuCambioDatabase) {
         val catalog = CatalogRepositoryImpl(
             db.currencyDao(), db.pairDao(), db.pairConfigurationDao(), db.appSettingsDao()
         )

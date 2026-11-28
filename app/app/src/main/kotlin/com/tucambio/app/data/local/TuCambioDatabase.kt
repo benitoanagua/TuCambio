@@ -44,6 +44,13 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
 }
 
 
+/** Añade triggers SQLite para que la auditoría sea realmente append-only. */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        installAuditImmutability(database)
+    }
+}
+
 @Database(
     entities = [
         CurrencyEntity::class,
@@ -63,7 +70,7 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
         NotificationEntity::class,
         CajaClosingEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 
