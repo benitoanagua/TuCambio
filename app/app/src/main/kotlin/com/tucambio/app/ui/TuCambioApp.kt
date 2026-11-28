@@ -3,6 +3,7 @@ package com.tucambio.app.ui
 import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,7 +24,7 @@ private val navItems = listOf(
     NavItem("home", "Inicio", Icons.Default.Home),
     NavItem("operations", "Operaciones", Icons.Default.SwapHoriz),
     NavItem("movements", "Movimientos", Icons.Default.AccountBalance),
-    NavItem("rates", "Tasas", Icons.Default.TrendingUp),
+    NavItem("rates", "Tasas", Icons.AutoMirrored.Filled.TrendingUp),
     NavItem("liquidations", "Liquidaciones", Icons.Default.Payments),
     NavItem("caja", "Caja", Icons.Default.Savings),
     NavItem("more", "Más", Icons.Default.Menu),

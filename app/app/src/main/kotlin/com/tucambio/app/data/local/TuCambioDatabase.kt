@@ -36,18 +36,18 @@ val AUDIT_IMMUTABILITY_CALLBACK = object : RoomDatabase.Callback() {
 
 /** Conserva los datos existentes al añadir la configuración opcional de ventana. */
 val MIGRATION_1_2 = object : Migration(1, 2) {
-    override fun migrate(database: SupportSQLiteDatabase) {
-        database.execSQL("ALTER TABLE pair_configurations ADD COLUMN depositWindowStartMinute INTEGER")
-        database.execSQL("ALTER TABLE pair_configurations ADD COLUMN depositWindowEndMinute INTEGER")
-        database.execSQL("ALTER TABLE pair_configurations ADD COLUMN depositWindowTimeZone TEXT")
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE pair_configurations ADD COLUMN depositWindowStartMinute INTEGER")
+        db.execSQL("ALTER TABLE pair_configurations ADD COLUMN depositWindowEndMinute INTEGER")
+        db.execSQL("ALTER TABLE pair_configurations ADD COLUMN depositWindowTimeZone TEXT")
     }
 }
 
 
 /** Añade triggers SQLite para que la auditoría sea realmente append-only. */
 val MIGRATION_2_3 = object : Migration(2, 3) {
-    override fun migrate(database: SupportSQLiteDatabase) {
-        installAuditImmutability(database)
+    override fun migrate(db: SupportSQLiteDatabase) {
+        installAuditImmutability(db)
     }
 }
 
