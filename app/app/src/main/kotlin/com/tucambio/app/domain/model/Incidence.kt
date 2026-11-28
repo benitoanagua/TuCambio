@@ -37,6 +37,7 @@ enum class IncidenceType(val label: String) {
     PAGO_INSUFICIENTE("Pago de destino insuficiente"),
     PAGO_EXCESIVO("Pago de destino excesivo"),
     CANAL_NO_DISPONIBLE("Canal no disponible"),
+    FUERA_VENTANA_DEPOSITO("Depósito fuera de ventana configurada"),
     SIN_TASA_APLICABLE("Sin tasa aplicable"),
     VERIFICACION("Problema de verificación"),
     POST_FINALIZACION("Problema posterior a finalización"),
