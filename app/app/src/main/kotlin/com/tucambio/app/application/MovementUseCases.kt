@@ -102,6 +102,33 @@ class MovementUseCases(
         return movement
     }
 
+    /**
+     * Permite corregir importe/fecha declarados antes de la verificación.
+     * Una vez confirmado el movimiento, el hecho externo es inmutable.
+     */
+    suspend fun editDeclaredMovement(
+        actor: UserProfile,
+        movementId: String,
+        amount: Money,
+        effectiveAt: Long,
+    ): Movement {
+        actor.require(Capability.OPERAR)
+        val movement = movements.movement(movementId) ?: error("Movimiento inexistente")
+        require(movement.status == MovementStatus.DECLARADO && movement.verifiedAt == null) {
+            "Solo se puede editar un movimiento declarado y aún no verificado"
+        }
+        require(amount.isPositive()) { "El monto debe ser positivo" }
+        require(amount.currencyCode == movement.currencyCode) { "No se puede cambiar la moneda del movimiento" }
+        require(effectiveAt > 0 && effectiveAt <= System.currentTimeMillis() + 60_000) {
+            "La fecha efectiva es inválida o futura"
+        }
+        val updated = movement.copy(amount = amount, effectiveAt = effectiveAt)
+        movements.upsertMovement(updated)
+        audit.audit("Movement", movementId, "MOVEMENT_DECLARATION_EDITED", actor,
+            "amount=${amount.toPlainString()} ${amount.currencyCode} effectiveAt=${effectiveAt}")
+        return updated
+    }
+
     // ── Asociación ────────────────────────────────────────────────────
 
     suspend fun associate(
