@@ -1,0 +1,159 @@
+package com.tucambio.app.data.repository
+
+import com.tucambio.app.data.local.*
+import com.tucambio.app.domain.model.*
+import com.tucambio.app.domain.repository.*
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import java.math.BigDecimal
+import java.math.RoundingMode
+
+class CatalogRepositoryImpl(
+    private val currencyDao: CurrencyDao,
+    private val pairDao: PairDao,
+    private val pairConfigDao: PairConfigurationDao,
+    private val settingsDao: AppSettingsDao,
+) : CatalogRepository {
+
+    override fun observeCurrencies() = currencyDao.observeAll().map { l -> l.map { it.toDomain() } }
+    override suspend fun currencies() = currencyDao.all().map { it.toDomain() }
+    override suspend fun currency(code: String) = currencyDao.byCode(Currency.codeOf(code))?.toDomain()
+    override suspend fun upsertCurrency(currency: Currency) = currencyDao.upsert(currency.toEntity())
+    override suspend fun setCurrencyEnabled(code: String, enabled: Boolean) =
+        currencyDao.setEnabled(Currency.codeOf(code), enabled)
+
+    override fun observePairs() = pairDao.observeAll().map { l -> l.map { it.toDomain() } }
+    override suspend fun pairs() = pairDao.all().map { it.toDomain() }
+    override suspend fun pair(id: String) = pairDao.byId(id)?.toDomain()
+    override suspend fun pairByCurrencies(first: String, second: String) =
+        pairDao.byCurrencies(Currency.codeOf(first), Currency.codeOf(second))?.toDomain()
+    override suspend fun upsertPair(pair: CurrencyPair) = pairDao.upsert(pair.toEntity())
+    override suspend fun setPairEnabled(id: String, enabled: Boolean) = pairDao.setEnabled(id, enabled)
+
+    override fun observePairConfigurations() =
+        pairConfigDao.observeAll().map { l -> l.map { it.toDomain() } }
+    override suspend fun pairConfiguration(pairId: String) =
+        pairConfigDao.byPair(pairId)?.toDomain()
+    override suspend fun upsertPairConfiguration(config: PairConfiguration) =
+        pairConfigDao.upsert(config.toEntity())
+
+    override fun observeSettings(): Flow<AppSettings> =
+        settingsDao.observe().map { it?.toDomain() ?: AppSettings() }
+    override suspend fun settings() = settingsDao.get()?.toDomain() ?: AppSettings()
+    override suspend fun updateSettings(transform: (AppSettings) -> AppSettings) {
+        settingsDao.upsert(transform(settings()).toEntity())
+    }
+}
+
+class RateRepositoryImpl(private val dao: ExchangeRateDao) : RateRepository {
+    override fun observeRates(pairId: String) = dao.observeForPair(pairId).map { l -> l.map { it.toDomain() } }
+    override suspend fun ratesForPair(pairId: String) = dao.forPair(pairId).map { it.toDomain() }
+    override suspend fun rateAt(pairId: String, instant: Long) = dao.at(pairId, instant)?.toDomain()
+    override suspend fun publishRate(rate: ExchangeRate) = dao.publish(rate.toEntity())
+}
+
+class OperationRepositoryImpl(private val dao: OperationDao) : OperationRepository {
+    override fun observeOperations() = dao.observeAll().map { l -> l.map { it.toDomain() } }
+    override fun observeOperation(id: String) = dao.observeById(id).map { it?.toDomain() }
+    override suspend fun operations() = dao.all().map { it.toDomain() }
+    override suspend fun operation(id: String) = dao.byId(id)?.toDomain()
+    override suspend fun upsertOperation(operation: Operation) = dao.upsert(operation.toEntity())
+    override suspend fun operationsByStatus(statuses: Set<OperationStatus>) =
+        dao.byStatuses(statuses.map { it.name }).map { it.toDomain() }
+    override suspend fun operationsForOwner(ownerId: String) =
+        dao.forOwner(ownerId).map { it.toDomain() }
+    override suspend fun countOperations() = dao.all().size.toLong()
+}
+
+class MovementRepositoryImpl(private val dao: MovementDao) : MovementRepository {
+    override fun observeMovements() = dao.observeAll().map { l -> l.map { it.toDomain() } }
+    override fun observeMovement(id: String) = dao.observeById(id).map { it?.toDomain() }
+    override suspend fun movements() = dao.all().map { it.toDomain() }
+    override suspend fun movement(id: String) = dao.byId(id)?.toDomain()
+    override suspend fun movementsForOperation(operationId: String) =
+        dao.forOperation(operationId).map { it.toDomain() }
+    override suspend fun unassociatedMovements() = dao.unassociated().map { it.toDomain() }
+    override suspend fun upsertMovement(movement: Movement) = dao.upsert(movement.toEntity())
+    override suspend fun findByIdempotencyKey(key: String) = dao.byIdempotencyKey(key)?.toDomain()
+
+    override suspend fun balancesByCurrency(): Map<String, BigDecimal> {
+        val result = mutableMapOf<String, BigDecimal>()
+        for (entity in dao.confirmed()) {
+            val m = entity.toDomain()
+            val signed = if (m.direction == MovementDirection.INGRESO) m.amount.amount else m.amount.amount.negate()
+            result[m.currencyCode] = (result[m.currencyCode] ?: BigDecimal.ZERO).add(signed)
+        }
+        return result
+    }
+}
+
+class EvidenceRepositoryImpl(private val dao: EvidenceDao) : EvidenceRepository {
+    override fun observeEvidences() = dao.observeAll().map { l -> l.map { it.toDomain() } }
+    override fun observeEvidence(id: String) = dao.observeById(id).map { it?.toDomain() }
+    override suspend fun evidences() = dao.all().map { it.toDomain() }
+    override suspend fun evidence(id: String) = dao.byId(id)?.toDomain()
+    override suspend fun evidencesForOperation(operationId: String) =
+        dao.forOperation(operationId).map { it.toDomain() }
+    override suspend fun evidencesForMovement(movementId: String) =
+        dao.forMovement(movementId).map { it.toDomain() }
+    override suspend fun upsertEvidence(evidence: Evidence) = dao.upsert(evidence.toEntity())
+    override suspend fun findBySha256(sha256: String) = dao.bySha256(sha256).map { it.toDomain() }
+    override suspend fun confirmedMovementIdsUsingSha256(sha256: String) =
+        dao.confirmedMovementIdsWithSha256(sha256).filterNotNull().toSet()
+}
+
+class DestinationRepositoryImpl(private val dao: DestinationDao) : DestinationRepository {
+    override fun observeDestinations() = dao.observeAll().map { l -> l.map { it.toDomain() } }
+    override suspend fun destinations() = dao.all().map { it.toDomain() }
+    override suspend fun destination(id: String) = dao.byId(id)?.toDomain()
+    override suspend fun upsertDestination(destination: Destination) = dao.upsert(destination.toEntity())
+    override suspend fun usableDestinationsFor(currencyCode: String, instant: Long) =
+        dao.all().map { it.toDomain() }
+            .filter { it.currencyCode == Currency.codeOf(currencyCode) && it.isUsableAt(instant) }
+}
+
+class IncidenceRepositoryImpl(private val dao: IncidenceDao) : IncidenceRepository {
+    override fun observeIncidences() = dao.observeAll().map { l -> l.map { it.toDomain() } }
+    override suspend fun incidences() = dao.all().map { it.toDomain() }
+    override suspend fun openIncidencesFor(entityType: String, entityId: String) =
+        dao.all().map { it.toDomain() }
+            .filter { it.entityType == entityType && it.entityId == entityId && it.status != IncidenceStatus.RESUELTA && it.status != IncidenceStatus.DESCARTADA }
+    override suspend fun upsertIncidence(incidence: Incidence) = dao.upsert(incidence.toEntity())
+}
+
+class SettlementRepositoryImpl(private val dao: SettlementDao) : SettlementRepository {
+    override fun observeBatches() = dao.observeAll().map { l -> l.map { it.toDomain() } }
+    override suspend fun batches() = dao.all().map { it.toDomain() }
+    override suspend fun batch(id: String) = dao.batchById(id)?.toDomain()
+    override suspend fun upsertBatch(batch: SettlementBatch) = dao.upsertBatch(batch.toEntity())
+    override suspend fun itemsForBatch(batchId: String) = dao.itemsFor(batchId).map { it.toDomain() }
+    override suspend fun upsertItem(item: SettlementBatchItem) = dao.upsertItem(item.toEntity())
+    override suspend fun findItemByIdempotencyKey(key: String) = dao.itemByKey(key)?.toDomain()
+    override suspend fun payoutsForOperation(operationId: String) =
+        dao.payoutsForOperation(operationId).map { it.toDomain() }
+    override suspend fun findPayoutByIdempotencyKey(key: String) = dao.payoutByKey(key)?.toDomain()
+    override suspend fun upsertPayout(payout: PayoutRecord) = dao.upsertPayout(payout.toEntity())
+    override suspend fun payouts() = dao.allPayouts().map { it.toDomain() }
+}
+
+class AuditRepositoryImpl(private val dao: AuditDao) : AuditRepository {
+    override suspend fun append(event: AuditEvent) = dao.append(event.toEntity())
+    override fun observeEvents(entityType: String, entityId: String) =
+        dao.observeFor(entityType, entityId).map { l -> l.map { it.toDomain() } }
+    override suspend fun eventsFor(entityType: String, entityId: String) =
+        dao.forEntity(entityType, entityId).map { it.toDomain() }
+}
+
+class NotificationRepositoryImpl(private val dao: NotificationDao) : NotificationRepository {
+    override fun observeNotifications() = dao.observeAll().map { l -> l.map { it.toDomain() } }
+    override suspend fun notifications() = dao.all().map { it.toDomain() }
+    override suspend fun upsert(notification: NotificationEntry) = dao.upsert(notification.toEntity())
+    override suspend fun markRead(id: String) = dao.markRead(id)
+    override suspend fun markAllRead() = dao.markAllRead()
+}
+
+class CajaRepositoryImpl(private val dao: CajaClosingDao) : CajaRepository {
+    override fun observeClosings() = dao.observeAll().map { l -> l.map { it.toDomain() } }
+    override suspend fun closings() = dao.all().map { it.toDomain() }
+    override suspend fun upsertClosing(closing: CajaClosing) = dao.upsert(closing.toEntity())
+}

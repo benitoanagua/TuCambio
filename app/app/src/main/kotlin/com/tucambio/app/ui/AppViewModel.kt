@@ -1,0 +1,152 @@
+package com.tucambio.app.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tucambio.app.TuCambioApplication
+import com.tucambio.app.di.AppContainer
+import com.tucambio.app.domain.model.*
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+
+/** ViewModel único de la app local: expone flujos y acciones de los casos de uso. */
+class AppViewModel(val container: AppContainer) : ViewModel() {
+
+    private val _profile = MutableStateFlow<UserProfile?>(null)
+    val profile: StateFlow<UserProfile?> = _profile
+
+    private val _message = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val message: SharedFlow<String> = _message
+
+    private val _busy = MutableStateFlow(false)
+    val busy: StateFlow<Boolean> = _busy
+
+    private val _rates = MutableStateFlow<List<ExchangeRate>>(emptyList())
+    val rates: StateFlow<List<ExchangeRate>> = _rates
+
+    private val _evidenceFile = MutableStateFlow<ByteArray?>(null)
+    val evidenceFile: StateFlow<ByteArray?> = _evidenceFile
+
+    init {
+        viewModelScope.launch {
+            container.profileRepository.selectedProfileId().let { id ->
+                _profile.value = container.profileRepository.profiles().firstOrNull { it.id == id }
+            }
+        }
+    }
+
+    fun selectProfile(profile: UserProfile) {
+        viewModelScope.launch {
+            container.profileRepository.selectProfile(profile.id)
+            _profile.value = profile
+        }
+    }
+
+    fun logout() {
+        viewModelScope.launch {
+            container.profileRepository.selectProfile(null)
+            _profile.value = null
+        }
+    }
+
+    /** Ejecuta una acción reportando errores por [message]. */
+    fun run(block: suspend AppViewModel.() -> Unit) {
+        viewModelScope.launch {
+            _busy.value = true
+            try {
+                this@AppViewModel.block()
+            } catch (e: Exception) {
+                _message.tryEmit(e.message ?: "Error inesperado")
+            } finally {
+                _busy.value = false
+            }
+        }
+    }
+
+    fun notify(text: String) { _message.tryEmit(text) }
+
+    // ── Flujos ─────────────────────────────────────────────────────────
+    val currencies = container.catalogRepository.observeCurrencies()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val pairs = container.catalogRepository.observePairs()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val pairConfigs = container.catalogRepository.observePairConfigurations()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val settings = container.catalogRepository.observeSettings()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppSettings())
+    val operations = container.operationRepository.observeOperations()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val movements = container.movementRepository.observeMovements()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val evidences = container.evidenceRepository.observeEvidences()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val destinations = container.destinationRepository.observeDestinations()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val incidences = container.incidenceRepository.observeIncidences()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val batches = container.settlementRepository.observeBatches()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val notificationsFlow = container.notificationRepository.observeNotifications()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val closings = container.cajaRepository.observeClosings()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun loadRates(pairId: String) {
+        viewModelScope.launch {
+            _rates.value = container.rateRepository.ratesForPair(pairId)
+        }
+    }
+
+    fun loadEvidenceFile(evidence: Evidence) {
+        viewModelScope.launch {
+            _evidenceFile.value = runCatching {
+                container.evidenceFileStore.read(evidence.storagePath)
+            }.getOrNull()
+        }
+    }
+
+    fun clearEvidenceFile() { _evidenceFile.value = null }
+
+    suspend fun balances() = container.movementRepository.balancesByCurrency()
+    suspend fun unassociatedMovements() = container.movementRepository.unassociatedMovements()
+    suspend fun payouts() = container.settlementRepository.payouts()
+    suspend fun eventsFor(type: String, id: String) = container.auditRepository.eventsFor(type, id)
+    suspend fun movementsForOperation(id: String) = container.movementRepository.movementsForOperation(id)
+    suspend fun evidencesForOperation(id: String) = container.evidenceRepository.evidencesForOperation(id)
+    suspend fun evidencesForMovement(id: String) = container.evidenceRepository.evidencesForMovement(id)
+    suspend fun itemsForBatch(id: String) = container.settlementRepository.itemsForBatch(id)
+    suspend fun usableDestinations(currency: String) =
+        container.destinationRepository.usableDestinationsFor(currency, System.currentTimeMillis())
+
+    // ── Acciones ───────────────────────────────────────────────────────
+    val catalogUC get() = container.catalogUseCases
+    val rateUC get() = container.rateUseCases
+    val opUC get() = container.operationUseCases
+    val movUC get() = container.movementUseCases
+    val evUC get() = container.evidenceUseCases
+    val destUC get() = container.destinationUseCases
+    val settleUC get() = container.settlementUseCases
+    val cajaUC get() = container.cajaUseCases
+    val incUC get() = container.incidenceUseCases
+    val profilesRepo get() = container.profileRepository
+    val notificationsRepo get() = container.notificationRepository
+
+    companion object {
+        fun factory(container: AppContainer) = object : androidx.lifecycle.ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                AppViewModel(container) as T
+        }
+    }
+}
+
+@Composable
+fun appViewModel(): AppViewModel {
+    val context = LocalContext.current
+    val app = context.applicationContext as TuCambioApplication
+    return viewModel(factory = AppViewModel.factory(app.container))
+}

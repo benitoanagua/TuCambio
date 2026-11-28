@@ -1,0 +1,54 @@
+[versions]
+kotlin                  = "2.2.20"
+kotlinx-coroutines      = "1.9.0"
+compose-bom             = "2024.12.01"
+androidx-lifecycle      = "2.8.5"
+androidx-navigation     = "2.8.0"
+androidx-activity       = "1.9.2"
+room                    = "2.7.2"
+ksp                     = "2.2.20-2.0.4"
+datastore               = "1.1.1"
+junit                   = "4.13.2"
+robolectric             = "4.15.1"
+androidx-test-core      = "1.7.0"
+androidx-test-ext       = "1.2.1"
+kotlinx-serialization   = "1.7.1"
+kotlinx-coroutines-test = "1.9.0"
+
+[libraries]
+kotlinx-coroutines-core    = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core",    version.ref = "kotlinx-coroutines" }
+kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinx-coroutines" }
+kotlinx-coroutines-test    = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test",    version.ref = "kotlinx-coroutines-test" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
+
+compose-bom               = { module = "androidx.compose:compose-bom",                version.ref = "compose-bom" }
+compose-ui                = { module = "androidx.compose.ui:ui" }
+compose-ui-tooling        = { module = "androidx.compose.ui:ui-tooling" }
+compose-ui-tooling-preview= { module = "androidx.compose.ui:ui-tooling-preview" }
+compose-material3         = { module = "androidx.compose.material3:material3" }
+compose-activity          = { module = "androidx.activity:activity-compose",          version.ref = "androidx-activity" }
+compose-navigation        = { module = "androidx.navigation:navigation-compose",      version.ref = "androidx-navigation" }
+compose-icons-extended    = { module = "androidx.compose.material:material-icons-extended" }
+
+lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidx-lifecycle" }
+lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "androidx-lifecycle" }
+
+room-runtime   = { module = "androidx.room:room-runtime",   version.ref = "room" }
+room-ktx       = { module = "androidx.room:room-ktx",       version.ref = "room" }
+room-compiler  = { module = "androidx.room:room-compiler",  version.ref = "room" }
+room-testing   = { module = "androidx.room:room-testing",   version.ref = "room" }
+
+datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
+
+junit              = { module = "junit:junit", version.ref = "junit" }
+robolectric        = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+androidx-test-core = { module = "androidx.test:core",          version.ref = "androidx-test-core" }
+androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "androidx-test-ext" }
+compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
+compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
+
+[plugins]
+androidApplication = { id = "com.android.application",             version = "8.6.0" }
+kotlinAndroid      = { id = "org.jetbrains.kotlin.android",        version.ref = "kotlin" }
+kotlinCompose      = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+ksp                = { id = "com.google.devtools.ksp",             version.ref = "ksp" }

@@ -1,0 +1,361 @@
+package com.tucambio.app
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.tucambio.app.application.*
+import com.tucambio.app.data.local.*
+import com.tucambio.app.data.repository.*
+import com.tucambio.app.domain.model.*
+import com.tucambio.app.domain.repository.*
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.math.BigDecimal
+import java.util.UUID
+
+/**
+ * Tests de persistencia local y flujo E2E a nivel de casos de uso,
+ * ejecutados con Robolectric + Room en memoria. Cubren el escenario
+ * principal: operación → depósito → verificación → tasa → liquidación →
+ * pago → recepción → finalización, más idempotencia, incidencias y lotes.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class FlowTest {
+
+    private lateinit var db: TuCambioDatabase
+    private lateinit var catalog: CatalogRepository
+    private lateinit var rates: RateRepository
+    private lateinit var operations: OperationRepository
+    private lateinit var movements: MovementRepository
+    private lateinit var evidences: EvidenceRepository
+    private lateinit var destinations: DestinationRepository
+    private lateinit var incidences: IncidenceRepository
+    private lateinit var settlements: SettlementRepository
+    private lateinit var audit: AuditRepository
+    private lateinit var notifications: NotificationRepository
+    private lateinit var fileStore: EvidenceFileStore
+
+    private lateinit var opUC: OperationUseCases
+    private lateinit var movUC: MovementUseCases
+    private lateinit var evUC: EvidenceUseCases
+    private lateinit var destUC: DestinationUseCases
+    private lateinit var settleUC: SettlementUseCases
+    private lateinit var cajaUC: CajaUseCases
+    private lateinit var incUC: IncidenceUseCases
+    private lateinit var rateUC: RateUseCases
+    private lateinit var catalogUC: CatalogUseCases
+
+    private val admin = UserProfile("u-admin", "Admin", Role.ADMIN)
+    private val operaciones = UserProfile("u-op", "Operaciones", Role.OPERACIONES)
+    private val tasas = UserProfile("u-tasas", "Tasas", Role.TASAS)
+    private val socio = UserProfile("u-socio", "Socio", Role.SOCIO)
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        db = Room.inMemoryDatabaseBuilder(context, TuCambioDatabase::class.java).build()
+        catalog = CatalogRepositoryImpl(db.currencyDao(), db.pairDao(), db.pairConfigurationDao(), db.appSettingsDao())
+        rates = RateRepositoryImpl(db.exchangeRateDao())
+        operations = OperationRepositoryImpl(db.operationDao())
+        movements = MovementRepositoryImpl(db.movementDao())
+        evidences = EvidenceRepositoryImpl(db.evidenceDao())
+        destinations = DestinationRepositoryImpl(db.destinationDao())
+        incidences = IncidenceRepositoryImpl(db.incidenceDao())
+        settlements = SettlementRepositoryImpl(db.settlementDao())
+        audit = AuditRepositoryImpl(db.auditDao())
+        notifications = NotificationRepositoryImpl(db.notificationDao())
+        fileStore = LocalEvidenceFileStore(context)
+
+        opUC = OperationUseCases(operations, movements, rates, catalog, destinations,
+            settlements, incidences, audit, notifications)
+        // opUC needed by movUC/settleUC — construct after
+        movUC = MovementUseCases(movements, operations, evidences, incidences,
+            audit, notifications, opUC)
+        evUC = EvidenceUseCases(evidences, fileStore, operations, movements,
+            audit, notifications)
+        destUC = DestinationUseCases(destinations, audit)
+        settleUC = SettlementUseCases(settlements, operations, movements,
+            destinations, audit, notifications, opUC)
+        cajaUC = CajaUseCases(movements, CajaRepositoryImpl(db.cajaClosingDao()),
+            catalog, audit, notifications)
+        incUC = IncidenceUseCases(incidences, audit)
+        rateUC = RateUseCases(rates, catalog, audit, notifications)
+        catalogUC = CatalogUseCases(catalog)
+    }
+
+    @After
+    fun tearDown() { db.close() }
+
+    private suspend fun seedCatalog() {
+        catalog.upsertCurrency(Currency("USD", "Dólar", "$", 2))
+        catalog.upsertCurrency(Currency("BOB", "Boliviano", "Bs", 2))
+        catalog.upsertPair(CurrencyPair.directed("pair-usd-bob", "USD", "BOB"))
+        catalog.upsertPairConfiguration(PairConfiguration(pairId = "pair-usd-bob"))
+        val now = System.currentTimeMillis()
+        rates.publishRate(ExchangeRate(
+            id = "rate-1", pairId = "pair-usd-bob",
+            buy = BigDecimal("6.95"), sell = BigDecimal("7.00"),
+            validFrom = now - 3_600_000, validUntil = null,
+            publishedAt = now, publishedBy = "test",
+        ))
+        destinations.upsertDestination(Destination(
+            id = "dst-1", label = "Banco Demo", institution = "Banco",
+            currencyCode = "BOB", channelType = ChannelType.BANK_TRANSFER,
+            accountHolder = null, accountNumber = "123", walletAddress = null,
+            qrPayload = null, verificationMethod = VerificationMethod.MANUAL,
+            active = true, validFrom = now - 1000, validUntil = null,
+            createdBy = "test", createdAt = now,
+        ))
+    }
+
+    @Test
+    fun `golden path completo offline`() = runTest {
+        seedCatalog()
+        val now = System.currentTimeMillis()
+
+        // 1. Crear operación COMPRA USD→BOB
+        val op = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB",
+            Money.of("USD", "100"),
+        )
+        assertEquals(OperationStatus.BORRADOR, op.status)
+        assertNotNull(op.estimatedTargetAmount) // estimación con tasa abierta
+
+        // 2. Enviar a pendiente
+        opUC.submit(socio, op.id)
+        assertEquals(OperationStatus.PENDIENTE, operations.operation(op.id)!!.status)
+
+        // 3. Registrar depósito (movimiento origen) + evidencia
+        val mov = movUC.registerMovement(
+            socio, "USD", Money.of("USD", "100"), MovementDirection.INGRESO,
+            effectiveAt = now - 60_000, institution = "Banco", reference = "REF-1",
+            accountLabel = null, notes = null, idempotencyKey = "dep-1",
+        )
+        movUC.associate(socio, mov.id, op.id, MovementOperationRole.ORIGEN)
+        val ev = evUC.registerEvidence(
+            socio, EvidenceKind.COMPROBANTE_BANCARIO, "comp.png", "image/png",
+            byteArrayOf(1, 2, 3, 4), operationId = op.id, movementId = mov.id,
+        )
+        assertEquals(EvidenceReviewStatus.PRESENTADA, ev.reviewStatus)
+
+        // 4. Verificar movimiento → tasa aplicada, pasa a EN_VERIFICACION
+        movUC.setVerification(operaciones, mov.id, MovementStatus.CONFIRMADO)
+        var updated = operations.operation(op.id)!!
+        assertEquals(OperationStatus.EN_VERIFICACION, updated.status)
+        assertNotNull(updated.appliedRateId)
+        assertEquals(0, Money.of("BOB", "695").compareTo(updated.finalTargetAmount!!))
+        assertEquals(mov.id, updated.sourceMovementId)
+
+        // 5. Aprobar para liquidación
+        opUC.approveForLiquidation(operaciones, op.id)
+        assertEquals(OperationStatus.PENDIENTE_LIQUIDACION, operations.operation(op.id)!!.status)
+
+        // 6. Solicitar liquidación con destino
+        opUC.requestLiquidation(operaciones, op.id, "dst-1")
+        updated = operations.operation(op.id)!!
+        assertEquals(OperationStatus.EN_LIQUIDACION, updated.status)
+        assertNotNull(updated.destinationSnapshot)
+
+        // 7. Registrar pago (idempotente)
+        val payout = settleUC.registerPayout(
+            operaciones, op.id, updated.finalTargetAmount!!, now,
+            reference = "PO-1", institution = "Banco", idempotencyKey = "pay-1",
+        )
+        val payout2 = settleUC.registerPayout(
+            operaciones, op.id, updated.finalTargetAmount!!, now,
+            reference = "PO-1", institution = "Banco", idempotencyKey = "pay-1",
+        )
+        assertEquals(payout.id, payout2.id) // idempotente, no duplica
+
+        // 8. Socio confirma recepción → FINALIZADA
+        opUC.confirmReceipt(socio, op.id)
+        assertEquals(OperationStatus.FINALIZADA, operations.operation(op.id)!!.status)
+
+        // 9. Persistencia: los datos siguen ahí (simula reinicio leyendo de nuevo)
+        val reloaded = operations.operation(op.id)!!
+        assertEquals(OperationStatus.FINALIZADA, reloaded.status)
+        assertEquals("695", reloaded.finalTargetAmount!!.amount.setScale(0).toPlainString())
+
+        // 10. Auditoría registró el ciclo
+        val events = audit.eventsFor("Operation", op.id)
+        assertTrue(events.any { it.action == "OPERATION_CREATED" })
+        assertTrue(events.any { it.action == "RATE_APPLIED" })
+        assertTrue(events.any { it.action == "OPERATION_FINALIZED" })
+
+        // 11. Saldos de caja: +100 USD confirmado, -695 BOB confirmado? (payout movement DECLARADO aún)
+        val balances = movements.balancesByCurrency()
+        assertEquals(0, BigDecimal("100.00").compareTo(balances["USD"] ?: BigDecimal.ZERO))
+    }
+
+    @Test
+    fun `sin tasa aplicable genera incidencia y no inventa tasa`() = runTest {
+        catalog.upsertCurrency(Currency("USD", "Dólar", "$", 2))
+        catalog.upsertCurrency(Currency("EUR", "Euro", "€", 2))
+        catalog.upsertPair(CurrencyPair.directed("pair-eur-usd", "EUR", "USD"))
+        catalog.upsertPairConfiguration(PairConfiguration(pairId = "pair-eur-usd"))
+        // sin tasas publicadas
+
+        val op = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-eur-usd", "EUR", "USD",
+            Money.of("EUR", "50"),
+        )
+        opUC.submit(socio, op.id)
+        val mov = movUC.registerMovement(
+            socio, "EUR", Money.of("EUR", "50"), MovementDirection.INGRESO,
+            effectiveAt = System.currentTimeMillis(), institution = null,
+            reference = null, accountLabel = null, notes = null,
+        )
+        movUC.associate(socio, mov.id, op.id, MovementOperationRole.ORIGEN)
+        movUC.setVerification(operaciones, mov.id, MovementStatus.CONFIRMADO)
+
+        val updated = operations.operation(op.id)!!
+        assertEquals(OperationStatus.PENDIENTE, updated.status) // no avanza sin tasa
+        assertNull(updated.appliedRateId)
+        val inc = incidences.incidences().firstOrNull {
+            it.entityId == op.id && it.type == IncidenceType.SIN_TASA_APLICABLE
+        }
+        assertNotNull("debió registrarse incidencia SIN_TASA_APLICABLE", inc)
+    }
+
+    @Test
+    fun `diferencia de monto genera incidencia sin ajustar`() = runTest {
+        seedCatalog()
+        val op = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB",
+            Money.of("USD", "100"),
+        )
+        opUC.submit(socio, op.id)
+        // El usuario deposita menos de lo declarado
+        val mov = movUC.registerMovement(
+            socio, "USD", Money.of("USD", "98"), MovementDirection.INGRESO,
+            effectiveAt = System.currentTimeMillis(), institution = null,
+            reference = null, accountLabel = null, notes = null,
+        )
+        movUC.associate(socio, mov.id, op.id, MovementOperationRole.ORIGEN)
+        movUC.setVerification(operaciones, mov.id, MovementStatus.CONFIRMADO)
+
+        val updated = operations.operation(op.id)!!
+        // El cálculo usa el monto VERIFICADO (98 USD × 6.95 = 681.10 BOB), no el solicitado
+        assertEquals("BOB", updated.finalTargetAmount!!.currencyCode)
+        assertEquals(0, Money.of("BOB", "681.10").compareTo(updated.finalTargetAmount!!))
+        val inc = incidences.incidences().firstOrNull {
+            it.entityId == op.id && it.type == IncidenceType.DIFERENCIA_MONTO_MENOR
+        }
+        assertNotNull("debió registrarse incidencia por diferencia", inc)
+    }
+
+    @Test
+    fun `permisos - socio no puede verificar ni administrar`() = runTest {
+        seedCatalog()
+        val mov = movUC.registerMovement(
+            socio, "USD", Money.of("USD", "10"), MovementDirection.INGRESO,
+            effectiveAt = System.currentTimeMillis(), institution = null,
+            reference = null, accountLabel = null, notes = null,
+        )
+        try {
+            movUC.setVerification(socio, mov.id, MovementStatus.CONFIRMADO)
+            fail("socio no debería poder verificar")
+        } catch (e: IllegalArgumentException) { }
+
+        try {
+            catalogUC.createCurrency(socio, Currency("XXX", "Test", "", 2))
+            fail("socio no debería poder crear monedas")
+        } catch (e: IllegalArgumentException) { }
+    }
+
+    @Test
+    fun `idempotencia de registro de movimiento`() = runTest {
+        seedCatalog()
+        val m1 = movUC.registerMovement(
+            socio, "USD", Money.of("USD", "10"), MovementDirection.INGRESO,
+            effectiveAt = System.currentTimeMillis(), institution = null,
+            reference = null, accountLabel = null, notes = null,
+            idempotencyKey = "same-key",
+        )
+        val m2 = movUC.registerMovement(
+            socio, "USD", Money.of("USD", "10"), MovementDirection.INGRESO,
+            effectiveAt = System.currentTimeMillis(), institution = null,
+            reference = null, accountLabel = null, notes = null,
+            idempotencyKey = "same-key",
+        )
+        assertEquals(m1.id, m2.id)
+        assertEquals(1, movements.movements().size)
+    }
+
+    @Test
+    fun `lote con error parcial no pierde operaciones`() = runTest {
+        seedCatalog()
+        // Op1: válida EN_LIQUIDACION con payout posible
+        val op1 = opUC.createOperation(socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB", Money.of("USD", "10"))
+        opUC.submit(socio, op1.id)
+        val mov1 = movUC.registerMovement(socio, "USD", Money.of("USD", "10"), MovementDirection.INGRESO,
+            System.currentTimeMillis(), null, null, null, null, "k1")
+        movUC.associate(socio, mov1.id, op1.id, MovementOperationRole.ORIGEN)
+        movUC.setVerification(operaciones, mov1.id, MovementStatus.CONFIRMADO)
+        opUC.approveForLiquidation(operaciones, op1.id)
+        opUC.requestLiquidation(operaciones, op1.id, "dst-1")
+
+        // Op2: BORRADOR (no elegible) — debe fallar en el lote sin afectar a op1
+        val op2 = opUC.createOperation(socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB", Money.of("USD", "20"))
+
+        val batch = settleUC.createBatch(operaciones, listOf(op1.id, op2.id), null)
+        val done = settleUC.processBatch(operaciones, batch.id)
+        assertEquals(SettlementBatchStatus.COMPLETADO_CON_ERRORES, done.status)
+
+        val items = settleUC.itemsForBatch(batch.id)
+        assertEquals(SettlementBatchItemStatus.LIQUIDADA, items.first { it.operationId == op1.id }.status)
+        assertEquals(SettlementBatchItemStatus.ERROR, items.first { it.operationId == op2.id }.status)
+
+        // Reintento: op1 ya liquidada se omite, no duplica payout
+        val payoutsBefore = settleUC.payouts().size
+        settleUC.processBatch(operaciones, batch.id)
+        assertEquals(payoutsBefore, settleUC.payouts().size)
+    }
+
+    @Test
+    fun `evidencia duplicada genera incidencia al confirmar`() = runTest {
+        seedCatalog()
+        val op = opUC.createOperation(socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB", Money.of("USD", "10"))
+        opUC.submit(socio, op.id)
+        val mov1 = movUC.registerMovement(socio, "USD", Money.of("USD", "10"), MovementDirection.INGRESO,
+            System.currentTimeMillis(), null, null, null, null, "k-a")
+        val mov2 = movUC.registerMovement(socio, "USD", Money.of("USD", "10"), MovementDirection.INGRESO,
+            System.currentTimeMillis(), null, null, null, null, "k-b")
+
+        val bytes = byteArrayOf(9, 9, 9)
+        // Misma evidencia (mismo sha256) asociada a ambos movimientos
+        evUC.registerEvidence(socio, EvidenceKind.COMPROBANTE_BANCARIO, "a.png", "image/png", bytes, movementId = mov1.id)
+        evUC.registerEvidence(socio, EvidenceKind.COMPROBANTE_BANCARIO, "b.png", "image/png", bytes, movementId = mov2.id)
+
+        movUC.setVerification(operaciones, mov1.id, MovementStatus.CONFIRMADO)
+        movUC.setVerification(operaciones, mov2.id, MovementStatus.CONFIRMADO)
+
+        val dupInc = incidences.incidences().filter { it.type == IncidenceType.COMPROBANTE_DUPLICADO }
+        assertTrue("debió detectarse comprobante duplicado", dupInc.isNotEmpty())
+    }
+
+    @Test
+    fun `seed es idempotente`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val testDb = Room.inMemoryDatabaseBuilder(context, TuCambioDatabase::class.java).build()
+        // Ejecutar seed dos veces sobre la misma DB
+        DatabaseSeeder.seedIfNeeded(testDb)
+        DatabaseSeeder.seedIfNeeded(testDb)
+        val catalog = CatalogRepositoryImpl(testDb.currencyDao(), testDb.pairDao(), testDb.pairConfigurationDao(), testDb.appSettingsDao())
+        val currencies = catalog.currencies()
+        assertTrue(currencies.isNotEmpty())
+        // No duplicados: cada código aparece una sola vez
+        assertEquals(currencies.size, currencies.map { it.code }.toSet().size)
+        val ops = OperationRepositoryImpl(testDb.operationDao()).operations()
+        assertEquals(3, ops.size)
+        testDb.close()
+    }
+}
