@@ -30,6 +30,33 @@ class MoneyTest {
         assertEquals("100", m.roundTo(0).toPlainString())
     }
 
+
+    @Test
+    fun `acepta escalas desde cero hasta dieciocho`() {
+        for (scale in 0..Money.MAX_SCALE) {
+            val amount = BigDecimal.ONE.setScale(scale)
+            val money = Money.of("XAU", amount)
+            assertEquals(scale, money.amount.scale())
+            assertEquals(0, amount.compareTo(money.amount))
+        }
+    }
+
+    @Test
+    fun `rechaza escala superior a dieciocho cuando tiene precision real`() {
+        try {
+            Money.of("USD", BigDecimal("0.0000000000000000001"))
+            fail("debió rechazar precisión superior a MAX_SCALE")
+        } catch (e: IllegalArgumentException) { }
+    }
+
+    @Test
+    fun `division por cero se rechaza`() {
+        try {
+            Money.of("USD", "1") / BigDecimal.ZERO
+            fail("debió rechazar división por cero")
+        } catch (e: IllegalArgumentException) { }
+    }
+
     @Test
     fun `comparacion por moneda`() {
         assertTrue(Money.of("USD", "2") > Money.of("USD", "1.99"))
@@ -59,6 +86,54 @@ class ExchangeCalculatorTest {
             Money.of("BOB", "700"), pair, rate, 2, RoundingMode.HALF_EVEN)
         assertEquals("USD", result.currencyCode)
         assertEquals("100.00", result.amount.setScale(2).toPlainString())
+    }
+
+
+    @Test
+    fun `division quote a base conserva precisión antes del redondeo final`() {
+        val result = ExchangeCalculator.convert(
+            Money.of("BOB", "1"), pair, rate, 18, RoundingMode.HALF_EVEN)
+        assertEquals("USD", result.currencyCode)
+        assertEquals(0, BigDecimal("1").divide(BigDecimal("7.00"), 18, RoundingMode.HALF_EVEN)
+            .compareTo(result.amount))
+        assertEquals(18, result.amount.scale())
+    }
+
+    @Test
+    fun `par invertido opera en ambas direcciones con su propia convención`() {
+        val inversePair = CurrencyPair.directed("p-inverse", "BOB", "USD")
+        val inverseRate = ExchangeRate(
+            id = "r-inverse", pairId = inversePair.id,
+            buy = BigDecimal("0.142857142857"), sell = BigDecimal("0.144092219020"),
+            validFrom = 0, validUntil = null, publishedAt = 0, publishedBy = "test",
+        )
+
+        val baseToQuote = ExchangeCalculator.convert(
+            Money.of("BOB", "700"), inversePair, inverseRate, 2, RoundingMode.HALF_EVEN)
+        val quoteToBase = ExchangeCalculator.convert(
+            Money.of("USD", "100"), inversePair, inverseRate, 2, RoundingMode.HALF_EVEN)
+
+        assertEquals("USD", baseToQuote.currencyCode)
+        assertEquals(0, BigDecimal("100.00").compareTo(baseToQuote.amount))
+        assertEquals("BOB", quoteToBase.currencyCode)
+        assertEquals(0, BigDecimal("694.00").compareTo(quoteToBase.amount))
+    }
+
+    @Test
+    fun `rechaza tasa de otro par antes de calcular`() {
+        val otherPair = CurrencyPair.directed("other", "EUR", "BOB")
+        try {
+            ExchangeCalculator.convert(
+                Money.of("USD", "1"), otherPair, rate, 2, RoundingMode.HALF_EVEN)
+            fail("debió rechazar una tasa que pertenece a otro par")
+        } catch (e: IllegalArgumentException) { }
+    }
+
+    @Test
+    fun `redondeo de division no exacta se aplica solo en moneda destino`() {
+        val result = ExchangeCalculator.convert(
+            Money.of("BOB", "1"), pair, rate, 2, RoundingMode.HALF_EVEN)
+        assertEquals("0.14", result.amount.toPlainString())
     }
 
     @Test
