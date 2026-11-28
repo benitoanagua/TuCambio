@@ -9,6 +9,17 @@ dependencia de red ni de Supabase/Docker.
 - JDK 17
 - Android SDK (compileSdk 36)
 
+## Funcionalidades de migración offline
+
+- Destinos de pago: crear, editar, activar/desactivar, validación de moneda y selección al solicitar liquidación.
+- QR: render local de bitmap a partir del payload.
+- Ventana de depósitos configurable por par, con zona horaria IANA; fuera de ventana se registra incidencia y no se aplica tasa.
+- Movimientos declarados: monto y fecha efectiva editables antes de la verificación; confirmados son inmutables.
+- Evidencias: almacenamiento local, vista previa de imágenes y OCR on-device como texto editable (no confirma ni modifica movimientos automáticamente).
+- Reportes: filtros por moneda y rango temporal, exportación CSV local.
+- Recordatorios de liquidación: WorkManager crea una entrada única en la bandeja local para operaciones con más de 24 horas en liquidación.
+- Deep link: `tucambio://operation/{id}`.
+
 ## Build y tests
 
 ```bash
