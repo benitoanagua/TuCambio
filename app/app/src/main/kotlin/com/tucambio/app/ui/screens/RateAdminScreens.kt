@@ -286,17 +286,44 @@ private fun DestinationsAdmin(vm: AppViewModel) {
     val destinations by vm.destinations.collectAsStateWithLifecycle()
     val currencies by vm.currencies.collectAsStateWithLifecycle()
     val me = vm.profile.collectAsStateWithLifecycle().value ?: return
-    var showCreate by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Destination?>(null) }
+    var showEditor by remember { mutableStateOf(false) }
     var label by remember { mutableStateOf("") }
     var institution by remember { mutableStateOf("") }
     var currency by remember { mutableStateOf("USD") }
+    var channel by remember { mutableStateOf(ChannelType.BANK_TRANSFER) }
+    var holder by remember { mutableStateOf("") }
     var account by remember { mutableStateOf("") }
+    var wallet by remember { mutableStateOf("") }
+    var qr by remember { mutableStateOf("") }
+    var verification by remember { mutableStateOf(VerificationMethod.MANUAL) }
+    var validUntilRaw by remember { mutableStateOf("") }
+
+    fun openEditor(destination: Destination?) {
+        editing = destination
+        label = destination?.label.orEmpty()
+        institution = destination?.institution.orEmpty()
+        currency = destination?.currencyCode ?: currencies.firstOrNull { it.enabled }?.code ?: "USD"
+        channel = destination?.channelType ?: ChannelType.BANK_TRANSFER
+        holder = destination?.accountHolder.orEmpty()
+        account = destination?.accountNumber.orEmpty()
+        wallet = destination?.walletAddress.orEmpty()
+        qr = destination?.qrPayload.orEmpty()
+        verification = destination?.verificationMethod ?: VerificationMethod.MANUAL
+        validUntilRaw = destination?.validUntil?.toString().orEmpty()
+        showEditor = true
+    }
 
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Button(onClick = { showCreate = true }) { Text("Nuevo destino") } }
+        item {
+            Button(onClick = { openEditor(null) }) { Text("Nuevo destino") }
+            Text("Los destinos se desactivan en lugar de borrarse para preservar snapshots históricos.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         items(destinations, key = { it.id }) { d ->
             Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically) {
                         Text(d.label, style = MaterialTheme.typography.titleSmall)
@@ -309,48 +336,78 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                     d.accountNumber?.let { Text("Cuenta: $it", style = MaterialTheme.typography.bodySmall) }
                     d.walletAddress?.let { Text("Billetera: $it", style = MaterialTheme.typography.bodySmall) }
                     d.qrPayload?.let { Text("QR: $it", style = MaterialTheme.typography.bodySmall) }
+                    TextButton(onClick = { openEditor(d) }) { Text("Editar") }
                 }
             }
         }
     }
 
-    if (showCreate) {
+    if (showEditor) {
         AlertDialog(
-            onDismissRequest = { showCreate = false },
-            title = { Text("Nuevo destino") },
+            onDismissRequest = { showEditor = false },
+            title = { Text(if (editing == null) "Nuevo destino" else "Editar destino") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedTextField(label, { label = it }, label = { Text("Etiqueta") }, singleLine = true)
                     OutlinedTextField(institution, { institution = it }, label = { Text("Institución") }, singleLine = true)
-                    OutlinedTextField(account, { account = it }, label = { Text("N° cuenta / billetera / QR") }, singleLine = true)
-                    Text("Moneda:", style = MaterialTheme.typography.bodySmall)
-                    currencies.filter { it.enabled }.forEach { c ->
-                        Row {
-                            RadioButton(selected = currency == c.code, onClick = { currency = c.code })
-                            Text(c.code)
+                    Text("Moneda")
+                    currencies.filter { it.enabled }.forEach { curr ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = currency == curr.code, onClick = { currency = curr.code })
+                            Text(curr.code)
                         }
                     }
+                    Text("Canal")
+                    ChannelType.entries.forEach { type ->
+                        FilterChip(selected = channel == type, onClick = { channel = type }, label = { Text(type.label) })
+                    }
+                    OutlinedTextField(holder, { holder = it }, label = { Text("Titular (opcional)") }, singleLine = true)
+                    OutlinedTextField(account, { account = it }, label = { Text("Cuenta bancaria") }, singleLine = true)
+                    OutlinedTextField(wallet, { wallet = it }, label = { Text("Dirección de billetera") }, singleLine = true)
+                    OutlinedTextField(qr, { qr = it }, label = { Text("Payload QR") }, singleLine = true)
+                    Text("Verificación")
+                    VerificationMethod.entries.forEach { method ->
+                        FilterChip(selected = verification == method, onClick = { verification = method },
+                            label = { Text(method.label) })
+                    }
+                    OutlinedTextField(validUntilRaw, { validUntilRaw = it.filter(Char::isDigit) },
+                        label = { Text("Vence (epoch ms, opcional)") }, singleLine = true)
                 }
             },
             confirmButton = {
                 TextButton(
-                    enabled = label.isNotBlank() && institution.isNotBlank(),
+                    enabled = label.isNotBlank() && institution.isNotBlank() &&
+                        currencies.any { it.enabled && it.code == currency } &&
+                        (validUntilRaw.isBlank() || (validUntilRaw.toLongOrNull() ?: 0L) > System.currentTimeMillis()),
                     onClick = {
+                        val validUntil = validUntilRaw.toLongOrNull()
                         vm.run {
-                            destUC.create(
-                                actor = me, label = label, institution = institution,
-                                currencyCode = currency, channelType = ChannelType.BANK_TRANSFER,
-                                accountHolder = null, accountNumber = account,
-                                walletAddress = null, qrPayload = null,
-                                verificationMethod = VerificationMethod.MANUAL,
-                                validFrom = System.currentTimeMillis(), validUntil = null,
-                            )
+                            val existing = editing
+                            if (existing == null) {
+                                destUC.create(
+                                    actor = me, label = label, institution = institution,
+                                    currencyCode = currency, channelType = channel,
+                                    accountHolder = holder, accountNumber = account,
+                                    walletAddress = wallet, qrPayload = qr,
+                                    verificationMethod = verification,
+                                    validFrom = System.currentTimeMillis(), validUntil = validUntil,
+                                )
+                            } else {
+                                destUC.update(
+                                    actor = me, id = existing.id, label = label, institution = institution,
+                                    currencyCode = currency, channelType = channel,
+                                    accountHolder = holder, accountNumber = account,
+                                    walletAddress = wallet, qrPayload = qr,
+                                    verificationMethod = verification,
+                                    validFrom = existing.validFrom, validUntil = validUntil,
+                                )
+                            }
                         }
-                        showCreate = false
+                        showEditor = false
                     },
-                ) { Text("Crear") }
+                ) { Text("Guardar") }
             },
-            dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { showEditor = false }) { Text("Cancelar") } },
         )
     }
 }
