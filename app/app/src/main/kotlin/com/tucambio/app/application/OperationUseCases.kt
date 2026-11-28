@@ -201,6 +201,25 @@ class OperationUseCases(
         if (op.status != OperationStatus.PENDIENTE && op.status != OperationStatus.EN_VERIFICACION) return
 
         val pair = catalog.pair(op.pairId) ?: return
+        val pairConfiguration = catalog.pairConfiguration(op.pairId)
+        if (pairConfiguration?.isWithinDepositWindow(movement.effectiveAt) == false) {
+            incidences.upsertIncidence(
+                Incidence(
+                    id = Ids.newId("inc"),
+                    type = IncidenceType.FUERA_VENTANA_DEPOSITO,
+                    entityType = "Operation", entityId = op.id,
+                    description = "El depósito ocurrió fuera de la ventana configurada para ${pair.canonicalKey}",
+                    status = IncidenceStatus.ABIERTA, resolution = null,
+                    createdBy = "system", createdAt = System.currentTimeMillis(),
+                    resolvedBy = null, resolvedAt = null,
+                )
+            )
+            audit.audit("Operation", op.id, "DEPOSIT_OUTSIDE_WINDOW", systemActor(),
+                "effectiveAt=${movement.effectiveAt}")
+            notifications.notify("Depósito fuera de ventana",
+                "${op.id}: el movimiento fue confirmado, pero no se aplicó tasa", "Operation", op.id)
+            return
+        }
         val rate = rates.rateAt(op.pairId, movement.effectiveAt)
         if (rate == null) {
             incidences.upsertIncidence(
