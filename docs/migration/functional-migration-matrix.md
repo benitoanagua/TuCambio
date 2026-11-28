@@ -28,11 +28,11 @@ existente en `backend/` no fue modificado.
 | 8 | Revisión/aprobación | `setVerification`, `approveForLiquidation`, rechazo con motivo, incidencias | Completo | Roles verificados en casos de uso; historial en `AuditEvent`. |
 | 9 | Liquidación individual | `Settlement` (solicitud → pago → comprobante → confirmación recepción) | Completo | Destino de pago validado; pago usa moneda de recepción de la operación. |
 | 10 | Liquidación por lote | `SettlementBatch` con procesamiento por operación | Completo | Error parcial no pierde operaciones; reintento idempotente. |
-| 11 | Cuentas / destinos de pago / QR | `Destination` (banco/billetera/datos libres) | Parcial | Destinos CRUD + asociación a usuario + QR textual. No hay generación de imagen QR ni cards compartibles (las imágenes QR del origen eran assets generados en Firebase). |
+| 11 | Cuentas / destinos de pago / QR | `Destination` (banco/billetera/datos libres) | Parcial | CRUD crear/listar/editar/desactivar; moneda habilitada y moneda destino de liquidación validadas; selección de destino. QR textual. Bitmap/cards quedan opcionales. |
 | 12 | Administración de usuarios/perfiles | Perfiles locales con matriz de permisos | Parcial | Gestión CRUD de perfiles y pares de monedas/tasas; no hay invitaciones ni auth real. |
 | 13 | Caja, cuentas corrientes y ajustes | `CajaUseCases` (apertura/cierre, ajustes con movimiento de contrapartida, arqueo) | Completo | Todo ajuste registra su movimiento; saldos no se modifican sin traza. |
-| 14 | Reportes e historial | Listas filtradas de operaciones, movimientos, liquidaciones, incidencias, auditoría | Completo | Filtros y ordenamiento local; sin exportación CSV/PDF (no existía de forma portable en el origen offline). |
-| 15 | Notificaciones | Registro local de notificaciones en Room | Parcial | Notificaciones persistidas y visibles en UI; sin push (Firebase Cloud Messaging no aplica offline). Recordatorios locales no programados. |
+| 14 | Reportes e historial | Listas filtradas de operaciones, movimientos, liquidaciones, incidencias, auditoría | Completo | Filtros locales por moneda/rango temporal y exportación CSV offline para operaciones, movimientos, pagos e incidencias. PDF no incluido. |
+| 15 | Notificaciones | Registro local de notificaciones en Room | Parcial | Notificaciones persistidas y visibles en UI; sin push (FCM no aplica offline). Recordatorios locales pendientes de WorkManager. |
 | 16 | Widgets | — | N/A | Widgets de Android no migrados; la app funciona sin ellos. |
 | 17 | Sincronización Firebase/Supabase | — | N/A | El modo local no sincroniza; arquitectura de repositorios permite añadir sincronización futura sin tocar dominio. |
 
@@ -42,7 +42,7 @@ existente en `backend/` no fue modificado.
 - Tasas nunca inventadas: sin tasa aplicable → `IncidenceType.SIN_TASA_APLICABLE` y la operación no avanza.
 - Diferencias de monto → `IncidenceType.DIFERENCIA_MONTO_MENOR/MAYOR`, sin ajuste silencioso (§23).
 - Tasa aplicada resuelta por el instante efectivo del movimiento origen.
-- Idempotencia en registro de movimientos y liquidaciones (evita duplicados por reintento).
+- Idempotencia de movimientos y payouts: reintentos con payload idéntico retornan el registro; clave reutilizada con payload distinto se rechaza.
 - Auditoría de eventos (`AuditEvent`) en transiciones relevantes.
 
 ## Pendientes / decisiones de negocio
