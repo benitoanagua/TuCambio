@@ -9,7 +9,7 @@
 - Sincronización remota Firestore/Supabase.
 - Widgets Android.
 - Crashlytics / observability avanzada.
-- OCR, QR bitmap y image cards como opciones que requieren decisión.
+- Integración API dedicada de WhatsApp; el compartir PNG se realiza mediante Android Sharesheet.
 - Deep links opcionales.
 
 ## Fases y entregables
@@ -42,7 +42,7 @@
 - **PR-5.2:** Supabase JWT como adaptador, después de decisión de producto.
 
 ## Estado de integración (2026-11-28)\n\nLos cambios anteriores se están integrando directamente en `main`. El workflow `android-app-ci` se añadió para ejecutar `:app:testDebugUnitTest` y `:app:assembleDebug`; considerar los cambios validados solo cuando el run más reciente termine en success.\n\n## Orden recomendado
-PR-0.1 → PR-0.2 → PR-1.1 → PR-1.2 → PR-1.3 → PR-2.1 → PR-2.2 → PR-3.1 → decisiones OCR/QR → PR-4.x.
+PR-0.1 → PR-0.2 → PR-1.1 → PR-1.2 → PR-1.3 → PR-2.1 → PR-2.2 → PR-3.1 → PR-3.2 → PR-3.3 → PR-4.x.
 
 ## Integración y aceptación
 - Cada cambio deja `cd app && ./gradlew test` verde; backend tests si se toca backend.
@@ -52,7 +52,7 @@ PR-0.1 → PR-0.2 → PR-1.1 → PR-1.2 → PR-1.3 → PR-2.1 → PR-2.2 → PR-
 
 ## Decisiones que no se deben asumir
 - Políticas P01–P22 (diferencias, comisiones, límites, tasas especiales, cancelaciones y devoluciones).
-- Image cards/compartir WhatsApp.
+- API dedicada de WhatsApp (Android Sharesheet ya comparte la tarjeta PNG).
 - Auth de producción y multi-tenant UI.
 - Export adicional PDF, widgets y prioridad de negocio.
 - Mapeo de roles origen → roles/capacidades TuCambio.
