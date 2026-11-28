@@ -8,6 +8,7 @@ import com.tucambio.app.data.local.*
 import com.tucambio.app.data.repository.*
 import com.tucambio.app.domain.model.*
 import com.tucambio.app.domain.repository.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -511,17 +512,74 @@ class FlowTest {
         val op2 = opUC.createOperation(socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB", Money.of("USD", "20"))
 
         val batch = settleUC.createBatch(operaciones, listOf(op1.id, op2.id), null)
+
+        // Simula caída después de persistir el payout, pero antes de marcar el ítem como LIQUIDADA.
+        val batchItem = settleUC.itemsForBatch(batch.id).first { it.operationId == op1.id }
+        val recoveredPaidAt = System.currentTimeMillis()
+        settlements.upsertPayout(PayoutRecord(
+            id = "pay-recovery",
+            operationId = op1.id,
+            destinationId = operations.operation(op1.id)!!.destinationId,
+            amount = operations.operation(op1.id)!!.finalTargetAmount!!,
+            paidAt = recoveredPaidAt,
+            reference = "LOTE-${batch.id.take(8)}",
+            institution = "Banco",
+            registeredBy = operaciones.id,
+            registeredAt = recoveredPaidAt,
+            idempotencyKey = batchItem.idempotencyKey,
+            batchId = batch.id,
+        ))
+        settlements.upsertBatch(batch.copy(status = SettlementBatchStatus.PROCESANDO))
+
         val done = settleUC.processBatch(operaciones, batch.id)
         assertEquals(SettlementBatchStatus.COMPLETADO_CON_ERRORES, done.status)
 
         val items = settleUC.itemsForBatch(batch.id)
         assertEquals(SettlementBatchItemStatus.LIQUIDADA, items.first { it.operationId == op1.id }.status)
         assertEquals(SettlementBatchItemStatus.ERROR, items.first { it.operationId == op2.id }.status)
+        val recoveredMovement = movements.findByIdempotencyKey("payout-${batchItem.idempotencyKey}")
+        assertNotNull("el reintento debe reconstruir el movimiento destino faltante", recoveredMovement)
+        assertEquals(recoveredMovement!!.id, operations.operation(op1.id)!!.destinationMovementId)
+        assertEquals("pay-recovery", settlements.findPayoutByIdempotencyKey(batchItem.idempotencyKey)?.id)
 
         // Reintento: op1 ya liquidada se omite, no duplica payout
         val payoutsBefore = settleUC.payouts().size
         settleUC.processBatch(operaciones, batch.id)
         assertEquals(payoutsBefore, settleUC.payouts().size)
+    }
+
+    @Test
+    fun `lote conserva PROCESANDO ante cancelacion y permite reanudar`() = runTest {
+        val batch = settleUC.createBatch(operaciones, listOf("operation-after-restart"), null)
+        val cancellingOperations = object : OperationRepository by operations {
+            override suspend fun operation(id: String): Operation? {
+                throw CancellationException("simulated process cancellation")
+            }
+        }
+        val cancellingUseCases = SettlementUseCases(
+            settlements, cancellingOperations, movements, destinations, audit, notifications, opUC,
+        )
+
+        try {
+            cancellingUseCases.processBatch(operaciones, batch.id)
+            fail("la cancelación de coroutine debe propagarse")
+        } catch (expected: CancellationException) {
+            assertEquals("simulated process cancellation", expected.message)
+        }
+
+        assertEquals(SettlementBatchStatus.PROCESANDO, settlements.batch(batch.id)!!.status)
+        assertEquals(
+            SettlementBatchItemStatus.PENDIENTE,
+            settleUC.itemsForBatch(batch.id).single().status,
+        )
+
+        // Una nueva ejecución puede retomar el lote que quedó en PROCESANDO.
+        val resumed = settleUC.processBatch(operaciones, batch.id)
+        assertEquals(SettlementBatchStatus.COMPLETADO_CON_ERRORES, resumed.status)
+        assertEquals(
+            SettlementBatchItemStatus.ERROR,
+            settleUC.itemsForBatch(batch.id).single().status,
+        )
     }
 
     @Test
