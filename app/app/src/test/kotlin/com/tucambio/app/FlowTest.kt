@@ -357,6 +357,31 @@ class FlowTest {
         assertEquals("Cierre de prueba", closing.note)
     }
 
+
+    @Test
+    fun declaredMovementCanBeEditedUntilVerified() = runTest {
+        seedCatalog()
+        val originalAt = System.currentTimeMillis() - 2_000
+        val movement = movUC.registerMovement(
+            socio, "USD", Money.of("USD", "10"), MovementDirection.INGRESO,
+            originalAt, null, null, null, null, "edit-declared",
+        )
+        val correctedAt = originalAt + 500
+        val updated = movUC.editDeclaredMovement(
+            socio, movement.id, Money.of("USD", "12.50"), correctedAt,
+        )
+        assertEquals(0, Money.of("USD", "12.50").compareTo(updated.amount))
+        assertEquals(correctedAt, updated.effectiveAt)
+
+        movUC.setVerification(operaciones, movement.id, MovementStatus.CONFIRMADO)
+        try {
+            movUC.editDeclaredMovement(
+                socio, movement.id, Money.of("USD", "15"), correctedAt + 100,
+            )
+            fail("un movimiento confirmado debe ser inmutable")
+        } catch (e: IllegalArgumentException) { }
+    }
+
     @Test
     fun `idempotencia de registro de movimiento`() = runTest {
         seedCatalog()
