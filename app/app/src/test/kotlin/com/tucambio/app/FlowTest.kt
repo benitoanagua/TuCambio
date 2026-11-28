@@ -81,7 +81,7 @@ class FlowTest {
             audit, notifications, opUC)
         evUC = EvidenceUseCases(evidences, fileStore, operations, movements,
             audit, notifications)
-        destUC = DestinationUseCases(destinations, audit)
+        destUC = DestinationUseCases(destinations, audit, catalog)
         settleUC = SettlementUseCases(settlements, operations, movements,
             destinations, audit, notifications, opUC)
         cajaUC = CajaUseCases(movements, CajaRepositoryImpl(db.cajaClosingDao()),
