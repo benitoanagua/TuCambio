@@ -2,6 +2,7 @@ package com.tucambio.app.application
 
 import com.tucambio.app.domain.model.*
 import com.tucambio.app.domain.repository.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -60,6 +61,59 @@ class SettlementUseCases(
                     existing.batchId == batchId
             ) {
                 "La clave de idempotencia ya fue utilizada con otro contenido"
+            }
+
+            // Recupera efectos secundarios si el proceso cayó después de guardar el payout.
+            val op = operations.operation(operationId) ?: error("Operación inexistente")
+            val movementKey = "payout-$idempotencyKey"
+            val persistedMovement = movements.findByIdempotencyKey(movementKey)
+            val movement = persistedMovement ?: Movement(
+                id = Ids.newId("mov"),
+                currencyCode = existing.amount.currencyCode,
+                amount = existing.amount,
+                direction = MovementDirection.EGRESO,
+                effectiveAt = existing.paidAt,
+                institution = existing.institution ?: op.destinationSnapshot?.let {
+                    Destination.parseSnapshot(it)["institution"]
+                },
+                reference = existing.reference,
+                accountLabel = null,
+                operationId = operationId,
+                operationRole = MovementOperationRole.DESTINO,
+                status = MovementStatus.DECLARADO,
+                verifiedAt = null,
+                verifiedBy = null,
+                notes = "Pago de liquidación ${existing.id}",
+                createdBy = existing.registeredBy,
+                createdAt = existing.registeredAt,
+                idempotencyKey = movementKey,
+                kind = MovementKind.EXTERNO,
+            )
+            if (persistedMovement == null) movements.upsertMovement(movement)
+            require(
+                movement.operationId == operationId &&
+                    movement.operationRole == MovementOperationRole.DESTINO &&
+                    movement.amount == existing.amount &&
+                    movement.idempotencyKey == movementKey
+            ) { "El movimiento asociado a la clave de idempotencia no coincide con el pago" }
+            require(op.destinationMovementId == null || op.destinationMovementId == movement.id) {
+                "La operación ya referencia otro movimiento de destino"
+            }
+            if (op.destinationMovementId != movement.id) {
+                operations.upsertOperation(op.copy(
+                    destinationMovementId = movement.id,
+                    updatedAt = System.currentTimeMillis(),
+                ))
+            }
+
+            val operationEvents = audit.eventsFor("Operation", operationId)
+            if (operationEvents.none { it.action == "PAYOUT_REGISTERED" }) {
+                audit.audit("Operation", operationId, "PAYOUT_REGISTERED", actor,
+                    "amount=${existing.amount.toPlainString()} ${existing.amount.currencyCode} ref=${existing.reference ?: "-"}")
+            }
+            val payoutEvents = audit.eventsFor("Payout", existing.id)
+            if (payoutEvents.none { it.action == "PAYOUT_CREATED" }) {
+                audit.audit("Payout", existing.id, "PAYOUT_CREATED", actor, "op=$operationId")
             }
             return existing
         }
@@ -171,14 +225,34 @@ class SettlementUseCases(
         actor.require(Capability.LIQUIDAR)
         val batch = settlements.batch(batchId) ?: error("Lote inexistente")
         require(batch.status == SettlementBatchStatus.CREADO ||
+            batch.status == SettlementBatchStatus.PROCESANDO ||
             batch.status == SettlementBatchStatus.COMPLETADO_CON_ERRORES) {
             "El lote no puede procesarse desde ${batch.status.label}"
         }
-        settlements.upsertBatch(batch.copy(status = SettlementBatchStatus.PROCESANDO))
+        if (batch.status != SettlementBatchStatus.PROCESANDO) {
+            settlements.upsertBatch(batch.copy(status = SettlementBatchStatus.PROCESANDO))
+        }
+
+        // Completa ítems que pudieran faltar si el proceso murió durante la creación del lote.
+        val persistedItems = settlements.itemsForBatch(batchId)
+        val persistedOperationIds = persistedItems.mapTo(mutableSetOf()) { it.operationId }
+        batch.operationIds.filterNot { it in persistedOperationIds }.forEach { operationId ->
+            settlements.upsertItem(
+                SettlementBatchItem(
+                    batchId = batch.id,
+                    operationId = operationId,
+                    status = SettlementBatchItemStatus.PENDIENTE,
+                    error = null,
+                    processedAt = null,
+                    idempotencyKey = "${batch.id}-$operationId",
+                )
+            )
+        }
 
         var errors = 0
         for (item in settlements.itemsForBatch(batchId)) {
-            if (item.status == SettlementBatchItemStatus.LIQUIDADA) continue
+            if (item.status == SettlementBatchItemStatus.LIQUIDADA ||
+                item.status == SettlementBatchItemStatus.OMITIDA) continue
             try {
                 val op = operations.operation(item.operationId)
                     ?: throw IllegalStateException("Operación inexistente")
@@ -187,13 +261,14 @@ class SettlementUseCases(
                 }
                 val amount = op.finalTargetAmount
                     ?: throw IllegalStateException("Sin monto final calculado")
+                val previousPayout = settlements.findPayoutByIdempotencyKey(item.idempotencyKey)
                 registerPayout(
                     actor = actor,
                     operationId = op.id,
                     amount = amount,
-                    paidAt = System.currentTimeMillis(),
-                    reference = "LOTE-${batch.id.take(8)}",
-                    institution = op.destinationSnapshot?.let {
+                    paidAt = previousPayout?.paidAt ?: System.currentTimeMillis(),
+                    reference = previousPayout?.reference ?: "LOTE-${batch.id.take(8)}",
+                    institution = previousPayout?.institution ?: op.destinationSnapshot?.let {
                         Destination.parseSnapshot(it)["institution"]
                     },
                     idempotencyKey = item.idempotencyKey,
@@ -203,6 +278,9 @@ class SettlementUseCases(
                     item.copy(status = SettlementBatchItemStatus.LIQUIDADA,
                         processedAt = System.currentTimeMillis())
                 )
+            } catch (cancelled: CancellationException) {
+                // La cancelación deja el lote en PROCESANDO para poder reanudarlo después.
+                throw cancelled
             } catch (e: Exception) {
                 errors++
                 settlements.upsertItem(
