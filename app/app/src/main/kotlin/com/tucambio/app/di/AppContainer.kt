@@ -56,7 +56,7 @@ class AppContainer(context: Context) {
         evidenceRepository, evidenceFileStore, operationRepository, movementRepository,
         auditRepository, notificationRepository,
     )
-    val destinationUseCases = DestinationUseCases(destinationRepository, auditRepository)
+    val destinationUseCases = DestinationUseCases(destinationRepository, auditRepository, catalogRepository)
     val settlementUseCases = SettlementUseCases(
         settlementRepository, operationRepository, movementRepository,
         destinationRepository, auditRepository, notificationRepository, operationUseCases,
