@@ -562,4 +562,43 @@ class FlowTest {
         assertEquals(3, ops.size)
         testDb.close()
     }
+
+    @Test
+    fun `auditoria es append only incluso ante SQL directo`() = runTest {
+        val event = AuditEvent(
+            id = "audit-append-only",
+            entityType = "Operation",
+            entityId = "op-audit-test",
+            action = "CREATED",
+            actorId = admin.id,
+            actorRole = admin.role.name,
+            at = System.currentTimeMillis(),
+            detail = null,
+            correlationId = null,
+        )
+        audit.append(event)
+
+        try {
+            db.openHelper.writableDatabase.execSQL(
+                "UPDATE audit_events SET action = 'TAMPERED' WHERE id = 'audit-append-only'"
+            )
+            fail("SQLite debe impedir modificar eventos de auditoría")
+        } catch (_: android.database.sqlite.SQLiteConstraintException) {
+            // El trigger BEFORE UPDATE aborta la escritura.
+        }
+
+        try {
+            db.openHelper.writableDatabase.execSQL(
+                "DELETE FROM audit_events WHERE id = 'audit-append-only'"
+            )
+            fail("SQLite debe impedir borrar eventos de auditoría")
+        } catch (_: android.database.sqlite.SQLiteConstraintException) {
+            // El trigger BEFORE DELETE aborta la escritura.
+        }
+
+        val persisted = audit.eventsFor("Operation", "op-audit-test")
+        assertEquals(1, persisted.size)
+        assertEquals("CREATED", persisted.single().action)
+    }
+
 }
