@@ -240,7 +240,7 @@ fun MovementDetailScreen(vm: AppViewModel, movementId: String, onOpenOperation: 
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(editAmount, { editAmount = it },
-                                label = { Text("Monto en \${m.currencyCode}") }, singleLine = true)
+                                label = { Text("Monto en ${m.currencyCode}") }, singleLine = true)
                             OutlinedTextField(editEffectiveAt, { editEffectiveAt = it.filter(Char::isDigit) },
                                 label = { Text("Fecha efectiva (epoch ms)") }, singleLine = true)
                             Text("Solo se permite antes de confirmar el movimiento.",
