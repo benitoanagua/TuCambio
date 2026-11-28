@@ -1,5 +1,11 @@
 package com.tucambio.app.ui.screens
 
+import android.graphics.Bitmap
+import android.graphics.Color as AndroidColor
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.MultiFormatWriter
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -336,6 +342,7 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                     d.accountNumber?.let { Text("Cuenta: $it", style = MaterialTheme.typography.bodySmall) }
                     d.walletAddress?.let { Text("Billetera: $it", style = MaterialTheme.typography.bodySmall) }
                     d.qrPayload?.let { Text("QR: $it", style = MaterialTheme.typography.bodySmall) }
+                    d.qrPayload?.takeIf { it.isNotBlank() }?.let { DestinationQrPreview(it) }
                     TextButton(onClick = { openEditor(d) }) { Text("Editar") }
                 }
             }
@@ -408,6 +415,30 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                 ) { Text("Guardar") }
             },
             dismissButton = { TextButton(onClick = { showEditor = false }) { Text("Cancelar") } },
+        )
+    }
+}
+
+
+@Composable
+private fun DestinationQrPreview(payload: String) {
+    val bitmap = remember(payload) {
+        runCatching {
+            val matrix = MultiFormatWriter().encode(payload, BarcodeFormat.QR_CODE, 320, 320)
+            Bitmap.createBitmap(matrix.width, matrix.height, Bitmap.Config.ARGB_8888).apply {
+                for (x in 0 until matrix.width) {
+                    for (y in 0 until matrix.height) {
+                        setPixel(x, y, if (matrix[x, y]) AndroidColor.BLACK else AndroidColor.WHITE)
+                    }
+                }
+            }
+        }.getOrNull()
+    }
+    bitmap?.let {
+        Image(
+            bitmap = it.asImageBitmap(),
+            contentDescription = "Código QR del destino",
+            modifier = Modifier.size(160.dp),
         )
     }
 }
