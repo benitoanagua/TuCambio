@@ -271,6 +271,90 @@ class FlowTest {
         } catch (e: IllegalArgumentException) { }
     }
 
+
+    @Test
+    fun destinationCrudValidatesCurrencyAndUpdatesFields() = runTest {
+        seedCatalog()
+        val created = destUC.create(
+            actor = admin, label = "Cuenta editable", institution = "Banco",
+            currencyCode = "BOB", channelType = ChannelType.BANK_TRANSFER,
+            accountHolder = "Titular", accountNumber = "12345",
+            walletAddress = null, qrPayload = "payload-1",
+            verificationMethod = VerificationMethod.MANUAL,
+            validFrom = System.currentTimeMillis(), validUntil = null,
+        )
+        val updated = destUC.update(
+            actor = admin, id = created.id, label = "Cuenta actualizada",
+            institution = "Banco nuevo", currencyCode = "BOB",
+            channelType = ChannelType.BANK_TRANSFER, accountHolder = "Titular",
+            accountNumber = "67890", walletAddress = null, qrPayload = "payload-2",
+            verificationMethod = VerificationMethod.REFERENCE,
+            validFrom = created.validFrom, validUntil = null,
+        )
+        assertEquals("Cuenta actualizada", updated.label)
+        assertEquals("67890", updated.accountNumber)
+        assertNotEquals(created.snapshot(), updated.snapshot())
+
+        try {
+            destUC.create(
+                actor = admin, label = "Moneda inválida", institution = "Banco",
+                currencyCode = "ZZZ", channelType = ChannelType.BANK_TRANSFER,
+                accountHolder = null, accountNumber = "123",
+                walletAddress = null, qrPayload = null,
+                verificationMethod = VerificationMethod.MANUAL,
+                validFrom = System.currentTimeMillis(), validUntil = null,
+            )
+            fail("debe rechazar moneda no registrada")
+        } catch (e: IllegalStateException) {
+            assertTrue(e.message.orEmpty().contains("Moneda inexistente"))
+        }
+    }
+
+    @Test
+    fun roleMatrixDeniesActionsOutsideRole() = runTest {
+        seedCatalog()
+        try {
+            catalogUC.createCurrency(operaciones, Currency("GBP", "Libra", "£", 2))
+            fail("OPERACIONES no administra catálogo")
+        } catch (e: IllegalArgumentException) { }
+        try {
+            rateUC.publishRate(operaciones, "pair-usd-bob", "6.90", "7.00",
+                System.currentTimeMillis() + 1_000)
+            fail("OPERACIONES no publica tasas")
+        } catch (e: IllegalArgumentException) { }
+        try {
+            destUC.create(
+                actor = tasas, label = "Sin permiso", institution = "Banco",
+                currencyCode = "BOB", channelType = ChannelType.BANK_TRANSFER,
+                accountHolder = null, accountNumber = "123",
+                walletAddress = null, qrPayload = null,
+                verificationMethod = VerificationMethod.MANUAL,
+                validFrom = System.currentTimeMillis(), validUntil = null,
+            )
+            fail("TASAS no administra destinos")
+        } catch (e: IllegalArgumentException) { }
+    }
+
+    @Test
+    fun localProfilesProvideFourOfflineRoles() = runTest {
+        val profiles = ProfileRepositoryImpl(
+            ApplicationProvider.getApplicationContext<Context>()
+        ).profiles()
+        assertEquals(4, profiles.size)
+        assertEquals(setOf(Role.ADMIN, Role.OPERACIONES, Role.TASAS, Role.SOCIO),
+            profiles.map { it.role }.toSet())
+    }
+
+    @Test
+    fun cashClosingFreezesCurrencyBalances() = runTest {
+        seedCatalog()
+        cajaUC.registerAdjustment(admin, "USD", Money.of("USD", "125.50"),
+            MovementDirection.INGRESO, "apertura", "caja-close-test")
+        val closing = cajaUC.closeCaja(admin, "Cierre de prueba")
+        assertTrue(closing.balancesSnapshot.contains("USD=125.5"))
+        assertEquals("Cierre de prueba", closing.note)
+    }
+
     @Test
     fun `idempotencia de registro de movimiento`() = runTest {
         seedCatalog()
