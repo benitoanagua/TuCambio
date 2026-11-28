@@ -29,18 +29,20 @@ existente en `backend/` no fue modificado.
 | 9 | Liquidación individual | `Settlement` (solicitud → pago → comprobante → confirmación recepción) | Completo | Destino de pago validado; pago usa moneda de recepción de la operación. |
 | 10 | Liquidación por lote | `SettlementBatch` con procesamiento por operación | Completo | Error parcial no pierde operaciones; reintento idempotente. |
 | 11 | Cuentas / destinos de pago / QR | `Destination` (banco/billetera/datos libres) | Parcial | CRUD y moneda de liquidación validados; selector de destino; QR textual convertido a bitmap con ZXing. Image cards/compartir aún opcional. |
-| 12 | Administración de usuarios/perfiles | Perfiles locales con matriz de permisos | Parcial | Gestión CRUD de perfiles y pares de monedas/tasas; no hay invitaciones ni auth real. |
+| 12 | Administración de usuarios/perfiles | Perfiles locales con matriz de permisos | Parcial | Cuatro roles offline (ADMIN/OPERACIONES/TASAS/SOCIO) y tests negativos; no hay CRUD de usuarios, invitaciones ni auth real. |
 | 13 | Caja, cuentas corrientes y ajustes | `CajaUseCases` (apertura/cierre, ajustes con movimiento de contrapartida, arqueo) | Completo | Todo ajuste registra su movimiento; saldos no se modifican sin traza. |
 | 14 | Reportes e historial | Listas filtradas de operaciones, movimientos, liquidaciones, incidencias, auditoría | Completo | Filtros locales por moneda/rango temporal y exportación CSV offline para operaciones, movimientos, pagos e incidencias. PDF no incluido. |
 | 15 | Notificaciones | Registro local de notificaciones en Room | Parcial | Feed local y WorkManager periódico: crea un recordatorio único por operación que lleva ≥24 h en liquidación. Sin push/FCM ni notificación del sistema. |
 | 16 | Widgets | — | N/A | Widgets de Android no migrados; la app funciona sin ellos. |
 | 17 | Sincronización Firebase/Supabase | — | N/A | El modo local no sincroniza; arquitectura de repositorios permite añadir sincronización futura sin tocar dominio. |
+| 18 | Deep link a operación | `tucambio://operation/{id}` | Completo | Ruta Navigation Compose y filtro de intent; se conserva el destino tras seleccionar perfil local. |
 
 ## Reglas de negocio preservadas
 
 - Montos con `BigDecimal`, escala y redondeo explícitos (`Money`, `ExchangeCalculator`).
 - Tasas nunca inventadas: sin tasa aplicable → `IncidenceType.SIN_TASA_APLICABLE` y la operación no avanza.
-- Diferencias de monto → `IncidenceType.DIFERENCIA_MONTO_MENOR/MAYOR`, sin ajuste silencioso (§23).
+- Diferencias de monto → `IncidenceType.DIFERENCIA_MONTO_MENOR/MAYOR`, sin ajuste silencioso (§23); se preservan monto solicitado y movimiento declarado.
+- Ventana horaria opcional por par/zona IANA: depósito fuera de ventana crea incidencia y no aplica tasa.
 - Tasa aplicada resuelta por el instante efectivo del movimiento origen.
 - Idempotencia de movimientos y payouts: reintentos con payload idéntico retornan el registro; clave reutilizada con payload distinto se rechaza.
 - Auditoría de eventos (`AuditEvent`) en transiciones relevantes.
