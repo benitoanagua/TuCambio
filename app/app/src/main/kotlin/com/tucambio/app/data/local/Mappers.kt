@@ -40,6 +40,9 @@ fun PairConfigurationEntity.toDomain() = PairConfiguration(
     rateIntervalMinutes = rateIntervalMinutes,
     minOperationAmount = stringToMoney(minAmount),
     maxOperationAmount = stringToMoney(maxAmount),
+    depositWindowStartMinute = depositWindowStartMinute,
+    depositWindowEndMinute = depositWindowEndMinute,
+    depositWindowTimeZone = depositWindowTimeZone,
 )
 
 fun PairConfiguration.toEntity(pairIdDefault: String? = null) = PairConfigurationEntity(
@@ -50,6 +53,9 @@ fun PairConfiguration.toEntity(pairIdDefault: String? = null) = PairConfiguratio
     rateIntervalMinutes = rateIntervalMinutes,
     minAmount = moneyToStringOrNull(minOperationAmount),
     maxAmount = moneyToStringOrNull(maxOperationAmount),
+    depositWindowStartMinute = depositWindowStartMinute,
+    depositWindowEndMinute = depositWindowEndMinute,
+    depositWindowTimeZone = depositWindowTimeZone,
 )
 
 fun AppSettingsEntity.toDomain() = AppSettings(roundingModeName, operationExpirationHours, seedCompleted)
