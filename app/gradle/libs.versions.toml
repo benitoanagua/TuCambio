@@ -14,6 +14,7 @@ androidx-test-core      = "1.7.0"
 androidx-test-ext       = "1.2.1"
 kotlinx-serialization   = "1.7.1"
 kotlinx-coroutines-test = "1.9.0"
+zxing = "3.5.3"
 
 [libraries]
 kotlinx-coroutines-core    = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core",    version.ref = "kotlinx-coroutines" }
@@ -39,6 +40,7 @@ room-compiler  = { module = "androidx.room:room-compiler",  version.ref = "room"
 room-testing   = { module = "androidx.room:room-testing",   version.ref = "room" }
 
 datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 
 junit              = { module = "junit:junit", version.ref = "junit" }
 robolectric        = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
