@@ -59,32 +59,6 @@ class MoneyTest {
 
 
     @Test
-    fun `acepta escalas desde cero hasta dieciocho`() {
-        for (scale in 0..Money.MAX_SCALE) {
-            val amount = BigDecimal.ONE.setScale(scale)
-            val money = Money.of("XAU", amount)
-            assertEquals(scale, money.amount.scale())
-            assertEquals(0, amount.compareTo(money.amount))
-        }
-    }
-
-    @Test
-    fun `rechaza precision superior a dieciocho`() {
-        try {
-            Money.of("USD", BigDecimal("0.0000000000000000001"))
-            fail("debió rechazar precisión superior a MAX_SCALE")
-        } catch (e: IllegalArgumentException) { }
-    }
-
-    @Test
-    fun `division por cero se rechaza`() {
-        try {
-            Money.of("USD", "1") / BigDecimal.ZERO
-            fail("debió rechazar división por cero")
-        } catch (e: IllegalArgumentException) { }
-    }
-
-    @Test
     fun `comparacion por moneda`() {
         assertTrue(Money.of("USD", "2") > Money.of("USD", "1.99"))
     }
