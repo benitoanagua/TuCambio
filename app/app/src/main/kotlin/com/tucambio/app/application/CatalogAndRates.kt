@@ -45,6 +45,8 @@ class CatalogUseCases(private val catalog: CatalogRepository) {
 
     suspend fun updatePairConfiguration(actor: UserProfile, config: PairConfiguration) {
         actor.require(Capability.ADMINISTRAR)
+        catalog.pair(config.pairId) ?: error("Par inexistente: ${config.pairId}")
+        require(config.rateIntervalMinutes > 0) { "El intervalo de tasa debe ser positivo" }
         catalog.upsertPairConfiguration(config)
     }
 
