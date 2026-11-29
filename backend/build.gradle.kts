@@ -29,4 +29,10 @@ dependencies {
 
 kotlin { jvmToolchain(21) }
 application { mainClass.set("com.tucambio.ApplicationKt") }
-tasks.test { useJUnitPlatform() }
+tasks.test {
+    useJUnitPlatform()
+    systemProperty(
+        "tucambio.vectors",
+        rootProject.projectDir.resolve("../docs/migration/vectors/exchange-calculation.json").absolutePath,
+    )
+}

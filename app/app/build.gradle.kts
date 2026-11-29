@@ -47,6 +47,10 @@ android {
         unitTests.all {
             it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
             it.systemProperty("robolectric.dependency.repo.id", "mavenCentral")
+            it.systemProperty(
+                "tucambio.vectors",
+                rootProject.projectDir.resolve("../docs/migration/vectors/exchange-calculation.json").absolutePath,
+            )
         }
     }
 }
