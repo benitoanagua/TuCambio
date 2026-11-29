@@ -180,6 +180,40 @@ val MIGRATION_10_11 = object : Migration(10, 11) {
     }
 }
 
+/**
+ * Organización remota y membresías cacheadas (D02): vínculos
+ * perfil↔identidad remota, tenants y membresías. La selección de
+ * organización activa vive en DataStore, no en Room.
+ */
+val MIGRATION_12_13 = object : Migration(12, 13) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS remote_identities (" +
+                "profileId TEXT NOT NULL PRIMARY KEY, remoteUserId TEXT NOT NULL, " +
+                "linkedAt INTEGER NOT NULL, lastVerifiedAt INTEGER)"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS organizations (" +
+                "id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, slug TEXT NOT NULL, " +
+                "status TEXT NOT NULL, syncedAt INTEGER NOT NULL)"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS organization_memberships (" +
+                "id TEXT NOT NULL PRIMARY KEY, organizationId TEXT NOT NULL, " +
+                "remoteUserId TEXT NOT NULL, status TEXT NOT NULL, " +
+                "joinedAt INTEGER NOT NULL, syncedAt INTEGER NOT NULL)"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS index_organization_memberships_remoteUserId " +
+                "ON organization_memberships(remoteUserId)"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS index_organization_memberships_organizationId " +
+                "ON organization_memberships(organizationId)"
+        )
+    }
+}
+
 @Database(
     entities = [
         CurrencyEntity::class,
@@ -200,8 +234,11 @@ val MIGRATION_10_11 = object : Migration(10, 11) {
         CajaClosingEntity::class,
         OperationNoteEntity::class,
         UserProfileEntity::class,
+        RemoteIdentityEntity::class,
+        OrganizationEntity::class,
+        OrganizationMembershipEntity::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = true,
 )
 
@@ -223,4 +260,7 @@ abstract class TuCambioDatabase : RoomDatabase() {
     abstract fun operationNoteDao(): OperationNoteDao
     abstract fun cajaClosingDao(): CajaClosingDao
     abstract fun userProfileDao(): UserProfileDao
+    abstract fun remoteIdentityDao(): RemoteIdentityDao
+    abstract fun organizationDao(): OrganizationDao
+    abstract fun organizationMembershipDao(): OrganizationMembershipDao
 }

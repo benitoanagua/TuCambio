@@ -203,6 +203,18 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val notificationsRepo get() = container.notificationRepository
 
+    // ── D02: organización remota ────────────────────────────────────
+    val orgUC get() = container.organizationUseCases
+    val organizationsFlow = container.organizationRepository.observeOrganizations()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val remoteIdentitiesFlow = container.organizationRepository.observeRemoteIdentities()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun membershipsFlow(remoteUserId: String) =
+        container.organizationRepository.observeMemberships(remoteUserId)
+    fun activeOrgIdFlow(profileId: String) =
+        container.organizationRepository.observeActiveOrganizationId(profileId)
+
     companion object {
         fun factory(container: AppContainer) = object : androidx.lifecycle.ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")

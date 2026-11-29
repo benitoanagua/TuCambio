@@ -153,7 +153,7 @@ fun AdminScreen(vm: AppViewModel) {
     }
 
     var tab by remember { mutableStateOf(0) }
-    val tabs = listOf("Monedas", "Pares", "Destinos", "Usuarios", "Ajustes")
+    val tabs = listOf("Monedas", "Pares", "Destinos", "Usuarios", "Organización", "Ajustes")
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text("Administración", style = MaterialTheme.typography.headlineSmall)
@@ -167,7 +167,8 @@ fun AdminScreen(vm: AppViewModel) {
             1 -> PairsAdmin(vm)
             2 -> DestinationsAdmin(vm)
             3 -> UsersAdmin(vm)
-            4 -> SettingsAdmin(vm)
+            4 -> OrganizationAdmin(vm)
+            5 -> SettingsAdmin(vm)
         }
     }
 }
@@ -262,6 +263,144 @@ private fun UsersAdmin(vm: AppViewModel) {
                 }) { Text("Guardar") }
             },
             dismissButton = { TextButton(onClick = { pinTarget = null }) { Text("Cancelar") } },
+        )
+    }
+}
+
+// ── Organización remota (D02) ────────────────────────────────────────
+
+/**
+ * Sección D02: vínculo perfil↔identidad remota, membresías cacheadas y
+ * selección de organización activa. Todo es preferencia/caché local — la
+ * autorización real la decide el servidor; sin verificación remota las
+ * operaciones compartidas permanecen cerradas (fail-closed).
+ */
+@Composable
+private fun OrganizationAdmin(vm: AppViewModel) {
+    val me = vm.profile.collectAsStateWithLifecycle().value ?: return
+    val orgs by vm.organizationsFlow.collectAsStateWithLifecycle()
+    val identities by vm.remoteIdentitiesFlow.collectAsStateWithLifecycle()
+    val identity = identities.firstOrNull { it.profileId == me.id }
+    val memberships by vm.membershipsFlow(identity?.remoteUserId ?: "")
+        .collectAsStateWithLifecycle(emptyList())
+    val activeOrgId by vm.activeOrgIdFlow(me.id).collectAsStateWithLifecycle(null)
+    val access by produceState<OrganizationAccess?>(null, me.id, identity, memberships, activeOrgId) {
+        value = vm.orgUC.activeOrganizationContext(me)
+    }
+
+    var remoteIdInput by remember { mutableStateOf("") }
+    var showUnlink by remember { mutableStateOf(false) }
+
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            SectionCard("Identidad remota") {
+                if (identity == null) {
+                    Text("Este perfil no está vinculado a una identidad remota.",
+                        style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        remoteIdInput, { remoteIdInput = it },
+                        label = { Text("ID de usuario remoto (uuid)") },
+                        singleLine = true,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Button(enabled = remoteIdInput.isNotBlank(), onClick = {
+                        vm.run { orgUC.linkRemoteIdentity(me, remoteIdInput.trim()) }
+                    }) { Text("Vincular") }
+                } else {
+                    Text("Vinculado: ${identity.remoteUserId}",
+                        style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "Verificado por última vez: " +
+                            (identity.lastVerifiedAt?.let { "${it}" } ?: "nunca"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(onClick = { showUnlink = true }) { Text("Desvincular") }
+                }
+            }
+        }
+
+        item {
+            SectionCard("Organización activa") {
+                val a = access
+                Text(
+                    when (a) {
+                        is OrganizationAccess.Authorized ->
+                            "Autorizada localmente: ${a.organization.name}" +
+                                if (a.remoteVerified) " (verificada en servidor)"
+                                else " (pendiente de verificación remota)"
+                        OrganizationAccess.NoRemoteIdentity ->
+                            "Sin identidad remota vinculada"
+                        OrganizationAccess.NoSelection -> "Sin organización seleccionada"
+                        is OrganizationAccess.MembershipMissing ->
+                            "La organización seleccionada no tiene membresía asociada"
+                        is OrganizationAccess.MembershipInactive ->
+                            "Membresía ${a.membership.status.label.lowercase()} en ${a.organization.name}"
+                        is OrganizationAccess.OrganizationInactive ->
+                            "Organización ${a.organization.status.label.lowercase()}"
+                        null -> "Resolviendo…"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (activeOrgId != null) {
+                    TextButton(onClick = {
+                        vm.run { orgUC.selectActiveOrganization(me, null) }
+                    }) { Text("Quitar selección") }
+                }
+            }
+        }
+
+        item {
+            SectionCard("Membresías") {
+                if (identity == null) {
+                    Text("Vincula una identidad remota para ver membresías.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else if (memberships.isEmpty()) {
+                    Text("Sin membresías conocidas (la sincronización remota aún no está habilitada).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    memberships.forEach { m ->
+                        val org = orgs.firstOrNull { it.id == m.organizationId }
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(org?.name ?: m.organizationId,
+                                    style = MaterialTheme.typography.bodyLarge)
+                                Text("Membresía: ${m.status.label} · Org: ${org?.status?.label ?: "?"}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (m.status == MembershipStatus.ACTIVE &&
+                                org?.status == OrganizationStatus.ACTIVE) {
+                                TextButton(onClick = {
+                                    vm.run { orgUC.selectActiveOrganization(me, m.organizationId) }
+                                }) { Text(if (activeOrgId == m.organizationId) "Activa" else "Seleccionar") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showUnlink) {
+        AlertDialog(
+            onDismissRequest = { showUnlink = false },
+            title = { Text("Desvincular identidad remota") },
+            text = { Text("El perfil dejará de poder resolver membresías remotas. Los datos locales se conservan.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.run { orgUC.unlinkRemoteIdentity(me) }
+                    showUnlink = false
+                }) { Text("Desvincular") }
+            },
+            dismissButton = { TextButton(onClick = { showUnlink = false }) { Text("Cancelar") } },
         )
     }
 }

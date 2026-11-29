@@ -213,3 +213,43 @@ interface UserProfileDao {
     @Query("DELETE FROM user_profiles WHERE id = :id")
     suspend fun delete(id: String)
 }
+
+// ── Organización remota y membresías (D02) ───────────────────────────
+
+@Dao
+interface RemoteIdentityDao {
+    @Query("SELECT * FROM remote_identities WHERE profileId = :profileId")
+    suspend fun byProfile(profileId: String): RemoteIdentityEntity?
+    @Query("SELECT * FROM remote_identities")
+    fun observeAll(): Flow<List<RemoteIdentityEntity>>
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: RemoteIdentityEntity)
+    @Query("DELETE FROM remote_identities WHERE profileId = :profileId")
+    suspend fun delete(profileId: String)
+}
+
+@Dao
+interface OrganizationDao {
+    @Query("SELECT * FROM organizations ORDER BY name")
+    fun observeAll(): Flow<List<OrganizationEntity>>
+    @Query("SELECT * FROM organizations")
+    suspend fun all(): List<OrganizationEntity>
+    @Query("SELECT * FROM organizations WHERE id = :id")
+    suspend fun byId(id: String): OrganizationEntity?
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: OrganizationEntity)
+}
+
+@Dao
+interface OrganizationMembershipDao {
+    @Query("SELECT * FROM organization_memberships WHERE remoteUserId = :remoteUserId ORDER BY organizationId")
+    fun observeForUser(remoteUserId: String): Flow<List<OrganizationMembershipEntity>>
+    @Query("SELECT * FROM organization_memberships WHERE remoteUserId = :remoteUserId")
+    suspend fun forUser(remoteUserId: String): List<OrganizationMembershipEntity>
+    @Query("SELECT * FROM organization_memberships WHERE organizationId = :organizationId AND remoteUserId = :remoteUserId")
+    suspend fun forOrgAndUser(organizationId: String, remoteUserId: String): OrganizationMembershipEntity?
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: OrganizationMembershipEntity)
+    @Query("DELETE FROM organization_memberships WHERE id = :id")
+    suspend fun delete(id: String)
+}

@@ -181,3 +181,32 @@ interface ProfileRepository {
     suspend fun linkRemoteIdentity(profileId: String, remoteUserId: String)
     suspend fun remoteIdentityFor(profileId: String): String?
 }
+
+/**
+ * Organizaciones remotas (tenants) y membresías cacheadas localmente (D02).
+ * La caché es una copia de lectura: la autoridad es siempre el servidor.
+ * La selección de organización activa es preferencia local, no permiso.
+ */
+interface OrganizationRepository {
+    fun observeOrganizations(): Flow<List<Organization>>
+    suspend fun organizations(): List<Organization>
+    suspend fun organization(id: String): Organization?
+    suspend fun upsertOrganization(organization: Organization)
+
+    fun observeMemberships(remoteUserId: String): Flow<List<OrganizationMembership>>
+    suspend fun membershipsFor(remoteUserId: String): List<OrganizationMembership>
+    suspend fun membership(organizationId: String, remoteUserId: String): OrganizationMembership?
+    suspend fun upsertMembership(membership: OrganizationMembership)
+    suspend fun deleteMembership(id: String)
+
+    /** Vínculo perfil local ↔ identidad remota. */
+    suspend fun remoteIdentityFor(profileId: String): RemoteIdentity?
+    fun observeRemoteIdentities(): Flow<List<RemoteIdentity>>
+    suspend fun upsertRemoteIdentity(identity: RemoteIdentity)
+    suspend fun deleteRemoteIdentity(profileId: String)
+
+    /** Organización activa seleccionada por perfil (preferencia local). */
+    fun observeActiveOrganizationId(profileId: String): Flow<String?>
+    suspend fun activeOrganizationId(profileId: String): String?
+    suspend fun selectActiveOrganization(profileId: String, organizationId: String?)
+}

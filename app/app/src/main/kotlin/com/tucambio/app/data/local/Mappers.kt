@@ -379,3 +379,27 @@ fun UserProfileEntity.toDomain() = UserProfile(
 fun UserProfile.toEntity() = UserProfileEntity(
     id, displayName, role.name, active, pinHash, createdAt, updatedAt,
 )
+
+// ── Organización remota y membresías (D02) ───────────────────────────
+
+fun RemoteIdentityEntity.toDomain() = RemoteIdentity(
+    profileId, remoteUserId, linkedAt, lastVerifiedAt,
+)
+fun RemoteIdentity.toEntity() = RemoteIdentityEntity(
+    profileId, remoteUserId, linkedAt, lastVerifiedAt,
+)
+
+fun OrganizationEntity.toDomain() = Organization(
+    id, name, slug, OrganizationStatus.valueOf(status), syncedAt,
+)
+fun Organization.toEntity() = OrganizationEntity(
+    id, name, slug, status.name, syncedAt,
+)
+
+fun OrganizationMembershipEntity.toDomain() = OrganizationMembership(
+    id, organizationId, remoteUserId,
+    MembershipStatus.valueOf(status), joinedAt, syncedAt,
+)
+fun OrganizationMembership.toEntity() = OrganizationMembershipEntity(
+    id, organizationId, remoteUserId, status.name, joinedAt, syncedAt,
+)

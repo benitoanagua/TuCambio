@@ -332,3 +332,40 @@ data class UserProfileEntity(
     val createdAt: Long,
     val updatedAt: Long,
 )
+
+// ── Organización remota y membresías (D02) ───────────────────────────
+
+/** Vínculo perfil local ↔ identidad remota (auth.users.id). No autoriza. */
+@Entity(tableName = "remote_identities")
+data class RemoteIdentityEntity(
+    /** id del perfil local (user_profiles.id). */
+    @PrimaryKey val profileId: String,
+    /** auth.users.id de Supabase (uuid como texto). */
+    val remoteUserId: String,
+    val linkedAt: Long,
+    val lastVerifiedAt: Long?,
+)
+
+/** Caché local del tenant remoto; la autoridad es el servidor. */
+@Entity(tableName = "organizations")
+data class OrganizationEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val slug: String,
+    val status: String,
+    val syncedAt: Long,
+)
+
+/** Caché local de membresías del usuario remoto en cada organización. */
+@Entity(
+    tableName = "organization_memberships",
+    indices = [Index("remoteUserId"), Index("organizationId")],
+)
+data class OrganizationMembershipEntity(
+    @PrimaryKey val id: String,
+    val organizationId: String,
+    val remoteUserId: String,
+    val status: String,
+    val joinedAt: Long,
+    val syncedAt: Long,
+)
