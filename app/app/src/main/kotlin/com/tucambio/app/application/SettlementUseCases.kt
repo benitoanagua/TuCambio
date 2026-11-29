@@ -223,81 +223,18 @@ class SettlementUseCases(
      * termina COMPLETADO o COMPLETADO_CON_ERRORES. Reintentar es seguro:
      * los ítems ya liquidados se omiten por idempotencia.
      */
+    /**
+     * Fail closed: no se registra ningún payout de lote hasta que el operador
+     * capture un pago externo único con importe total, fecha, institución y referencia.
+     * La versión anterior fabricaba pagos por operación al pulsar "Procesar".
+     */
     suspend fun processBatch(actor: UserProfile, batchId: String): SettlementBatch {
         actor.require(Capability.LIQUIDAR)
         val batch = settlements.batch(batchId) ?: error("Lote inexistente")
-        require(batch.status == SettlementBatchStatus.CREADO ||
-            batch.status == SettlementBatchStatus.PROCESANDO ||
-            batch.status == SettlementBatchStatus.COMPLETADO_CON_ERRORES) {
-            "El lote no puede procesarse desde ${batch.status.label}"
-        }
-        if (batch.status != SettlementBatchStatus.PROCESANDO) {
-            settlements.upsertBatch(batch.copy(status = SettlementBatchStatus.PROCESANDO))
-        }
-
-        // Completa ítems que pudieran faltar si el proceso murió durante la creación del lote.
-        val persistedItems = settlements.itemsForBatch(batchId)
-        val persistedOperationIds = persistedItems.mapTo(mutableSetOf()) { it.operationId }
-        batch.operationIds.filterNot { it in persistedOperationIds }.forEach { operationId ->
-            settlements.upsertItem(
-                SettlementBatchItem(
-                    batchId = batch.id,
-                    operationId = operationId,
-                    status = SettlementBatchItemStatus.PENDIENTE,
-                    error = null,
-                    processedAt = null,
-                    idempotencyKey = "${batch.id}-$operationId",
-                )
-            )
-        }
-
-        var errors = 0
-        for (item in settlements.itemsForBatch(batchId)) {
-            if (item.status == SettlementBatchItemStatus.LIQUIDADA ||
-                item.status == SettlementBatchItemStatus.OMITIDA) continue
-            try {
-                val op = operations.operation(item.operationId)
-                    ?: throw IllegalStateException("Operación inexistente")
-                if (op.status != OperationStatus.EN_LIQUIDACION) {
-                    throw IllegalStateException("Estado ${op.status.label} no permite pago")
-                }
-                val amount = op.finalTargetAmount
-                    ?: throw IllegalStateException("Sin monto final calculado")
-                val previousPayout = settlements.findPayoutByIdempotencyKey(item.idempotencyKey)
-                registerPayout(
-                    actor = actor,
-                    operationId = op.id,
-                    amount = amount,
-                    paidAt = previousPayout?.paidAt ?: System.currentTimeMillis(),
-                    reference = if (previousPayout != null) previousPayout.reference
-                    else "LOTE-${batch.id.take(8)}",
-                    institution = if (previousPayout != null) previousPayout.institution
-                    else op.destinationSnapshot?.let { Destination.parseSnapshot(it)["institution"] },
-                    idempotencyKey = item.idempotencyKey,
-                    batchId = batch.id,
-                )
-                settlements.upsertItem(
-                    item.copy(status = SettlementBatchItemStatus.LIQUIDADA,
-                        processedAt = System.currentTimeMillis())
-                )
-            } catch (cancelled: CancellationException) {
-                // La cancelación deja el lote en PROCESANDO para poder reanudarlo después.
-                throw cancelled
-            } catch (e: Exception) {
-                errors++
-                settlements.upsertItem(
-                    item.copy(status = SettlementBatchItemStatus.ERROR,
-                        error = e.message, processedAt = System.currentTimeMillis())
-                )
-            }
-        }
-
-        val finalStatus = if (errors == 0) SettlementBatchStatus.COMPLETADO
-        else SettlementBatchStatus.COMPLETADO_CON_ERRORES
-        val done = batch.copy(status = finalStatus, processedAt = System.currentTimeMillis())
-        settlements.upsertBatch(done)
-        audit.audit("SettlementBatch", batchId, "BATCH_PROCESSED", actor,
-            "status=${finalStatus.name} errors=$errors")
-        return done
+        throw IllegalStateException(
+            "Procesamiento bloqueado: registra primero el pago externo único del lote. " +
+                "No se generarán pagos sintéticos."
+        )
     }
+
 }

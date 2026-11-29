@@ -109,8 +109,8 @@ fun LiquidationsScreen(vm: AppViewModel) {
                         }
                         if (me.can(Capability.LIQUIDAR) &&
                             (b.status == SettlementBatchStatus.CREADO || b.status == SettlementBatchStatus.COMPLETADO_CON_ERRORES)) {
-                            TextButton(onClick = { vm.run { settleUC.processBatch(me, b.id) } }) {
-                                Text("Procesar")
+                            TextButton(onClick = {}, enabled = false) {
+                                Text("Pago externo único requerido")
                             }
                         }
                     }
