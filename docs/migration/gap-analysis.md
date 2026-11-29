@@ -111,8 +111,8 @@ Rutas abreviadas en este documento:
 | G-ARQ-04 | Arquitectura | PARCIAL (mitigado en versión nueva) | P2 | PR-00 | Lint, verificación de esquema Room y política de caché offline para Robolectric |
 | G-ARQ-05 | Arquitectura | ABIERTO | P2 | PR-31 | Outbox local, resolución de conflictos y reglas de autoridad |
 | G-ARQ-06 | Arquitectura | ABIERTO | P2 | PR-01 | Instancia de base independiente sin migraciones ni callback de auditoría; invalidación de Flow no compartida |
-| G-IDP-01 | Identidad y permisos | ABIERTO | P1 | PR-21 | Sesión autenticada y vínculo usuario↔rol en modo offline; adaptador futuro de Supabase Auth |
-| G-IDP-02 | Identidad y permisos | ABIERTO | P2 | PR-21 | CRUD de perfiles, desactivación, bloqueo de eliminación con historial, perfil propio |
+| G-IDP-01 | Identidad y permisos | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN (PR-21; D01 ratificación pendiente) | P1 | PR-21 | Sesión autenticada y vínculo usuario↔rol en modo offline; adaptador futuro de Supabase Auth |
+| G-IDP-02 | Identidad y permisos | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P2 | PR-21 | CRUD de perfiles, desactivación, bloqueo de eliminación con historial, perfil propio |
 | G-IDP-03 | Identidad y permisos | ABIERTO | P3 | PR-05 | Roles como agrupaciones configurables (spec §39) y verificación por pruebas de la matriz completa |
 | G-IDP-04 | Identidad y permisos | DECISIÓN | P2 | PR-22 | Modelo de organización, socios y administración |
 | G-MON-01 | Monedas y tasas | RESUELTO Y VALIDADO (PR-04) | P0 | PR-04 | Selector de fecha/hora con zona explícita (perfil/tenant/par) y registro de la zona usada |
@@ -283,7 +283,7 @@ Rutas abreviadas en este documento:
 | ID | G-IDP-01 |
 | Área | Identidad y permisos |
 | Flujo origen | F-IDP-01 |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `TP-APP/auth/*`, `TP-BE/plugins/Authentication.kt` (Firebase Auth, claims de rol) |
 | Evidencia destino | `ProfileRepositoryImpl.PROFILES` fija 4 perfiles; cualquiera puede elegir ADMIN al abrir la app; `TC-BE/SupabaseAuth.kt` valida JWT pero no está conectado |
 | Comportamiento faltante | Sesión autenticada y vínculo usuario↔rol en modo offline; adaptador futuro de Supabase Auth |
@@ -302,7 +302,7 @@ Rutas abreviadas en este documento:
 | ID | G-IDP-02 |
 | Área | Identidad y permisos |
 | Flujo origen | F-IDP-05, F-IDP-06 |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `TP-BE/routes/UsuariosRoutes.kt`, `TP-APP/usuarios/*`, `cuenta/CuentaScreen.kt` |
 | Evidencia destino | Sin caso de uso/UI/endpoint de alta, baja, edición o desactivación de usuarios; `UserProfile` sin estado activo |
 | Comportamiento faltante | CRUD de perfiles, desactivación, bloqueo de eliminación con historial, perfil propio |

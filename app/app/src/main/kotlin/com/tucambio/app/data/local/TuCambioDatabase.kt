@@ -161,6 +161,18 @@ val MIGRATION_9_10 = object : Migration(9, 10) {
     }
 }
 
+/** Perfiles de usuario locales con estado activo y PIN hasheado (PR-21/G-IDP-02). */
+val MIGRATION_10_11 = object : Migration(10, 11) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS user_profiles (" +
+                "id TEXT NOT NULL PRIMARY KEY, displayName TEXT NOT NULL, " +
+                "role TEXT NOT NULL, active INTEGER NOT NULL, pinHash TEXT, " +
+                "createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL)"
+        )
+    }
+}
+
 @Database(
     entities = [
         CurrencyEntity::class,
@@ -180,8 +192,9 @@ val MIGRATION_9_10 = object : Migration(9, 10) {
         NotificationEntity::class,
         CajaClosingEntity::class,
         OperationNoteEntity::class,
+        UserProfileEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
 )
 
@@ -202,4 +215,5 @@ abstract class TuCambioDatabase : RoomDatabase() {
     abstract fun notificationDao(): NotificationDao
     abstract fun operationNoteDao(): OperationNoteDao
     abstract fun cajaClosingDao(): CajaClosingDao
+    abstract fun userProfileDao(): UserProfileDao
 }

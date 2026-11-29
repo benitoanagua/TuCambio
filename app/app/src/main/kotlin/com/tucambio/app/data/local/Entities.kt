@@ -317,3 +317,17 @@ data class CajaClosingEntity(
     val reopenedBy: String?,
     val reopenReason: String?,
 )
+
+// ── Perfiles de usuario (identidad local, PR-21/G-IDP-02) ─────────────
+
+@Entity(tableName = "user_profiles")
+data class UserProfileEntity(
+    @PrimaryKey val id: String,
+    val displayName: String,
+    val role: String,
+    val active: Boolean,
+    /** "salt$sha256" o null si el perfil aún no tiene PIN. */
+    val pinHash: String?,
+    val createdAt: Long,
+    val updatedAt: Long,
+)

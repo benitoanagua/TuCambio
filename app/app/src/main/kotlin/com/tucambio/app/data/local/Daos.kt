@@ -141,6 +141,8 @@ interface AuditDao {
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun append(entity: AuditEventEntity)
     @Query("SELECT * FROM audit_events WHERE entityType = :type AND entityId = :id ORDER BY at") fun observeFor(type: String, id: String): Flow<List<AuditEventEntity>>
     @Query("SELECT * FROM audit_events WHERE entityType = :type AND entityId = :id ORDER BY at") suspend fun forEntity(type: String, id: String): List<AuditEventEntity>
+    @Query("SELECT COUNT(*) FROM audit_events WHERE actorId = :actorId")
+    suspend fun countByActor(actorId: String): Int
 }
 
 // ── Liquidaciones ────────────────────────────────────────────────────
@@ -190,4 +192,20 @@ interface OperationNoteDao {
     suspend fun forOperation(operationId: String): List<OperationNoteEntity>
     // Solo inserción: el hilo es append-only, sin update ni delete.
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(entity: OperationNoteEntity)
+}
+
+@Dao
+interface UserProfileDao {
+    @Query("SELECT * FROM user_profiles ORDER BY createdAt")
+    fun observeAll(): Flow<List<UserProfileEntity>>
+    @Query("SELECT * FROM user_profiles ORDER BY createdAt")
+    suspend fun all(): List<UserProfileEntity>
+    @Query("SELECT * FROM user_profiles WHERE id = :id")
+    suspend fun byId(id: String): UserProfileEntity?
+    @Query("SELECT COUNT(*) FROM user_profiles")
+    suspend fun count(): Int
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: UserProfileEntity)
+    @Query("DELETE FROM user_profiles WHERE id = :id")
+    suspend fun delete(id: String)
 }

@@ -158,6 +158,7 @@ class AuditRepositoryImpl(private val dao: AuditDao) : AuditRepository {
         dao.observeFor(entityType, entityId).map { l -> l.map { it.toDomain() } }
     override suspend fun eventsFor(entityType: String, entityId: String) =
         dao.forEntity(entityType, entityId).map { it.toDomain() }
+    override suspend fun hasActorHistory(actorId: String) = dao.countByActor(actorId) > 0
 }
 
 class NotificationRepositoryImpl(private val dao: NotificationDao) : NotificationRepository {

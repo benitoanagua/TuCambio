@@ -55,6 +55,8 @@ class FlowTest {
     private lateinit var rateUC: RateUseCases
     private lateinit var catalogUC: CatalogUseCases
     private lateinit var noteUC: OperationNoteUseCases
+    private lateinit var userUC: UserUseCases
+    private lateinit var profileRepo: ProfileRepository
 
     private val admin = UserProfile("u-admin", "Admin", Role.ADMIN)
     private val operaciones = UserProfile("u-op", "Operaciones", Role.OPERACIONES)
@@ -93,6 +95,8 @@ class FlowTest {
             destinations, audit, notifications, opUC, noteUC)
         cajaUC = CajaUseCases(movements, CajaRepositoryImpl(db.cajaClosingDao()),
             catalog, audit, notifications, operations)
+        profileRepo = ProfileRepositoryImpl(context, db.userProfileDao())
+        userUC = UserUseCases(profileRepo, audit)
         incUC = IncidenceUseCases(incidences, audit)
         rateUC = RateUseCases(rates, catalog, audit, notifications)
         catalogUC = CatalogUseCases(catalog)
@@ -404,11 +408,65 @@ class FlowTest {
     @Test
     fun localProfilesProvideFourOfflineRoles() = runTest {
         val profiles = ProfileRepositoryImpl(
-            ApplicationProvider.getApplicationContext<Context>()
+            ApplicationProvider.getApplicationContext<Context>(), db.userProfileDao(),
         ).profiles()
         assertEquals(4, profiles.size)
         assertEquals(setOf(Role.ADMIN, Role.OPERACIONES, Role.TASAS, Role.SOCIO),
             profiles.map { it.role }.toSet())
+    }
+
+    @Test
+    fun `perfiles sembrados autentican con pin provisional`() = runTest {
+        profileRepo.profiles() // dispara la siembra
+        assertTrue(profileRepo.authenticate("usr-admin", "1234"))
+        assertFalse(profileRepo.authenticate("usr-admin", "9999"))
+        assertFalse(profileRepo.authenticate("usr-admin", null))
+        assertFalse(profileRepo.authenticate("inexistente", "1234"))
+    }
+
+    @Test
+    fun `crud de perfiles desactivacion y borrado con historial`() = runTest {
+        profileRepo.profiles()
+        val creado = userUC.createProfile(admin, "Cajero", Role.OPERACIONES, "5678")
+        assertTrue(profileRepo.authenticate(creado.id, "5678"))
+        assertFalse(profileRepo.authenticate(creado.id, "0000"))
+
+        // Un perfil sin historial puede eliminarse.
+        val sinHistorial = userUC.createProfile(admin, "Temporal", Role.SOCIO, "1111")
+        userUC.deleteProfile(admin, sinHistorial.id)
+        assertNull(profileRepo.profile(sinHistorial.id))
+
+        // Con historial de auditoría como actor, el borrado queda bloqueado.
+        val admin2 = userUC.createProfile(admin, "Admin2", Role.ADMIN, "2222")
+        rateUC.publishRate(admin2, "pair-usd-bob", "6.90", "7.00",
+            System.currentTimeMillis() + 3_600_000)
+        try {
+            userUC.deleteProfile(admin, admin2.id)
+            fail("no debe eliminarse un perfil con historial")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("historial"))
+        }
+
+        // Desactivado no puede autenticarse.
+        userUC.setActive(admin, creado.id, false)
+        assertFalse(profileRepo.authenticate(creado.id, "5678"))
+        assertFalse(profileRepo.profile(creado.id)!!.active)
+
+        // Auto-eliminación y auto-desactivación bloqueadas.
+        try {
+            userUC.deleteProfile(admin, admin.id)
+            fail("no debe eliminarse a sí mismo")
+        } catch (e: IllegalArgumentException) { }
+        try {
+            userUC.setActive(admin, admin.id, false)
+            fail("no debe desactivarse a sí mismo")
+        } catch (e: IllegalArgumentException) { }
+
+        // Rol sin ADMINISTRAR no puede gestionar usuarios.
+        try {
+            userUC.createProfile(socio, "Intruso", Role.SOCIO, "3333")
+            fail("socio no gestiona usuarios")
+        } catch (e: IllegalArgumentException) { }
     }
 
     @Test

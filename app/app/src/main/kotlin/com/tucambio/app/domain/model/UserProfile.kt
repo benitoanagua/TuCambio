@@ -9,6 +9,12 @@ data class UserProfile(
     val id: String,
     val displayName: String,
     val role: Role,
+    /** Soft-delete: un perfil inactivo no puede iniciar sesión. */
+    val active: Boolean = true,
+    /** "salt$sha256" del PIN local; null = sin PIN configurado. */
+    val pinHash: String? = null,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L,
 ) {
     val capabilities: Set<Capability> get() = RoleCapabilities.of(role)
 

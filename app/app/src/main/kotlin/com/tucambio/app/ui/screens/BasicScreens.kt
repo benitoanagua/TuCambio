@@ -16,12 +16,14 @@ import com.tucambio.app.domain.model.*
 import com.tucambio.app.ui.*
 import kotlinx.coroutines.launch
 
-// ── Selección de perfil local (herramienta de desarrollo, NO auth) ──
+// ── Selección de perfil con PIN local (G-IDP-01; libre solo en debug) ──
 
 @Composable
 fun ProfileSelectScreen(vm: AppViewModel) {
-    var profiles by remember { mutableStateOf<List<UserProfile>>(emptyList()) }
-    LaunchedEffect(Unit) { profiles = vm.profilesRepo.profiles() }
+    val profiles by vm.profilesFlow.collectAsStateWithLifecycle()
+    var pinTarget by remember { mutableStateOf<UserProfile?>(null) }
+    var pin by remember { mutableStateOf("") }
+    val active = profiles.filter { it.active }
 
     Column(
         Modifier.fillMaxSize().padding(24.dp),
@@ -30,14 +32,14 @@ fun ProfileSelectScreen(vm: AppViewModel) {
     ) {
         Text("TuCambio", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(
-            "Selector de perfil local (desarrollo/pruebas)",
+            "Inicia sesión con tu perfil local",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(24.dp))
-        profiles.forEach { p ->
+        active.forEach { p ->
             Card(
-                onClick = { vm.selectProfile(p) },
+                onClick = { pin = ""; pinTarget = p },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
             ) {
                 Column(Modifier.padding(16.dp)) {
@@ -50,6 +52,35 @@ fun ProfileSelectScreen(vm: AppViewModel) {
                 }
             }
         }
+    }
+
+    pinTarget?.let { p ->
+        AlertDialog(
+            onDismissRequest = { pinTarget = null },
+            title = { Text("Entrar como ${p.displayName}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = pin,
+                        onValueChange = { pin = it.filter(Char::isDigit).take(8) },
+                        label = { Text("PIN local") },
+                        singleLine = true,
+                    )
+                    if (com.tucambio.app.BuildConfig.DEBUG) {
+                        Text("Debug: puedes dejar el PIN vacío para seleccionar libremente.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.selectProfile(p, pin.ifBlank { null })
+                    pinTarget = null
+                }) { Text("Entrar") }
+            },
+            dismissButton = { TextButton(onClick = { pinTarget = null }) { Text("Cancelar") } },
+        )
     }
 }
 

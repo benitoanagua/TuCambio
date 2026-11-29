@@ -372,3 +372,10 @@ fun CajaClosing.toEntity() = CajaClosingEntity(
     id, closedBy, closedAt, balancesSnapshot, note,
     periodStart, totalsSnapshot, forceReason, reopenedAt, reopenedBy, reopenReason,
 )
+
+fun UserProfileEntity.toDomain() = UserProfile(
+    id, displayName, Role.valueOf(role), active, pinHash, createdAt, updatedAt,
+)
+fun UserProfile.toEntity() = UserProfileEntity(
+    id, displayName, role.name, active, pinHash, createdAt, updatedAt,
+)

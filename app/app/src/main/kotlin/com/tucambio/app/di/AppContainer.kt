@@ -13,6 +13,8 @@ import com.tucambio.app.data.local.MIGRATION_5_6
 import com.tucambio.app.data.local.MIGRATION_6_7
 import com.tucambio.app.data.local.MIGRATION_7_8
 import com.tucambio.app.data.local.MIGRATION_8_9
+import com.tucambio.app.data.local.MIGRATION_9_10
+import com.tucambio.app.data.local.MIGRATION_10_11
 import com.tucambio.app.data.repository.*
 import com.tucambio.app.domain.repository.*
 
@@ -25,7 +27,7 @@ class AppContainer(context: Context) {
         context.applicationContext,
         TuCambioDatabase::class.java,
         "tucambio.db",
-    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
         .addCallback(AUDIT_IMMUTABILITY_CALLBACK)
         .build()
 
@@ -48,7 +50,8 @@ class AppContainer(context: Context) {
     val notificationRepository: NotificationRepository =
         NotificationRepositoryImpl(database.notificationDao())
     val cajaRepository: CajaRepository = CajaRepositoryImpl(database.cajaClosingDao())
-    val profileRepository: ProfileRepository = ProfileRepositoryImpl(context)
+    val profileRepository: ProfileRepository =
+        ProfileRepositoryImpl(context, database.userProfileDao())
     val evidenceFileStore: EvidenceFileStore = LocalEvidenceFileStore(context)
     val operationNoteRepository: OperationNoteRepository =
         OperationNoteRepositoryImpl(database.operationNoteDao())
@@ -83,6 +86,7 @@ class AppContainer(context: Context) {
         operationRepository,
     )
     val incidenceUseCases = IncidenceUseCases(incidenceRepository, auditRepository)
+    val userUseCases = UserUseCases(profileRepository, auditRepository)
 
     /** Los datos ficticios solo se cargan en builds debug; release inicia vacío. */
     fun seed() {

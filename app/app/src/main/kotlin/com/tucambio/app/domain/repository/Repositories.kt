@@ -115,6 +115,8 @@ interface AuditRepository {
     suspend fun append(event: AuditEvent)
     fun observeEvents(entityType: String, entityId: String): Flow<List<AuditEvent>>
     suspend fun eventsFor(entityType: String, entityId: String): List<AuditEvent>
+    /** true si el actor tiene eventos de auditoría (historial irreversible). */
+    suspend fun hasActorHistory(actorId: String): Boolean
 }
 
 /** Notificaciones locales. */
@@ -148,10 +150,16 @@ interface EvidenceFileStore {
     suspend fun delete(storagePath: String)
 }
 
-/** Perfiles de prueba locales. */
+/** Perfiles de usuario locales persistidos (identidad local, PR-21). */
 interface ProfileRepository {
     fun observeSelectedProfileId(): Flow<String?>
     suspend fun selectedProfileId(): String?
     suspend fun selectProfile(id: String?)
+    fun observeProfiles(): Flow<List<UserProfile>>
     suspend fun profiles(): List<UserProfile>
+    suspend fun profile(id: String): UserProfile?
+    suspend fun upsertProfile(profile: UserProfile)
+    suspend fun deleteProfile(id: String)
+    /** PIN local: perfil activo + PIN configurado y coincidente. */
+    suspend fun authenticate(profileId: String, pin: String?): Boolean
 }

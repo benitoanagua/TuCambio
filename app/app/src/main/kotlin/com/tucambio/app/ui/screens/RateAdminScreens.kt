@@ -153,7 +153,7 @@ fun AdminScreen(vm: AppViewModel) {
     }
 
     var tab by remember { mutableStateOf(0) }
-    val tabs = listOf("Monedas", "Pares", "Destinos", "Ajustes")
+    val tabs = listOf("Monedas", "Pares", "Destinos", "Usuarios", "Ajustes")
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text("Administración", style = MaterialTheme.typography.headlineSmall)
@@ -166,8 +166,103 @@ fun AdminScreen(vm: AppViewModel) {
             0 -> CurrenciesAdmin(vm)
             1 -> PairsAdmin(vm)
             2 -> DestinationsAdmin(vm)
-            3 -> SettingsAdmin(vm)
+            3 -> UsersAdmin(vm)
+            4 -> SettingsAdmin(vm)
         }
+    }
+}
+
+// ── Usuarios (G-IDP-02) ──────────────────────────────────────────────
+
+@Composable
+private fun UsersAdmin(vm: AppViewModel) {
+    val me = vm.profile.collectAsStateWithLifecycle().value ?: return
+    val profiles by vm.profilesFlow.collectAsStateWithLifecycle()
+    var showCreate by remember { mutableStateOf(false) }
+    var newName by remember { mutableStateOf("") }
+    var newRole by remember { mutableStateOf(Role.OPERACIONES) }
+    var newPin by remember { mutableStateOf("") }
+    var pinTarget by remember { mutableStateOf<UserProfile?>(null) }
+    var pinValue by remember { mutableStateOf("") }
+
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            Button(onClick = { showCreate = true }) { Text("Nuevo usuario") }
+        }
+        items(profiles, key = { it.id }) { p ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Row(Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(p.displayName, style = MaterialTheme.typography.titleSmall)
+                            Text("${p.role.label}${if (p.id == me.id) " (tú)" else ""}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = p.active,
+                            onCheckedChange = { vm.run { userUC.setActive(me, p.id, it) } },
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { pinTarget = p; pinValue = "" }) { Text("PIN") }
+                        if (p.id != me.id) {
+                            TextButton(onClick = {
+                                vm.run { userUC.deleteProfile(me, p.id) }
+                            }) { Text("Eliminar") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCreate) {
+        AlertDialog(
+            onDismissRequest = { showCreate = false },
+            title = { Text("Nuevo usuario") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(newName, { newName = it },
+                        label = { Text("Nombre visible") }, singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Role.entries.forEach { r ->
+                            FilterChip(selected = newRole == r, onClick = { newRole = r },
+                                label = { Text(r.label) })
+                        }
+                    }
+                    OutlinedTextField(newPin, { newPin = it.filter(Char::isDigit).take(8) },
+                        label = { Text("PIN (mín. 4)") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = newName.isNotBlank() && newPin.length >= 4, onClick = {
+                    vm.run { userUC.createProfile(me, newName, newRole, newPin) }
+                    showCreate = false; newName = ""; newPin = ""
+                }) { Text("Crear") }
+            },
+            dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancelar") } },
+        )
+    }
+
+    pinTarget?.let { p ->
+        AlertDialog(
+            onDismissRequest = { pinTarget = null },
+            title = { Text("Cambiar PIN de ${p.displayName}") },
+            text = {
+                OutlinedTextField(pinValue, { pinValue = it.filter(Char::isDigit).take(8) },
+                    label = { Text("Nuevo PIN (mín. 4)") }, singleLine = true)
+            },
+            confirmButton = {
+                TextButton(enabled = pinValue.length >= 4, onClick = {
+                    vm.run { userUC.setPin(me, p.id, pinValue) }
+                    pinTarget = null
+                }) { Text("Guardar") }
+            },
+            dismissButton = { TextButton(onClick = { pinTarget = null }) { Text("Cancelar") } },
+        )
     }
 }
 

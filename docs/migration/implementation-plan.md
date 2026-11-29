@@ -93,7 +93,10 @@ Este addendum **sustituye el orden y alcance operativo anteriores**. La referenc
 | PR-18 — Reversión y auditoría uniforme | Implementado, pendiente de validación | `reverseAdjustment` crea contra-ajuste AJUSTE enlazado e idempotente; auditoría+notificación uniforme en incidencias de sistema (COMPROBANTE_DUPLICADO, DIFERENCIA_MONTO_*, SIN_TASA_APLICABLE, FUERA_VENTANA_DEPOSITO); consulta de movimientos sin operación (`observeUnassociatedMovements`) visible en Caja. |
 | PR-19 — Saldos por contraparte | Bloqueado por decisión de negocio | D02/D03 pendientes (modelo de organización y custodia). |
 | PR-20 — Conciliación por contraparte | Bloqueado por decisión de negocio | G-CAJ-04 depende de D02; G-MOV-01 quedó resuelto en PR-18. |
-| PR-21 a PR-29 | Pendiente | — |
+| PR-21 — Identidad local | Implementado, pendiente de validación | `user_profiles` persistida (migración 10→11), PIN local con hash salted (`PinHash`), `authenticate` con perfil activo, selección libre solo en debug, `UserUseCases` (CRUD, desactivación, borrado bloqueado con historial, cambio de PIN). D01 provisional: PIN local; biometría/JWT pendientes de ratificación. |
+| PR-22 — Organización y aislamiento | Bloqueado por decisión de negocio | D02 pendiente (modelo de organización y contraparte). |
+| PR-23 — Tasas, ventanas y permisos | Pendiente | G-MON-02/03, G-OPS-07, G-ADM-01, G-IDP-03. |
+| PR-24 a PR-29 | Pendiente | — |
 | PR-30 a PR-33 | Pendiente | F8 sigue condicionado a D11. |
 
 ### Siguiente secuencia

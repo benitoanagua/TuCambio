@@ -34,15 +34,31 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
     init {
         viewModelScope.launch {
             container.profileRepository.selectedProfileId().let { id ->
-                _profile.value = container.profileRepository.profiles().firstOrNull { it.id == id }
+                _profile.value = container.profileRepository.profiles()
+                    .firstOrNull { it.id == id && it.active }
             }
         }
     }
 
-    fun selectProfile(profile: UserProfile) {
+    /**
+     * Selección de perfil con autenticación local por PIN (G-IDP-01).
+     * En builds debug se permite seleccionar sin PIN (herramienta de
+     * desarrollo); en release el PIN es obligatorio y debe coincidir.
+     */
+    fun selectProfile(profile: UserProfile, pin: String? = null) {
         viewModelScope.launch {
-            container.profileRepository.selectProfile(profile.id)
-            _profile.value = profile
+            val ok = if (com.tucambio.app.BuildConfig.DEBUG && pin.isNullOrBlank()) {
+                true
+            } else {
+                container.profileRepository.authenticate(profile.id, pin)
+            }
+            if (ok) {
+                container.profileRepository.selectProfile(profile.id)
+                _profile.value = container.profileRepository.profile(profile.id)
+                    ?.takeIf { it.active } ?: profile
+            } else {
+                _message.tryEmit("PIN incorrecto o perfil inactivo")
+            }
         }
     }
 
@@ -156,6 +172,9 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
     val incUC get() = container.incidenceUseCases
     val noteUC get() = container.operationNoteUseCases
     val profilesRepo get() = container.profileRepository
+    val userUC get() = container.userUseCases
+    val profilesFlow = container.profileRepository.observeProfiles()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val notificationsRepo get() = container.notificationRepository
 
     companion object {
