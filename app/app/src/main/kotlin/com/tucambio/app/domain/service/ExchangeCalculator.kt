@@ -38,7 +38,12 @@ object ExchangeCalculator {
                 "La moneda ${source.currencyCode} no pertenece al par ${pair.canonicalKey}"
             )
         }
-        return Money.of(targetCode, converted).roundTo(targetDecimalPlaces, roundingMode)
+        // El producto intermedio puede exceder MAX_SCALE (p. ej. escala 18 × 9);
+        // el redondeo se aplica antes de construir el Money persistible.
+        return Money.of(
+            targetCode,
+            converted.setScale(targetDecimalPlaces.coerceIn(0, Money.MAX_SCALE), roundingMode),
+        )
     }
 
     /** Inverso: dado un monto destino, estima el origen requerido. */
@@ -60,6 +65,9 @@ object ExchangeCalculator {
                 "La moneda ${target.currencyCode} no pertenece al par ${pair.canonicalKey}"
             )
         }
-        return Money.of(sourceCode, converted).roundTo(sourceDecimalPlaces, roundingMode)
+        return Money.of(
+            sourceCode,
+            converted.setScale(sourceDecimalPlaces.coerceIn(0, Money.MAX_SCALE), roundingMode),
+        )
     }
 }
