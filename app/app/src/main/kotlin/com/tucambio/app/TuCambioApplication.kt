@@ -10,6 +10,7 @@ class TuCambioApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.tucambio.app.notify.SystemNotifier.ensureChannel(this)
         container = AppContainer(this)
         container.seed()
     }

@@ -46,7 +46,7 @@ fun OperationsScreen(vm: AppViewModel, onOpen: (String) -> Unit, onCreate: () ->
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text("Todas") })
-                OperationStatus.entries.take(6).forEach { s ->
+                OperationStatus.entries.forEach { s ->
                     FilterChip(selected = filter == s, onClick = { filter = if (filter == s) null else s },
                         label = { Text(s.label) })
                 }

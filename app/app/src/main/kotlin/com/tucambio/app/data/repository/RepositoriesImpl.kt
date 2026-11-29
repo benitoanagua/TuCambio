@@ -32,6 +32,8 @@ class CatalogRepositoryImpl(
 
     override fun observePairConfigurations() =
         pairConfigDao.observeAll().map { l -> l.map { it.toDomain() } }
+    override suspend fun pairConfigurations() =
+        pairConfigDao.all().map { it.toDomain() }
     override suspend fun pairConfiguration(pairId: String) =
         pairConfigDao.byPair(pairId)?.toDomain()
     override suspend fun upsertPairConfiguration(config: PairConfiguration) =
@@ -49,7 +51,8 @@ class RateRepositoryImpl(private val dao: ExchangeRateDao) : RateRepository {
     override fun observeRates(pairId: String) = dao.observeForPair(pairId).map { l -> l.map { it.toDomain() } }
     override suspend fun ratesForPair(pairId: String) = dao.forPair(pairId).map { it.toDomain() }
     override suspend fun rateAt(pairId: String, instant: Long) = dao.at(pairId, instant)?.toDomain()
-    override suspend fun publishRate(rate: ExchangeRate) = dao.publish(rate.toEntity())
+    override suspend fun publishRate(rate: ExchangeRate, closeOpenWindows: Boolean) =
+        dao.publish(rate.toEntity(), closeOpenWindows)
 }
 
 class OperationRepositoryImpl(private val dao: OperationDao) : OperationRepository {
@@ -76,6 +79,8 @@ class OperationRepositoryImpl(private val dao: OperationDao) : OperationReposito
         dao.forOwner(ownerId).map { it.toDomain() }
     override suspend fun findByIdempotencyKey(key: String) =
         dao.byIdempotencyKey(key)?.toDomain()
+    override suspend fun operationsUsingRate(rateId: String) =
+        dao.usingRate(rateId).map { it.toDomain() }
     override suspend fun countOperations() = dao.all().size.toLong()
 }
 
@@ -162,9 +167,14 @@ class AuditRepositoryImpl(private val dao: AuditDao) : AuditRepository {
 }
 
 class NotificationRepositoryImpl(private val dao: NotificationDao) : NotificationRepository {
+    /** Publicador opcional de notificaciones del sistema (G-AUX-01). */
+    var systemPoster: ((NotificationEntry) -> Unit)? = null
     override fun observeNotifications() = dao.observeAll().map { l -> l.map { it.toDomain() } }
     override suspend fun notifications() = dao.all().map { it.toDomain() }
-    override suspend fun upsert(notification: NotificationEntry) = dao.upsert(notification.toEntity())
+    override suspend fun upsert(notification: NotificationEntry) {
+        dao.upsert(notification.toEntity())
+        runCatching { systemPoster?.invoke(notification) }
+    }
     override suspend fun markRead(id: String) = dao.markRead(id)
     override suspend fun markAllRead() = dao.markAllRead()
 }

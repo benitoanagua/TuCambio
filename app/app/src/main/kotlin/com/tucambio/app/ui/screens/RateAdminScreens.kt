@@ -708,10 +708,16 @@ private fun SettingsAdmin(vm: AppViewModel) {
     val me = vm.profile.collectAsStateWithLifecycle().value ?: return
     var hours by remember { mutableStateOf(settings.operationExpirationHours?.toString() ?: "") }
     var rounding by remember { mutableStateOf(settings.roundingModeName) }
+    var closingTime by remember {
+        mutableStateOf(settings.cajaClosingTimeMinutes?.let { "%02d:%02d".format(it / 60, it % 60) } ?: "")
+    }
 
     SectionCard("Parámetros") {
         OutlinedTextField(hours, { hours = it.filter { c -> c.isDigit() } },
             label = { Text("Expiración de operación (horas, vacío = sin expiración)") },
+            singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(closingTime, { closingTime = it.take(5) },
+            label = { Text("Cierre de caja HH:MM UTC (vacío = sin programar)") },
             singleLine = true, modifier = Modifier.fillMaxWidth())
         Text("Modo de redondeo:", style = MaterialTheme.typography.bodySmall)
         listOf("HALF_EVEN", "HALF_UP", "DOWN").forEach { mode ->
@@ -726,6 +732,18 @@ private fun SettingsAdmin(vm: AppViewModel) {
                     it.copy(
                         operationExpirationHours = hours.trim().toLongOrNull(),
                         roundingModeName = rounding,
+                        cajaClosingTimeMinutes = closingTime.trim()
+                            .takeIf { t -> t.isNotEmpty() }
+                            ?.let { t ->
+                                val parts = t.split(":")
+                                if (parts.size == 2) {
+                                    val h = parts[0].toIntOrNull()
+                                    val m = parts[1].toIntOrNull()
+                                    if (h != null && m != null && h in 0..23 && m in 0..59) {
+                                        h * 60 + m
+                                    } else null
+                                } else null
+                            },
                     )
                 }
             }

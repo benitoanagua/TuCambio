@@ -98,8 +98,8 @@ class FlowTest {
         profileRepo = ProfileRepositoryImpl(context, db.userProfileDao())
         userUC = UserUseCases(profileRepo, audit)
         incUC = IncidenceUseCases(incidences, audit)
-        rateUC = RateUseCases(rates, catalog, audit, notifications)
-        catalogUC = CatalogUseCases(catalog)
+        rateUC = RateUseCases(rates, catalog, audit, notifications, operations)
+        catalogUC = CatalogUseCases(catalog, destinations)
     }
 
     @After
@@ -467,6 +467,77 @@ class FlowTest {
             userUC.createProfile(socio, "Intruso", Role.SOCIO, "3333")
             fail("socio no gestiona usuarios")
         } catch (e: IllegalArgumentException) { }
+    }
+
+    @Test
+    fun `matriz de capacidades es cerrada y cubre todas las capacidades`() {
+        // G-IDP-03: la matriz rol→capacacidad es la fuente única; este test
+        // falla si un rol queda sin capacidades, si aparece una capacidad
+        // desconocida o si alguna capacidad no está asignada a ningún rol.
+        assertEquals(Capability.entries.toSet(), RoleCapabilities.of(Role.ADMIN))
+        Role.entries.forEach { role ->
+            val caps = RoleCapabilities.of(role)
+            assertTrue("rol ${role.name} sin capacidades", caps.isNotEmpty())
+            assertTrue(caps.all { it in Capability.entries })
+        }
+        assertEquals(
+            Capability.entries.toSet(),
+            Role.entries.flatMap { RoleCapabilities.of(it) }.toSet(),
+        )
+        assertEquals(setOf(Capability.OPERAR), RoleCapabilities.of(Role.SOCIO))
+    }
+
+    @Test
+    fun `ventanas de tasa semiabiertas validan solapes y permiten huecos`() = runTest {
+        val t0 = System.currentTimeMillis()
+        // Ventana acotada [t0, t0+1h)
+        rateUC.publishRate(tasas, "pair-t", "1.0", "1.1", t0, t0 + 3_600_000)
+        // Solape con la anterior → rechazado (semientrega [from, until)).
+        try {
+            rateUC.publishRate(tasas, "pair-t", "1.0", "1.1", t0 + 1_800_000, t0 + 7_200_000)
+            fail("no debe permitirse solape de ventanas")
+        } catch (e: IllegalArgumentException) { }
+        // Borde semiabierto: empieza exactamente cuando termina la anterior → OK.
+        rateUC.publishRate(tasas, "pair-t", "1.0", "1.1", t0 + 3_600_000, t0 + 7_200_000)
+        // Hueco entre ventanas → válido (los huecos son estados válidos, P21).
+        rateUC.publishRate(tasas, "pair-t", "1.0", "1.1", t0 + 10_800_000, t0 + 14_400_000)
+        // Tasa vigente posterior a todas las ventanas → cierra abiertas (ninguna).
+        rateUC.publishRate(tasas, "pair-t", "1.0", "1.1", t0 + 18_000_000)
+        // Una vigente nueva que solape con una ventana cerrada → rechazado.
+        try {
+            rateUC.publishRate(tasas, "pair-t", "1.0", "1.1", t0 + 5_000_000)
+            fail("no debe solapar la tasa vigente con ventanas cerradas")
+        } catch (e: IllegalArgumentException) { }
+        // validUntil inválido.
+        try {
+            rateUC.publishRate(tasas, "pair-t", "1.0", "1.1", t0 + 20_000_000, t0 + 20_000_000)
+            fail("validUntil debe ser posterior a validFrom")
+        } catch (e: IllegalArgumentException) { }
+    }
+
+    @Test
+    fun `tasa vigente aplicada a operacion no puede reemplazarse`() = runTest {
+        seedCatalog()
+        val now = System.currentTimeMillis()
+        val op = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB",
+            Money.of("USD", "100"),
+        )
+        opUC.submit(socio, op.id)
+        val mov = movUC.registerMovement(
+            socio, "USD", Money.of("USD", "100"), MovementDirection.INGRESO,
+            now, null, null, null, null, "rate-used",
+        )
+        movUC.associate(socio, mov.id, op.id, MovementOperationRole.ORIGEN)
+        movUC.setVerification(operaciones, mov.id, MovementStatus.CONFIRMADO)
+        assertEquals("rate-1", operations.operation(op.id)!!.appliedRateId)
+
+        try {
+            rateUC.publishRate(tasas, "pair-usd-bob", "6.90", "7.00", now + 1_000)
+            fail("no debe reemplazarse una tasa ya aplicada a una operación")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("aplicada"))
+        }
     }
 
     @Test
@@ -1316,5 +1387,27 @@ class FlowTest {
             )
         )
         assertTrue(issues.isEmpty())
+    }
+
+    @Test
+    fun `limpieza de evidencias borra solo huerfanos antiguos`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        // Evidencia registrada: su archivo queda referenciado.
+        val ev = evUC.registerEvidence(
+            socio, EvidenceKind.COMPROBANTE_BANCARIO, "kept.png", "image/png",
+            byteArrayOf(9, 9, 9),
+        )
+        // Archivo huérfano: guardado sin registro en Room, envejecido.
+        val orphanPath = fileStore.save("orphan.png", byteArrayOf(1, 1, 1))
+        val orphanFile = java.io.File(context.filesDir, "evidence/${java.io.File(orphanPath).name}")
+        orphanFile.setLastModified(System.currentTimeMillis() - 48L * 60 * 60 * 1000)
+        // Archivo referenciado pero "antiguo": no debe borrarse.
+        val keptFile = java.io.File(context.filesDir, "evidence/${java.io.File(ev.storagePath).name}")
+        keptFile.setLastModified(System.currentTimeMillis() - 48L * 60 * 60 * 1000)
+
+        val removed = evUC.cleanupOrphanedFiles(olderThanMs = 24L * 60 * 60 * 1000)
+        assertEquals(1, removed)
+        assertFalse(orphanFile.exists())
+        assertTrue(keptFile.exists())
     }
 }

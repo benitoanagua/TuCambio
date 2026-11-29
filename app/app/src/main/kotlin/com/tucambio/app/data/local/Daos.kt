@@ -28,6 +28,7 @@ interface PairDao {
 @Dao
 interface PairConfigurationDao {
     @Query("SELECT * FROM pair_configurations") fun observeAll(): Flow<List<PairConfigurationEntity>>
+    @Query("SELECT * FROM pair_configurations") suspend fun all(): List<PairConfigurationEntity>
     @Query("SELECT * FROM pair_configurations WHERE pairId = :pairId") suspend fun byPair(pairId: String): PairConfigurationEntity?
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(entity: PairConfigurationEntity)
 }
@@ -51,9 +52,11 @@ interface ExchangeRateDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(entity: ExchangeRateEntity)
     @Query("UPDATE exchange_rates SET validUntil = :validUntil WHERE id = :id") suspend fun closeWindow(id: String, validUntil: Long)
     @Transaction
-    suspend fun publish(newRate: ExchangeRateEntity) {
-        for (open in openForPair(newRate.pairId)) {
-            closeWindow(open.id, newRate.validFrom)
+    suspend fun publish(newRate: ExchangeRateEntity, closeOpen: Boolean = true) {
+        if (closeOpen) {
+            for (open in openForPair(newRate.pairId)) {
+                closeWindow(open.id, newRate.validFrom)
+            }
         }
         upsert(newRate)
     }
@@ -70,6 +73,7 @@ interface OperationDao {
     @Query("SELECT * FROM operations WHERE status IN (:statuses)") suspend fun byStatuses(statuses: List<String>): List<OperationEntity>
     @Query("SELECT * FROM operations WHERE ownerId = :ownerId") suspend fun forOwner(ownerId: String): List<OperationEntity>
     @Query("SELECT * FROM operations WHERE idempotencyKey = :key LIMIT 1") suspend fun byIdempotencyKey(key: String): OperationEntity?
+    @Query("SELECT * FROM operations WHERE appliedRateId = :rateId") suspend fun usingRate(rateId: String): List<OperationEntity>
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(entity: OperationEntity)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(entity: OperationEntity)
 }

@@ -47,6 +47,7 @@ data class AppSettingsEntity(
     val roundingModeName: String,
     /** null = sin expiración configurada (política pendiente D04/P09). */
     val operationExpirationHours: Long?,
+    val cajaClosingTimeMinutes: Int?,
     val seedCompleted: Boolean,
 )
 

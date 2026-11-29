@@ -161,6 +161,13 @@ val MIGRATION_9_10 = object : Migration(9, 10) {
     }
 }
 
+/** Hora configurable de cierre de caja en ajustes (G-ADM-01/D10 provisional). */
+val MIGRATION_11_12 = object : Migration(11, 12) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE app_settings ADD COLUMN cajaClosingTimeMinutes INTEGER")
+    }
+}
+
 /** Perfiles de usuario locales con estado activo y PIN hasheado (PR-21/G-IDP-02). */
 val MIGRATION_10_11 = object : Migration(10, 11) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -194,7 +201,7 @@ val MIGRATION_10_11 = object : Migration(10, 11) {
         OperationNoteEntity::class,
         UserProfileEntity::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = true,
 )
 

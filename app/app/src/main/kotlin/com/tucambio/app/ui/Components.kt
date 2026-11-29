@@ -5,6 +5,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tucambio.app.domain.model.*
@@ -21,7 +23,8 @@ fun SectionCard(
     Card(modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (title != null) {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.semantics { heading() })
             }
             content()
         }
@@ -54,11 +57,16 @@ fun StatusChip(status: String, label: String? = null) {
         "EXPIRADA" -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
         else -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
     }
-    AssistChip(
-        onClick = {},
-        label = { Text(label ?: status) },
-        colors = AssistChipDefaults.assistChipColors(containerColor = container, labelColor = content),
-    )
+    // G-AUX-03: chip puramente informativo (sin acción) — Surface+Text en
+    // lugar de AssistChip, que anunciaba una acción inexistente a TalkBack.
+    Surface(color = container, shape = MaterialTheme.shapes.small) {
+        Text(
+            label ?: status,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = content,
+        )
+    }
 }
 
 @Composable

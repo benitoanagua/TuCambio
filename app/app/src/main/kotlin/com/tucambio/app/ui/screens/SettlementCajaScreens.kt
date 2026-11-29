@@ -24,6 +24,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tucambio.app.domain.model.*
 import com.tucambio.app.ui.*
+import com.tucambio.app.ui.reports.ReportExport
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.launch
+import java.io.File
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.SimpleDateFormat
@@ -522,8 +526,14 @@ fun ReportsScreen(vm: AppViewModel) {
         value = vm.payouts()
     }
     val incidences by vm.incidences.collectAsStateWithLifecycle()
+    val closings by vm.closings.collectAsStateWithLifecycle()
+    val unassociated by vm.unassociatedMovementsFlow.collectAsStateWithLifecycle()
+    val balances by produceState(initialValue = emptyMap<String, BigDecimal>()) {
+        value = vm.balances()
+    }
     var tab by remember { mutableStateOf(0) }
     var currencyFilter by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf("") }
     var fromRaw by remember { mutableStateOf("") }
     var toRaw by remember { mutableStateOf("") }
     var csvToExport by remember { mutableStateOf("") }
@@ -546,53 +556,44 @@ fun ReportsScreen(vm: AppViewModel) {
     val to = toRaw.toLongOrNull()
     fun inRange(timestamp: Long) = (from == null || timestamp >= from) && (to == null || timestamp <= to)
     val currency = currencyFilter.trim().uppercase().ifBlank { null }
+    val q = query.trim().lowercase()
+    fun matchesQuery(vararg fields: String?) =
+        q.isEmpty() || fields.any { it?.lowercase()?.contains(q) == true }
     val filteredOperations = operations.filter {
-        inRange(it.createdAt) && (currency == null || currency == it.sourceCurrencyCode || currency == it.targetCurrencyCode)
+        inRange(it.createdAt) && (currency == null || currency == it.sourceCurrencyCode || currency == it.targetCurrencyCode) &&
+            matchesQuery(it.id, it.type.name, it.status.name, it.ownerId)
     }
     val filteredMovements = movements.filter {
-        inRange(it.effectiveAt) && (currency == null || currency == it.currencyCode)
+        inRange(it.effectiveAt) && (currency == null || currency == it.currencyCode) &&
+            matchesQuery(it.id, it.reference, it.counterpartyName, it.operationId, it.status.name)
     }
     val filteredPayouts = payouts.filter {
-        inRange(it.paidAt) && (currency == null || currency == it.amount.currencyCode)
+        inRange(it.paidAt) && (currency == null || currency == it.amount.currencyCode) &&
+            matchesQuery(it.id, it.operationId, it.reference, it.batchId)
     }
-    val filteredIncidences = incidences.filter { inRange(it.createdAt) }
+    val filteredIncidences = incidences.filter {
+        inRange(it.createdAt) &&
+            matchesQuery(it.id, it.type.name, it.status.name, it.entityId, it.description)
+    }
+    val filteredClosings = closings.filter {
+        inRange(it.closedAt) && matchesQuery(it.id, it.closedBy, it.note)
+    }
+    val filteredUnassociated = unassociated.filter {
+        inRange(it.effectiveAt) && (currency == null || currency == it.currencyCode) &&
+            matchesQuery(it.id, it.reference, it.counterpartyName)
+    }
 
     fun exportCurrent() {
-        val rows = when (tab) {
-            0 -> buildList {
-                add(listOf("id", "tipo", "estado", "moneda_origen", "moneda_destino", "monto_solicitado", "monto_final", "creada"))
-                filteredOperations.forEach { op ->
-                    add(listOf(op.id, op.type.name, op.status.name, op.sourceCurrencyCode,
-                        op.targetCurrencyCode, op.requestedAmount.toPlainString(),
-                        op.finalTargetAmount?.toPlainString().orEmpty(), op.createdAt.toString()))
-                }
-            }
-            1 -> buildList {
-                add(listOf("id", "direccion", "estado", "moneda", "monto", "fecha_efectiva", "operacion", "referencia"))
-                filteredMovements.forEach { m ->
-                    add(listOf(m.id, m.direction.name, m.status.name, m.currencyCode,
-                        m.amount.toPlainString(), m.effectiveAt.toString(), m.operationId.orEmpty(), m.reference.orEmpty()))
-                }
-            }
-            2 -> buildList {
-                add(listOf("id", "operacion", "moneda", "monto", "fecha_pago", "referencia", "lote"))
-                filteredPayouts.forEach { p ->
-                    add(listOf(p.id, p.operationId, p.amount.currencyCode, p.amount.toPlainString(),
-                        p.paidAt.toString(), p.reference.orEmpty(), p.batchId.orEmpty()))
-                }
-            }
-            else -> buildList {
-                add(listOf("id", "tipo", "estado", "entidad", "entidad_id", "descripcion", "creada"))
-                filteredIncidences.forEach { i ->
-                    add(listOf(i.id, i.type.name, i.status.name, i.entityType, i.entityId,
-                        i.description, i.createdAt.toString()))
-                }
-            }
+        csvToExport = when (tab) {
+            0 -> ReportExport.operationsCsv(filteredOperations)
+            1 -> ReportExport.movementsCsv(filteredMovements)
+            2 -> ReportExport.payoutsCsv(filteredPayouts)
+            3 -> ReportExport.incidencesCsv(filteredIncidences)
+            4 -> ReportExport.closingsCsv(filteredClosings)
+            else -> ReportExport.arqueoCsv(balances, filteredUnassociated)
         }
-        csvToExport = rows.joinToString("\r\n") { row ->
-            row.joinToString(",") { value -> "\"" + value.replace("\"", "\"\"") + "\"" }
-        }
-        val fileName = listOf("operaciones", "movimientos", "pagos", "incidencias")[tab] + "-tucambio.csv"
+        val fileName = listOf("operaciones", "movimientos", "pagos", "incidencias",
+            "cierres", "arqueo")[tab] + "-tucambio.csv"
         exportLauncher.launch(fileName)
     }
 
@@ -600,10 +601,14 @@ fun ReportsScreen(vm: AppViewModel) {
         Text("Reportes e historial", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(8.dp))
         TabRow(selectedTabIndex = tab) {
-            listOf("Operaciones", "Movimientos", "Pagos", "Incidencias").forEachIndexed { i, title ->
-                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title) })
-            }
+            listOf("Operaciones", "Movimientos", "Pagos", "Incidencias", "Cierres", "Arqueo")
+                .forEachIndexed { i, title ->
+                    Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title) })
+                }
         }
+        OutlinedTextField(query, { query = it },
+            label = { Text("Buscar (id, referencia, estado, ordenante…)") },
+            modifier = Modifier.fillMaxWidth(), singleLine = true)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(currencyFilter, { currencyFilter = it.take(12) },
                 label = { Text("Moneda (opcional)") }, modifier = Modifier.weight(1f), singleLine = true)
@@ -615,11 +620,36 @@ fun ReportsScreen(vm: AppViewModel) {
             OutlinedTextField(toRaw, { toRaw = it.filter(Char::isDigit) },
                 label = { Text("Hasta epoch ms") }, modifier = Modifier.weight(1f), singleLine = true)
         }
+        // Totales derivados del dominio (mismas cifras que el CSV exportado).
+        val totalsText = when (tab) {
+            0 -> {
+                val byStatus = filteredOperations.groupingBy { it.status }.eachCount()
+                    .entries.joinToString(" ") { "${it.key.label}:${it.value}" }
+                "Ops: ${filteredOperations.size} — $byStatus"
+            }
+            1 -> ReportExport.confirmedNetByCurrency(filteredMovements).entries
+                .joinToString(" ") { "${it.key}=${it.value.stripTrailingZeros().toPlainString()}" }
+                .ifBlank { "Sin movimientos confirmados" }
+            2 -> filteredPayouts.groupBy { it.amount.currencyCode }
+                .mapValues { (_, l) -> l.fold(BigDecimal.ZERO) { a, p -> a + p.amount.amount } }
+                .entries.joinToString(" ") { "${it.key}=${it.value.stripTrailingZeros().toPlainString()}" }
+                .ifBlank { "Sin pagos" }
+            3 -> "Incidencias: ${filteredIncidences.size} — abiertas " +
+                filteredIncidences.count { it.status == IncidenceStatus.ABIERTA ||
+                    it.status == IncidenceStatus.EN_REVISION }
+            else -> ""
+        }
+        if (totalsText.isNotEmpty()) {
+            Text(totalsText, style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary)
+        }
         Text("Filas: " + when (tab) {
             0 -> filteredOperations.size
             1 -> filteredMovements.size
             2 -> filteredPayouts.size
-            else -> filteredIncidences.size
+            3 -> filteredIncidences.size
+            4 -> filteredClosings.size
+            else -> filteredUnassociated.size
         }, style = MaterialTheme.typography.labelSmall)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             when (tab) {
@@ -641,6 +671,42 @@ fun ReportsScreen(vm: AppViewModel) {
                         }
                     }
                 }
+                4 -> items(filteredClosings, key = { "caja-${it.id}" }) { c ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(10.dp)) {
+                            Text("${formatInstant(c.closedAt)} — ${c.closedBy}" +
+                                (if (c.isReopened) " · REABIERTO" else ""))
+                            Text("Saldos: ${c.balancesSnapshot}",
+                                style = MaterialTheme.typography.labelSmall)
+                            c.totalsSnapshot?.let {
+                                Text("Período: $it", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+                else -> {
+                    item {
+                        SectionCard("Saldos confirmados") {
+                            balances.forEach { (code, v) ->
+                                KvRow(code, v.stripTrailingZeros().toPlainString())
+                            }
+                            if (balances.isEmpty()) {
+                                Text("Sin movimientos confirmados",
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    items(filteredUnassociated, key = { "una-${it.id}" }) { m ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Row(Modifier.fillMaxWidth().padding(10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("${formatMoneyShort(m.amount)} · ${m.direction.label} · ${m.kind.label}",
+                                    style = MaterialTheme.typography.bodySmall)
+                                Text(m.status.label, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -655,10 +721,126 @@ fun EvidencesScreen(vm: AppViewModel) {
     var previewEvidenceId by remember { mutableStateOf<String?>(null) }
     var ocrEvidenceId by remember { mutableStateOf<String?>(null) }
     var ocrText by remember { mutableStateOf("") }
+    val shared by vm.sharedImage.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var pendingCaptureFile by remember { mutableStateOf<File?>(null) }
     val me = profile ?: return
+
+    suspend fun registerEvidenceBytes(
+        bytes: ByteArray, fileName: String, mimeType: String,
+        kind: EvidenceKind = EvidenceKind.COMPROBANTE_BANCARIO,
+    ) {
+        vm.run {
+            evUC.registerEvidence(
+                actor = me, kind = kind, fileName = fileName,
+                mimeType = mimeType, bytes = bytes,
+            )
+            notify("Evidencia registrada")
+        }
+    }
+
+    // G-EVI-02: imagen compartida (WhatsApp u otra app) → registro local.
+    val sharedPreview by produceState<android.graphics.Bitmap?>(null, shared?.uri) {
+        value = shared?.let { img ->
+            withContext(Dispatchers.IO) {
+                context.contentResolver.openInputStream(img.uri)
+                    ?.use { EvidenceImages.decode(it.readBytes()) }
+            }
+        }
+    }
+
+    // Adjuntar: archivo del dispositivo o captura con la cámara.
+    val pickLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let { u ->
+            scope.launch {
+                val bytes = context.contentResolver.openInputStream(u)
+                    ?.use { it.readBytes() }
+                val mime = context.contentResolver.getType(u) ?: "application/octet-stream"
+                val name = u.lastPathSegment ?: "evidencia"
+                if (bytes != null) registerEvidenceBytes(bytes, name, mime)
+            }
+        }
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicture()
+    ) { ok ->
+        if (ok) pendingCaptureFile?.let { file ->
+            scope.launch {
+                registerEvidenceBytes(
+                    file.readBytes(), file.name, "image/jpeg", EvidenceKind.CAPTURA,
+                )
+            }
+        }
+        pendingCaptureFile = null
+    }
 
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Text("Evidencias", style = MaterialTheme.typography.headlineSmall) }
+
+        // Imagen compartida pendiente de registrar (G-EVI-02).
+        shared?.let { img ->
+            item {
+                SectionCard("Imagen compartida") {
+                    Text(img.displayName, style = MaterialTheme.typography.bodySmall)
+                    sharedPreview?.let {
+                        Image(it.asImageBitmap(), contentDescription = "Imagen compartida",
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Button(onClick = {
+                            scope.launch {
+                                val bytes = context.contentResolver.openInputStream(img.uri)
+                                    ?.use { it.readBytes() }
+                                if (bytes != null) {
+                                    registerEvidenceBytes(bytes, img.displayName, img.mimeType)
+                                }
+                                vm.clearSharedImage()
+                            }
+                        }) { Text("Registrar") }
+                        OutlinedButton(onClick = {
+                            scope.launch {
+                                val bytes = context.contentResolver.openInputStream(img.uri)
+                                    ?.use { it.readBytes() }
+                                val cropped = bytes?.let { EvidenceImages.squareCenterCropJpeg(it) }
+                                if (cropped != null) {
+                                    val base = img.displayName
+                                        .replace(Regex("\\.[^.]+$"), "")
+                                    registerEvidenceBytes(
+                                        cropped, "$base-crop.jpg", "image/jpeg",
+                                    )
+                                } else {
+                                    vm.notify("No se pudo recortar la imagen")
+                                }
+                                vm.clearSharedImage()
+                            }
+                        }) { Text("Recorte 1:1") }
+                        TextButton(onClick = { vm.clearSharedImage() }) { Text("Descartar") }
+                    }
+                }
+            }
+        }
+
+        item {
+            SectionCard("Nueva evidencia") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        pickLauncher.launch(arrayOf("image/*", "application/pdf"))
+                    }) { Text("Elegir archivo") }
+                    OutlinedButton(onClick = {
+                        val dir = File(context.cacheDir, "share").apply { mkdirs() }
+                        val file = File(dir, "capture-${System.currentTimeMillis()}.jpg")
+                        val uri = FileProvider.getUriForFile(
+                            context, "${context.packageName}.fileprovider", file,
+                        )
+                        pendingCaptureFile = file
+                        cameraLauncher.launch(uri)
+                    }) { Text("Tomar foto") }
+                }
+            }
+        }
         items(evidences, key = { it.id }) { e ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {

@@ -32,7 +32,9 @@ private val navItems = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TuCambioApp(container: com.tucambio.app.di.AppContainer, initialDeepLink: Uri? = null) {
+fun TuCambioApp(container: com.tucambio.app.di.AppContainer,
+                initialDeepLink: Uri? = null,
+                sharedImage: SharedImage? = null) {
     MaterialTheme {
         val vm = appViewModel()
         val profile by vm.profile.collectAsState()
@@ -48,13 +50,35 @@ fun TuCambioApp(container: com.tucambio.app.di.AppContainer, initialDeepLink: Ur
             return@MaterialTheme
         }
 
+        // G-EVI-02: imagen compartida → bandeja de evidencias.
+        LaunchedEffect(sharedImage) {
+            sharedImage?.let { vm.offerSharedImage(it) }
+        }
         val navController = rememberNavController()
+        LaunchedEffect(vm) {
+            vm.sharedImage.collect {
+                if (it != null) {
+                    navController.navigate("evidences") { launchSingleTop = true }
+                }
+            }
+        }
         LaunchedEffect(initialDeepLink) {
-            val uri = initialDeepLink
-            val operationId = uri?.takeIf { it.scheme == "tucambio" && it.host == "operation" }
-                ?.lastPathSegment
-            if (!operationId.isNullOrBlank()) {
-                navController.navigate("operation/${operationId}") { launchSingleTop = true }
+            DeepLinks.operationId(initialDeepLink)?.let { operationId ->
+                navController.navigate("operation/$operationId") { launchSingleTop = true }
+            }
+        }
+        // G-AUX-01: permiso de notificaciones del sistema (Android 13+).
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val notifPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+        ) { }
+        LaunchedEffect(Unit) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+                androidx.core.content.ContextCompat.checkSelfPermission(
+                    context, android.Manifest.permission.POST_NOTIFICATIONS,
+                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             }
         }
         Scaffold(

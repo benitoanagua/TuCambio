@@ -15,6 +15,7 @@ import com.tucambio.app.data.local.MIGRATION_7_8
 import com.tucambio.app.data.local.MIGRATION_8_9
 import com.tucambio.app.data.local.MIGRATION_9_10
 import com.tucambio.app.data.local.MIGRATION_10_11
+import com.tucambio.app.data.local.MIGRATION_11_12
 import com.tucambio.app.data.repository.*
 import com.tucambio.app.domain.repository.*
 
@@ -27,7 +28,7 @@ class AppContainer(context: Context) {
         context.applicationContext,
         TuCambioDatabase::class.java,
         "tucambio.db",
-    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
         .addCallback(AUDIT_IMMUTABILITY_CALLBACK)
         .build()
 
@@ -48,7 +49,11 @@ class AppContainer(context: Context) {
         SettlementRepositoryImpl(database.settlementDao())
     val auditRepository: AuditRepository = AuditRepositoryImpl(database.auditDao())
     val notificationRepository: NotificationRepository =
-        NotificationRepositoryImpl(database.notificationDao())
+        NotificationRepositoryImpl(database.notificationDao()).also { repo ->
+            repo.systemPoster = { entry ->
+                com.tucambio.app.notify.SystemNotifier.post(appContext, entry)
+            }
+        }
     val cajaRepository: CajaRepository = CajaRepositoryImpl(database.cajaClosingDao())
     val profileRepository: ProfileRepository =
         ProfileRepositoryImpl(context, database.userProfileDao())
@@ -56,9 +61,12 @@ class AppContainer(context: Context) {
     val operationNoteRepository: OperationNoteRepository =
         OperationNoteRepositoryImpl(database.operationNoteDao())
 
+    /** G-AUX-04: registro local rotativo de errores. */
+    val errorLog = com.tucambio.app.log.LocalErrorLog.forContext(appContext)
+
     // Use cases
-    val catalogUseCases = CatalogUseCases(catalogRepository)
-    val rateUseCases = RateUseCases(rateRepository, catalogRepository, auditRepository, notificationRepository)
+    val catalogUseCases = CatalogUseCases(catalogRepository, destinationRepository)
+    val rateUseCases = RateUseCases(rateRepository, catalogRepository, auditRepository, notificationRepository, operationRepository)
     val operationNoteUseCases = OperationNoteUseCases(
         operationNoteRepository, operationRepository, auditRepository,
     )

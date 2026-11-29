@@ -58,8 +58,8 @@ fun PairConfiguration.toEntity(pairIdDefault: String? = null) = PairConfiguratio
     depositWindowTimeZone = depositWindowTimeZone,
 )
 
-fun AppSettingsEntity.toDomain() = AppSettings(roundingModeName, operationExpirationHours, seedCompleted)
-fun AppSettings.toEntity() = AppSettingsEntity("app", roundingModeName, operationExpirationHours, seedCompleted)
+fun AppSettingsEntity.toDomain() = AppSettings(roundingModeName, operationExpirationHours, cajaClosingTimeMinutes, seedCompleted)
+fun AppSettings.toEntity() = AppSettingsEntity("app", roundingModeName, operationExpirationHours, cajaClosingTimeMinutes, seedCompleted)
 
 // ── Tasas ────────────────────────────────────────────────────────────
 

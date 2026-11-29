@@ -97,9 +97,12 @@ fun HomeScreen(vm: AppViewModel) {
     LaunchedEffect(Unit) { balances = vm.balances() }
 
     val me = profile ?: return
-    val pendingOps = operations.count { it.status == OperationStatus.PENDIENTE || it.status == OperationStatus.EN_VERIFICACION }
+    val myOps = if (me.role == Role.SOCIO) operations.filter { it.ownerId == me.id } else operations
+    val pendingOps = myOps.count { it.status == OperationStatus.PENDIENTE || it.status == OperationStatus.EN_VERIFICACION }
     val openInc = incidences.count { it.status == IncidenceStatus.ABIERTA || it.status == IncidenceStatus.EN_REVISION }
     val unassoc = movements.count { it.operationId == null && it.status != MovementStatus.NO_CONFIRMADO }
+    val declaredMovs = movements.count { it.status == MovementStatus.DECLARADO }
+    val finalizadas = myOps.count { it.status == OperationStatus.FINALIZADA }
 
     LazyColumn(
         Modifier.fillMaxSize().padding(16.dp),
@@ -130,6 +133,31 @@ fun HomeScreen(vm: AppViewModel) {
                 KvRow("Incidencias abiertas", openInc.toString())
                 KvRow("Movimientos sin asociar", unassoc.toString())
                 KvRow("Notificaciones", notifications.count { !it.read }.toString())
+            }
+        }
+        // Dashboard por rol (G-REP-02): cada rol ve lo que le compete.
+        item {
+            SectionCard("Panel ${me.role.label}") {
+                when (me.role) {
+                    Role.SOCIO -> {
+                        KvRow("Mis operaciones pendientes", pendingOps.toString())
+                        KvRow("Mis operaciones finalizadas", finalizadas.toString())
+                    }
+                    Role.OPERACIONES -> {
+                        KvRow("Ops por verificar", pendingOps.toString())
+                        KvRow("Movimientos declarados", declaredMovs.toString())
+                        KvRow("Movimientos sin asociar", unassoc.toString())
+                    }
+                    Role.TASAS -> {
+                        KvRow("Tasas vigentes", "ver pestaña Tasas")
+                        KvRow("Operaciones en curso", pendingOps.toString())
+                    }
+                    Role.ADMIN -> {
+                        KvRow("Incidencias abiertas", openInc.toString())
+                        KvRow("Movimientos sin asociar", unassoc.toString())
+                        KvRow("Notificaciones", notifications.count { !it.read }.toString())
+                    }
+                }
             }
         }
         if (me.can(Capability.VERIFICAR) || me.can(Capability.OPERAR)) {

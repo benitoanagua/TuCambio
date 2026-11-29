@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.tucambio.app.TuCambioApplication
-import com.tucambio.app.data.local.NotificationEntity
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -33,8 +32,10 @@ class SettlementReminderWorker(
             pending.forEach { operation ->
                 val notificationId = "settlement-reminder-${operation.id}"
                 if (notificationId !in existingIds) {
-                    db.notificationDao().upsert(
-                        NotificationEntity(
+                    // Va por el repositorio para que también se publique la
+                    // notificación del sistema con deep link (G-AUX-01).
+                    app.container.notificationRepository.upsert(
+                        com.tucambio.app.domain.model.NotificationEntry(
                             id = notificationId,
                             title = "Liquidación pendiente",
                             body = "La operación ${operation.id} lleva más de 24 horas en ${operation.status}.",

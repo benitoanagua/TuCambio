@@ -130,8 +130,24 @@ class EvidenceUseCases(
 
     suspend fun readFile(evidence: Evidence): ByteArray = fileStore.read(evidence.storagePath)
 
+    /**
+     * G-EVI-03: retención — elimina solo archivos huérfanos antiguos (sin
+     * evidencia que los referencie). Nunca borra archivos referenciados ni
+     * recién creados (ventana de seguridad antes del registro en Room).
+     */
+    suspend fun cleanupOrphanedFiles(
+        olderThanMs: Long = ORPHAN_MIN_AGE_MS,
+    ): Int {
+        val referenced = evidences.evidences().map { it.storagePath }.toSet()
+        val orphans = fileStore.orphanedFiles(referenced, olderThanMs)
+        orphans.forEach { runCatching { fileStore.delete(it) } }
+        return orphans.size
+    }
+
     companion object {
         const val MAX_EVIDENCE_BYTES = 10L * 1024 * 1024
+        /** Edad mínima de un huérfano para ser candidato a borrado (24 h). */
+        const val ORPHAN_MIN_AGE_MS = 24L * 60 * 60 * 1000
         val ALLOWED_MIME = listOf("image/", "application/pdf")
 
         fun sha256(bytes: ByteArray): String =

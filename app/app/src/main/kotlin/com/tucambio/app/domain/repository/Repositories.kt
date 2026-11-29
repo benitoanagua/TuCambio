@@ -19,6 +19,7 @@ interface CatalogRepository {
     suspend fun setPairEnabled(id: String, enabled: Boolean)
 
     fun observePairConfigurations(): Flow<List<PairConfiguration>>
+    suspend fun pairConfigurations(): List<PairConfiguration>
     suspend fun pairConfiguration(pairId: String): PairConfiguration?
     suspend fun upsertPairConfiguration(config: PairConfiguration)
 
@@ -32,8 +33,13 @@ interface RateRepository {
     fun observeRates(pairId: String): Flow<List<ExchangeRate>>
     suspend fun ratesForPair(pairId: String): List<ExchangeRate>
     suspend fun rateAt(pairId: String, instant: Long): ExchangeRate?
-    /** Publica una tasa nueva cerrando la ventana abierta previa. Atómico. */
-    suspend fun publishRate(rate: ExchangeRate)
+    /**
+     * Publica una tasa nueva. Si [closeOpenWindows] es true cierra las
+     * ventanas abiertas del par en `validFrom` (tasa vigente nueva);
+     * si es false inserta una ventana acotada sin tocar las abiertas.
+     * Atómico.
+     */
+    suspend fun publishRate(rate: ExchangeRate, closeOpenWindows: Boolean = true)
 }
 
 /** Operaciones. */
@@ -43,6 +49,8 @@ interface OperationRepository {
     suspend fun operations(): List<Operation>
     suspend fun operation(id: String): Operation?
     suspend fun upsertOperation(operation: Operation)
+    /** Operaciones que ya aplicaron esta tasa (la ventana no puede cerrarse). */
+    suspend fun operationsUsingRate(rateId: String): List<Operation>
     suspend fun operationsByStatus(statuses: Set<OperationStatus>): List<Operation>
     suspend fun operationsForOwner(ownerId: String): List<Operation>
     suspend fun findByIdempotencyKey(key: String): Operation?
@@ -148,6 +156,13 @@ interface EvidenceFileStore {
     suspend fun save(fileName: String, bytes: ByteArray): String
     suspend fun read(storagePath: String): ByteArray
     suspend fun delete(storagePath: String)
+    /**
+     * G-EVI-03: nombres de archivos almacenados que no están referenciados
+     * por ninguna evidencia y cuya última modificación es anterior a
+     * `olderThanMs`. Solo se reportan huérfanos antiguos para no borrar un
+     * archivo recién guardado antes de su registro en Room.
+     */
+    suspend fun orphanedFiles(referenced: Set<String>, olderThanMs: Long): List<String>
 }
 
 /** Perfiles de usuario locales persistidos (identidad local, PR-21). */

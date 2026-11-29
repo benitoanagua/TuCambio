@@ -31,6 +31,9 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
     private val _evidenceFile = MutableStateFlow<ByteArray?>(null)
     val evidenceFile: StateFlow<ByteArray?> = _evidenceFile
 
+    private val _sharedImage = MutableStateFlow<SharedImage?>(null)
+    val sharedImage: StateFlow<SharedImage?> = _sharedImage
+
     init {
         viewModelScope.launch {
             container.profileRepository.selectedProfileId().let { id ->
@@ -76,6 +79,7 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
             try {
                 this@AppViewModel.block()
             } catch (e: Exception) {
+                container.errorLog.record(e, "ui")
                 _message.tryEmit(e.message ?: "Error inesperado")
             } finally {
                 _busy.value = false
@@ -128,6 +132,10 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
     }
 
     fun clearEvidenceFile() { _evidenceFile.value = null }
+
+    /** Imagen recibida por ACTION_SEND pendiente de registrar como evidencia (G-EVI-02). */
+    fun offerSharedImage(image: SharedImage) { _sharedImage.value = image }
+    fun clearSharedImage() { _sharedImage.value = null }
 
     suspend fun balances() = container.movementRepository.balancesByCurrency()
     suspend fun unassociatedMovements() = container.movementRepository.unassociatedMovements()

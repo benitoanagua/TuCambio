@@ -9,7 +9,10 @@ import java.util.UUID
 
 // ───────────────────────────── Catálogo ─────────────────────────────
 
-class CatalogUseCases(private val catalog: CatalogRepository) {
+class CatalogUseCases(
+    private val catalog: CatalogRepository,
+    private val destinations: DestinationRepository,
+) {
 
     fun currencies(): Flow<List<Currency>> = catalog.observeCurrencies()
     fun pairs(): Flow<List<CurrencyPair>> = catalog.observePairs()
@@ -35,8 +38,27 @@ class CatalogUseCases(private val catalog: CatalogRepository) {
         catalog.upsertPairConfiguration(PairConfiguration(pairId = pair.id))
     }
 
+    /**
+     * Habilitar un par exige un canal de depósito activo y vigente para la
+     * moneda base (G-ADM-01): sin canal compatible no hay forma real de
+     * recibir el depósito que la operación necesita.
+     */
+    private suspend fun requireDepositChannel(baseCurrencyCode: String) {
+        val now = System.currentTimeMillis()
+        val hasChannel = destinations.usableDestinationsFor(baseCurrencyCode, now)
+            .any { it.direction == DestinationDirection.DEPOSITO }
+        require(hasChannel) {
+            "No hay canal de depósito activo para $baseCurrencyCode; " +
+                "configúralo antes de habilitar el par"
+        }
+    }
+
     suspend fun setPairEnabled(actor: UserProfile, pairId: String, enabled: Boolean) {
         actor.require(Capability.ADMINISTRAR)
+        if (enabled) {
+            val pair = catalog.pair(pairId) ?: error("Par inexistente: $pairId")
+            requireDepositChannel(pair.baseCurrencyCode)
+        }
         catalog.setPairEnabled(pairId, enabled)
         catalog.pairConfiguration(pairId)?.let {
             catalog.upsertPairConfiguration(it.copy(enabled = enabled))
@@ -45,8 +67,12 @@ class CatalogUseCases(private val catalog: CatalogRepository) {
 
     suspend fun updatePairConfiguration(actor: UserProfile, config: PairConfiguration) {
         actor.require(Capability.ADMINISTRAR)
-        catalog.pair(config.pairId) ?: error("Par inexistente: ${config.pairId}")
+        val pair = catalog.pair(config.pairId) ?: error("Par inexistente: ${config.pairId}")
         require(config.rateIntervalMinutes > 0) { "El intervalo de tasa debe ser positivo" }
+        val previous = catalog.pairConfiguration(config.pairId)
+        if (config.enabled && previous?.enabled != true) {
+            requireDepositChannel(pair.baseCurrencyCode)
+        }
         catalog.upsertPairConfiguration(config)
     }
 
@@ -63,16 +89,26 @@ class RateUseCases(
     private val catalog: CatalogRepository,
     private val audit: AuditRepository,
     private val notifications: NotificationRepository,
+    private val operations: OperationRepository,
 ) {
 
     fun ratesForPair(pairId: String): Flow<List<ExchangeRate>> = rates.observeRates(pairId)
 
+    /**
+     * Publica una tasa (G-MON-02/03, alineado con el servidor):
+     * - Ventanas semiabiertas `[validFrom, validUntil)`; `validUntil = null`
+     *   es la tasa vigente y cierra las ventanas abiertas previas.
+     * - Solapes prohibidos contra TODAS las ventanas del par; los huecos
+     *   son estados válidos (P21, igual que en el servidor).
+     * - Una ventana abierta ya aplicada a operaciones no puede cerrarse.
+     */
     suspend fun publishRate(
         actor: UserProfile,
         pairId: String,
         buy: String,
         sell: String,
         validFrom: Long,
+        validUntil: Long? = null,
     ): ExchangeRate {
         actor.require(Capability.GESTIONAR_TASAS)
         val buyBd = java.math.BigDecimal(buy.trim())
@@ -81,11 +117,42 @@ class RateUseCases(
             "Las tasas deben ser positivas"
         }
         require(validFrom > 0) { "Vigencia inválida" }
+        require(validUntil == null || validUntil > validFrom) {
+            "El fin de vigencia debe ser posterior al inicio"
+        }
 
-        // Cierra la ventana abierta previa del par (historial inmutable).
-        val open = rates.ratesForPair(pairId).filter { it.validUntil == null }
-        for (prev in open) {
-            require(prev.validFrom < validFrom) { "No se puede publicar una tasa en el pasado de la vigente" }
+        val existing = rates.ratesForPair(pairId)
+        val newEnd = validUntil ?: Long.MAX_VALUE
+        val isCurrent = validUntil == null
+
+        fun overlaps(from: Long, until: Long, otherFrom: Long, otherUntil: Long?) =
+            otherFrom < until && from < (otherUntil ?: Long.MAX_VALUE)
+
+        if (isCurrent) {
+            // Tasa vigente: todas las ventanas abiertas deben empezar antes
+            // (se cerrarán en validFrom) y ninguna ventana cerrada puede solapar.
+            val open = existing.filter { it.validUntil == null }
+            require(open.all { it.validFrom < validFrom }) {
+                "No se puede publicar una tasa en el pasado de la vigente"
+            }
+            // El servidor prohíbe cerrar una ventana aplicada a operaciones.
+            val usedOpen = open.filter { w ->
+                operations.operationsUsingRate(w.id).isNotEmpty()
+            }
+            require(usedOpen.isEmpty()) {
+                "La tasa vigente ya fue aplicada a operaciones y no puede reemplazarse"
+            }
+            require(existing.none { it.validUntil != null &&
+                overlaps(validFrom, newEnd, it.validFrom, it.validUntil) }) {
+                "La nueva ventana de tasa se solapa con una existente"
+            }
+        } else {
+            // Ventana acotada: no toca las abiertas; solape contra todas.
+            require(existing.none {
+                overlaps(validFrom, newEnd, it.validFrom, it.validUntil)
+            }) {
+                "La ventana de tasa se solapa con una existente"
+            }
         }
 
         val rate = ExchangeRate(
@@ -94,11 +161,11 @@ class RateUseCases(
             buy = buyBd,
             sell = sellBd,
             validFrom = validFrom,
-            validUntil = null,
+            validUntil = validUntil,
             publishedAt = System.currentTimeMillis(),
             publishedBy = actor.id,
         )
-        rates.publishRate(rate)
+        rates.publishRate(rate, closeOpenWindows = isCurrent)
         audit.audit("ExchangeRate", rate.id, "RATE_PUBLISHED", actor, "pair=$pairId buy=$buy sell=$sell")
         notifications.notify("Tasa publicada", "Nueva tasa para el par $pairId")
         return rate

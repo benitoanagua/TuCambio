@@ -26,4 +26,12 @@ class LocalEvidenceFileStore(context: Context) : EvidenceFileStore {
     override suspend fun delete(storagePath: String) {
         File(dir, File(storagePath).name).delete()
     }
+
+    override suspend fun orphanedFiles(referenced: Set<String>, olderThanMs: Long): List<String> {
+        val cutoff = System.currentTimeMillis() - olderThanMs
+        return dir.listFiles()
+            ?.filter { it.isFile && it.name !in referenced && it.lastModified() < cutoff }
+            ?.map { it.name }
+            .orEmpty()
+    }
 }
