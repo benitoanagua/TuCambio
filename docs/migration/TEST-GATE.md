@@ -71,3 +71,10 @@ El gate correspondiente a PR-30 está completo. Los cambios futuros de esquema o
 ## D01 / PR-32 — pendiente de validación
 
 Se añadió AuthPort, vínculo de identidad remota en DataStore, proveedor Supabase Auth REST con sesión cifrada mediante Android Keystore y configuración por SUPABASE_URL + SUPABASE_ANON_KEY. La autenticación local por PIN permanece disponible si Supabase no está configurado o no hay red. Ejecutar tests debug/release, lint y assemble antes de declarar PR-32 validado. La prueba contra Supabase real requiere un proyecto y credenciales de prueba configurados; no se simula como aprobada.
+
+## Reejecución — D02 contexto de organización (2026-11-29, `main`)
+
+- Esquemas Room v1–v13 versionados; `RoomSchemaMigrationTest` valida la cadena completa hasta v13 y el caso puntual v12→v13 (tablas `organizations`, `organization_memberships`; la identidad remota vive en `ProfileRepository`/AuthPort según ADR-005/ADR-006).
+- Nuevo `OrganizationContextTest`: dominio, persistencia (DataStore, offline), seguridad (manipulación del id, revocación, membresía ajena, ausencia de sesión, fail-closed de `requireSharedContext`).
+- Migración SQL `20261129000100_my_memberships.sql` + `assert_my_memberships.sql` verificados en PostgreSQL 17 (Docker) junto a todas las migraciones y asserts existentes; registrado en `backend-ci.yml`.
+- `:app:testDebugUnitTest`, `:app:testReleaseUnitTest`, `:app:lintDebug` y `:app:assembleDebug` en verde sobre el código D02 (BUILD SUCCESSFUL).

@@ -63,6 +63,20 @@ Los roles son agrupaciones configurables por tenant; los códigos de capacidad s
 - `SUPABASE_SERVICE_ROLE_KEY` omite RLS y queda exclusivamente en Ktor, después de autorización explícita en PostgreSQL.
 - El análisis antivirus/antimalware, extracción de contenido, retención y asociación financiera siguen pendientes antes de producción.
 
+## Descubrimiento de membresías desde el cliente (D02)
+
+- `my_tenant_memberships()` (migración `20261129000100_my_memberships.sql`) es `SECURITY DEFINER` con `search_path` fijo y EXECUTE solo para `authenticated`. Devuelve las membresías del `auth.uid()` actual en todos los estados (`active`, `suspended`, `revoked`) junto al estado del tenant.
+- Motivo: las políticas RLS solo permiten SELECT de membresías propias activas; sin esta función el cliente no podría descubrir membresías suspendidas/revocadas ni tenants de los que fue expulsado, y la caché local quedaría incoherente.
+- La función no concede acceso: es solo lectura de las propias membresías. La autorización real sigue siendo `resolve_tenant_access()` (backend-only) y las políticas RLS.
+- `supabase/tests/assert_my_memberships.sql` verifica: usuario sin membresías, usuario con varias organizaciones, membresía revocada visible pero no autorizante, aislamiento entre usuarios y ausencia de EXECUTE para `anon`/`public`.
+
+## Contexto de organización en el cliente Android (D02)
+
+- `RemoteIdentity` vincula explícitamente `user_profiles.id` ↔ `auth.users.id`; nunca se infiere ni autoriza por sí solo.
+- `organizations` y `organization_memberships` en Room son caché de solo lectura; la selección de organización activa es preferencia local en DataStore, no un permiso.
+- `OrganizationUseCases.requireSharedContext` falla cerrado: exige identidad remota + organización activa + membresía ACTIVE + tenant ACTIVE + confirmación del `RemoteMembershipVerifier`. Hoy el único verificador es deny-all → **ninguna operación compartida puede despacharse** hasta que exista el adaptador real (M1.3 Auth cliente) y la sincronización de la caché.
+- Detalle completo en `docs/migration/ADR-006-contexto-organizacion.md`.
+
 ## Pruebas y límites operativos
 
 El workflow valida migraciones en PostgreSQL 17, pruebas SQL de privilegios/aislamiento, pruebas Kotlin y construcción Docker. Esto no sustituye una validación en proyecto Supabase administrado.

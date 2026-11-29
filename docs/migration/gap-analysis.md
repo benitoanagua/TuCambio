@@ -114,7 +114,7 @@ Rutas abreviadas en este documento:
 | G-IDP-01 | Identidad y permisos | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN (PR-21/PR-32; D01 resuelta) | P1 | PR-21, PR-32 | PIN local offline + Supabase Auth remoto mediante AuthPort; vínculo local↔subject remoto, sin conceder membresía |
 | G-IDP-02 | Identidad y permisos | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P2 | PR-21 | CRUD de perfiles, desactivación, bloqueo de eliminación con historial, perfil propio |
 | G-IDP-03 | Identidad y permisos | PARCIAL (matriz probada; roles configurables pendientes) | P3 | PR-05/PR-23 | Roles como agrupaciones configurables (spec §39) y verificación por pruebas de la matriz completa |
-| G-IDP-04 | Identidad y permisos | DECISIÓN | P2 | PR-22 | Modelo de organización, socios y administración |
+| G-IDP-04 | Identidad y permisos | PARCIAL (tenant implementado fail-closed; socios/contraparte pendiente de D02) | P2 | PR-22 | Modelo de organización, socios y administración |
 | G-MON-01 | Monedas y tasas | RESUELTO Y VALIDADO (PR-04) | P0 | PR-04 | Selector de fecha/hora con zona explícita (perfil/tenant/par) y registro de la zona usada |
 | G-MON-02 | Monedas y tasas | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P2 | PR-23 | Validación de intervalo y cierre de ventana con duración, alineada con el servidor |
 | G-MON-03 | Monedas y tasas | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P2 | PR-23 | Validación de solapes/huecos |
@@ -340,16 +340,16 @@ Rutas abreviadas en este documento:
 | ID | G-IDP-04 |
 | Área | Identidad y permisos |
 | Flujo origen | F-IDP-07 |
-| Estado destino | DECISIÓN |
+| Estado destino | PARCIAL |
 | Evidencia origen | `CasaDeCambio.kt`, `Socio.kt`, `CasaDeCambioRoutes.kt` |
-| Evidencia destino | Sin organización/sucursal/contraparte en la app; `Operation.ownerId` es el id del perfil |
-| Comportamiento faltante | Modelo de organización, socios y administración |
-| Impacto | No hay contraparte persistente para liquidación diaria, QR por cliente ni cuenta corriente |
+| Evidencia destino | Contexto de organización implementado (ADR-006): `remote_identities`/`organizations`/`organization_memberships` (Room v13), `OrganizationUseCases` con selección validada y `requireSharedContext` fail-closed; pestaña Organización en AdminScreen; RLS servidor + `my_tenant_memberships()` |
+| Comportamiento faltante | Modelo de socios/contraparte (casa/sucursal/socio) para liquidación diaria, QR por cliente y cuenta corriente; verificador remoto real pendiente de M1.3 |
+| Impacto | La organización/tenant ya está aislada y fail-closed; la contraparte comercial sigue sin existir |
 | Prioridad | P2 |
-| Dependencias | D02 |
-| Solución propuesta | Definir en ADR el modelo de contraparte; implementar tras D02 |
-| Criterio de aceptación | ADR + migración Room + pruebas de aislamiento |
-| Pruebas requeridas / dónde corren | Robolectric |
+| Dependencias | D02 (residual: modelo de contraparte) |
+| Solución propuesta | Definir en ADR el modelo de contraparte; el contexto de tenant ya está en ADR-006 |
+| Criterio de aceptación | ADR + migración Room + pruebas de aislamiento (tenant cubierto por `OrganizationContextTest` y asserts SQL) |
+| Pruebas requeridas / dónde corren | Robolectric (hecho para tenant); pendiente para contraparte |
 | PR | PR-22 |
 
 #### G-MON-01 — Monedas y tasas
@@ -1287,7 +1287,7 @@ Estas decisiones requieren intervención humana. La columna **Propuesta provisio
 | ID | Qué decidir | Por qué importa | Opciones | Bloquea | Propuesta provisional |
 |---|---|---|---|---|---|
 | D01 | Autenticación en modo offline | Define quién puede operar como ADMIN/OPERACIONES. | Local (PIN/biometría + perfiles) · Supabase Auth con caché de sesión · ambos con adaptador | PR-21, PR-32 | **Aceptada: ambos con AuthPort; PIN local offline + Supabase Auth remoto, con vínculo explícito de identidades.** |
-| D02 | Modelo de organización y contraparte (casa/sucursal/socio) | Condiciona liquidación diaria, QR por cliente y saldos. | Contraparte plana por tenant · casa con socios · multi-tenant completo | PR-22, PR-19, PR-20, PR-14 | Contraparte plana con `ownerId` y tenant único |
+| D02 | Modelo de organización y contraparte (casa/sucursal/socio) | Condiciona liquidación diaria, QR por cliente y saldos. | Contraparte plana por tenant · casa con socios · multi-tenant completo | PR-22, PR-19, PR-20, PR-14 | Contraparte plana con `ownerId` y tenant único. **Avance:** el contexto de organización/tenant y la autorización remota fail-closed quedaron implementados (ADR-006, Room v13, `my_tenant_memberships()`); lo pendiente es solo el modelo de contraparte comercial |
 | D03 | Saldo por contraparte frente a INV01 (no custodia) | Cuenta corriente puede interpretarse como custodia. | Solo libro de movimientos · saldo derivado informativo por contraparte · límite de crédito | PR-19 | Saldo derivado informativo sin límites |
 | D04 | Expiración de operaciones y de la etapa de liquidación (P09/P22) | Valores y estados alcanzables. | Sin expiración · duración configurable por par · valores fijos | PR-09 | Mecanismo configurable sin valor por defecto |
 | D05 | Depósito sin tasa o fuera de ventana (P19/P20) | Ratificar el comportamiento ya implementado (aceptar el depósito, incidencia y sin tasa) o bloquear la creación. | Mantener incidencia · bloquear creación · permitir con aviso | PR-10, PR-23 | Mantener incidencia y avisar al crear |
