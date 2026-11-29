@@ -931,6 +931,49 @@ class FlowTest {
     }
 
     @Test
+    fun `updateDraft edita monto en BORRADOR y es rechazado despues`() = runTest {
+        seedCatalog()
+        val op = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB",
+            Money.of("USD", "100"),
+        )
+        val edited = opUC.updateDraft(socio, op.id, Money.of("USD", "250"), op.version)
+        assertEquals(0, Money.of("USD", "250").compareTo(edited.requestedAmount))
+        assertNotNull(edited.estimatedTargetAmount)
+        // Auditoría del cambio.
+        assertTrue(audit.eventsFor("Operation", op.id)
+            .any { it.action == "OPERATION_DRAFT_UPDATED" })
+
+        opUC.submit(socio, op.id)
+        try {
+            opUC.updateDraft(socio, op.id, Money.of("USD", "300"))
+            fail("No se puede editar fuera de BORRADOR")
+        } catch (_: IllegalArgumentException) { }
+    }
+
+    @Test
+    fun `updateDraft exige expectedVersion y ownership`() = runTest {
+        seedCatalog()
+        val op = opUC.createOperation(
+            operaciones, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB",
+            Money.of("USD", "100"),
+        )
+        try {
+            opUC.updateDraft(socio, op.id, Money.of("USD", "200"))
+            fail("Un socio no puede editar operaciones ajenas")
+        } catch (_: IllegalArgumentException) { }
+        try {
+            opUC.updateDraft(operaciones, op.id, Money.of("USD", "200"), expectedVersion = 999)
+            fail("expectedVersion obsoleto debe rechazarse")
+        } catch (_: IllegalArgumentException) { }
+        // Moneda distinta a la origen se rechaza.
+        try {
+            opUC.updateDraft(operaciones, op.id, Money.of("BOB", "100"))
+            fail("El monto debe estar en la moneda origen")
+        } catch (_: IllegalArgumentException) { }
+    }
+
+    @Test
     fun `disponibilidad reporta dimensiones sin bloquear`() {
                 val usd = Currency("USD", "Dólar", "$", 2)
         val bob = Currency("BOB", "Boliviano", "Bs", 2)

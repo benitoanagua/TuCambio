@@ -124,7 +124,7 @@ Rutas abreviadas en este documento:
 | G-OPS-01 | Operaciones | RESUELTO Y VALIDADO (PR-05) | P1 | PR-05 | Propiedad aplicada en la capa de casos de uso (lectura y escritura) |
 | G-OPS-02 | Operaciones | RESUELTO Y VALIDADO (PR-09); duración pendiente D04 | P1 | PR-09 | Caso de uso de expiración, job local (WorkManager) y política configurable |
 | G-OPS-03 | Operaciones | RESUELTO Y VALIDADO (PR-06) | P1 | PR-06 | Idempotencia de creación y detección de duplicado |
-| G-OPS-04 | Operaciones | ABIERTO | P3 | PR-12 | Edición de datos declarados de la operación en `BORRADOR` |
+| G-OPS-04 | Operaciones | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P3 | PR-12 | Edición de datos declarados de la operación en `BORRADOR` |
 | G-OPS-05 | Operaciones | DECISIÓN | P2 | PR-12 | Política de reapertura (P15/P16) |
 | G-OPS-06 | Operaciones | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P2 | PR-11 | Hilo de notas por operación, solicitud de información con turno y notas del sistema |
 | G-OPS-07 | Operaciones | DECISIÓN | P2 | PR-23 | Ratificar el comportamiento y completar configuración |
@@ -530,7 +530,7 @@ Rutas abreviadas en este documento:
 | ID | G-OPS-04 |
 | Área | Operaciones |
 | Flujo origen | F-OPS-05 |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `editar-datos-declarados` (`COMPROBANTE_ENVIADO → BORRADOR`) |
 | Evidencia destino | Se puede editar el movimiento declarado (`editDeclaredMovement`) pero no la operación (monto/par) antes de enviarla; `BORRADOR → PENDIENTE` es la única salida |
 | Comportamiento faltante | Edición de datos declarados de la operación en `BORRADOR` |
@@ -556,7 +556,7 @@ Rutas abreviadas en este documento:
 | Impacto | Cliente debe crear otra operación |
 | Prioridad | P2 |
 | Dependencias | D06 |
-| Solución propuesta | Implementar tras D06; mientras tanto documentar |
+| Solución propuesta | Implementar tras D06; mientras tanto documentar. **Estado:** `RECHAZADA` permanece terminal; la reapertura requerirá decisión D06 (P15/P16) antes de implementar cualquier transición `RECHAZADA → *`. |
 | Criterio de aceptación | — |
 | Pruebas requeridas / dónde corren | Unit |
 | PR | PR-12 |

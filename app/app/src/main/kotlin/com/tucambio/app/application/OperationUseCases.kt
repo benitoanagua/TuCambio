@@ -193,6 +193,63 @@ class OperationUseCases(
         return op
     }
 
+    /**
+     * Edición de datos declarados de la operación en BORRADOR (G-OPS-04/PR-12).
+     * Solo el monto solicitado; el resto del contexto (par, tipo, monedas) es
+     * inmutable tras la creación. Recalcula la estimación con la tasa abierta.
+     * Rechazada en cualquier otro estado y auditada.
+     */
+    suspend fun updateDraft(
+        actor: UserProfile,
+        operationId: String,
+        requestedAmount: Money? = null,
+        expectedVersion: Int? = null,
+    ): Operation {
+        actor.require(Capability.OPERAR)
+        val op = operations.operation(operationId) ?: error("Operación inexistente")
+        require(op.status == OperationStatus.BORRADOR) {
+            "Solo se puede editar una operación en borrador (${op.status.label})"
+        }
+        requireExpectedVersion(op, expectedVersion)
+        requireOwnership(actor, op)
+        if (requestedAmount == null) return op
+        require(requestedAmount.isPositive()) { "El monto debe ser positivo" }
+        require(requestedAmount.currencyCode == op.sourceCurrencyCode) {
+            "El monto debe estar expresado en ${op.sourceCurrencyCode}"
+        }
+
+        val cfg = catalog.pairConfiguration(op.pairId)
+        cfg?.minOperationAmount?.let {
+            require(requestedAmount >= it) {
+                "El monto es menor al mínimo configurado (${it.toPlainString()} ${it.currencyCode})"
+            }
+        }
+        cfg?.maxOperationAmount?.let {
+            require(requestedAmount <= it) {
+                "El monto supera el máximo configurado (${it.toPlainString()} ${it.currencyCode})"
+            }
+        }
+
+        val appSettings = catalog.settings()
+        val rounding = appSettings.rounding()
+        val targetDecimals = catalog.currency(op.targetCurrencyCode)?.decimalPlaces ?: 2
+        val estimate = rates.rateAt(op.pairId, System.currentTimeMillis())?.let {
+            ExchangeCalculator.convert(
+                requestedAmount, catalog.pair(op.pairId)!!, it, targetDecimals, rounding,
+            )
+        }
+
+        val updated = op.copy(
+            requestedAmount = requestedAmount,
+            estimatedTargetAmount = estimate,
+            updatedAt = System.currentTimeMillis(),
+        )
+        operations.upsertOperation(updated)
+        audit.audit("Operation", op.id, "OPERATION_DRAFT_UPDATED", actor,
+            "amount=${requestedAmount.toPlainString()} ${requestedAmount.currencyCode}")
+        return operations.operation(op.id) ?: updated
+    }
+
     // ── Transiciones ──────────────────────────────────────────────────
 
     private suspend fun transition(

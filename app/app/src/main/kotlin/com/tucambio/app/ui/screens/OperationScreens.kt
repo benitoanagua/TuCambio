@@ -213,6 +213,8 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
     }
 
     var showDestPicker by remember { mutableStateOf(false) }
+    var showEditDraft by remember { mutableStateOf(false) }
+    var draftAmount by remember { mutableStateOf("") }
     var reason by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
@@ -285,6 +287,10 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                 when (op.status) {
                     OperationStatus.BORRADOR -> {
                         if (me.can(Capability.OPERAR)) {
+                            OutlinedButton(onClick = {
+                                draftAmount = op.requestedAmount.toPlainString()
+                                showEditDraft = true
+                            }) { Text("Editar borrador") }
                             Button(onClick = { vm.run { opUC.submit(me, op.id, op.version) } }) { Text("Enviar a pendiente") }
                         }
                     }
@@ -320,6 +326,34 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                         vm.run { opUC.cancel(me, op.id, "Cancelada por el usuario", op.version) }
                     }) { Text("Cancelar operación") }
                 }
+            }
+        }
+
+        if (showEditDraft) {
+            item {
+                AlertDialog(
+                    onDismissRequest = { showEditDraft = false },
+                    title = { Text("Editar borrador") },
+                    text = {
+                        OutlinedTextField(
+                            value = draftAmount,
+                            onValueChange = { draftAmount = it },
+                            label = { Text("Monto (${op.sourceCurrencyCode})") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val m = Money.parseOrNull(op.sourceCurrencyCode, draftAmount)
+                            if (m != null) {
+                                vm.run { opUC.updateDraft(me, op.id, m, op.version) }
+                            }
+                            showEditDraft = false
+                        }) { Text("Guardar") }
+                    },
+                    dismissButton = { TextButton(onClick = { showEditDraft = false }) { Text("Cancelar") } },
+                )
             }
         }
 
