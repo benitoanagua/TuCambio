@@ -65,12 +65,13 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
         }
     }
 
-    fun linkRemoteAccount(email: String, password: String) {
+    fun linkRemoteAccount(email: String, password: String, onLinked: (String) -> Unit) {
         val localProfile = _profile.value ?: return
         viewModelScope.launch {
             try {
                 val remote = container.authPort.signInRemote(email, password)
                 container.authPort.linkRemoteIdentity(localProfile.id, remote.userId)
+                onLinked(remote.userId)
                 _message.tryEmit("Cuenta Supabase vinculada al perfil local")
             } catch (e: Exception) {
                 container.errorLog.record(e, "auth.remote-link")

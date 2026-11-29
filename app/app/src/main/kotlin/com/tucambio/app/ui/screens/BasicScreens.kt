@@ -182,9 +182,6 @@ fun MoreScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
     var remotePassword by remember { mutableStateOf("") }
     var linkedRemoteId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(me.id) { linkedRemoteId = vm.remoteIdentityForCurrentProfile() }
-    var showRemoteLink by remember { mutableStateOf(false) }
-    var remoteEmail by remember { mutableStateOf("") }
-    var remotePassword by remember { mutableStateOf("") }
     val items = buildList {
         add("notifications" to "Notificaciones")
         add("incidences" to "Incidencias")
@@ -231,7 +228,7 @@ fun MoreScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    vm.linkRemoteAccount(remoteEmail, remotePassword)
+                    vm.linkRemoteAccount(remoteEmail, remotePassword) { linkedRemoteId = it }
                     remotePassword = ""
                     showRemoteLink = false
                 }, enabled = remoteEmail.isNotBlank() && remotePassword.isNotBlank()) { Text("Vincular") }
