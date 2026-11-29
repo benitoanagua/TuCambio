@@ -111,7 +111,7 @@ Rutas abreviadas en este documento:
 | G-ARQ-04 | Arquitectura | PARCIAL (mitigado en versión nueva) | P2 | PR-00 | Lint, verificación de esquema Room y política de caché offline para Robolectric |
 | G-ARQ-05 | Arquitectura | ABIERTO | P2 | PR-31 | Outbox local, resolución de conflictos y reglas de autoridad |
 | G-ARQ-06 | Arquitectura | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P2 | PR-01 | Instancia de base independiente sin migraciones ni callback de auditoría; invalidación de Flow no compartida |
-| G-IDP-01 | Identidad y permisos | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN (PR-21; D01 ratificación pendiente) | P1 | PR-21 | Sesión autenticada y vínculo usuario↔rol en modo offline; adaptador futuro de Supabase Auth |
+| G-IDP-01 | Identidad y permisos | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN (PR-21/PR-32; D01 resuelta) | P1 | PR-21, PR-32 | PIN local offline + Supabase Auth remoto mediante AuthPort; vínculo local↔subject remoto, sin conceder membresía |
 | G-IDP-02 | Identidad y permisos | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P2 | PR-21 | CRUD de perfiles, desactivación, bloqueo de eliminación con historial, perfil propio |
 | G-IDP-03 | Identidad y permisos | PARCIAL (matriz probada; roles configurables pendientes) | P3 | PR-05/PR-23 | Roles como agrupaciones configurables (spec §39) y verificación por pruebas de la matriz completa |
 | G-IDP-04 | Identidad y permisos | DECISIÓN | P2 | PR-22 | Modelo de organización, socios y administración |
@@ -1231,7 +1231,7 @@ La app y el servidor comparten especificación pero no código ni contrato ejecu
 
 | Dependencia del origen | Funcionalidades afectadas | Equivalente offline propuesto |
 |---|---|---|
-| Firebase Auth + claims | Login, roles, cambio de contraseña | `AuthPort` local (PIN/biometría) con adaptador futuro Supabase Auth (D01) |
+| Firebase Auth + claims | Login, roles, cambio de contraseña | `AuthPort` dual: PIN local offline + Supabase Auth REST remoto; permisos efectivos resueltos por tenant en Ktor |
 | Firestore | Todos los datos | Room (ya implementado) |
 | Firebase Storage | Comprobantes, QR, avatar, documentos de terceros | `EvidenceFileStore` (ya implementado) |
 | FCM | Notificaciones, avisos de cotización/cuenta | Bandeja local + WorkManager (parcial); sin push |
@@ -1286,7 +1286,7 @@ Estas decisiones requieren intervención humana. La columna **Propuesta provisio
 
 | ID | Qué decidir | Por qué importa | Opciones | Bloquea | Propuesta provisional |
 |---|---|---|---|---|---|
-| D01 | Autenticación en modo offline | Define quién puede operar como ADMIN/OPERACIONES. | Local (PIN/biometría + perfiles) · Supabase Auth con caché de sesión · ambos con adaptador | PR-21, PR-32 | Local con PIN/biometría tras `AuthPort`, selector libre solo en debug |
+| D01 | Autenticación en modo offline | Define quién puede operar como ADMIN/OPERACIONES. | Local (PIN/biometría + perfiles) · Supabase Auth con caché de sesión · ambos con adaptador | PR-21, PR-32 | **Aceptada: ambos con AuthPort; PIN local offline + Supabase Auth remoto, con vínculo explícito de identidades.**
 | D02 | Modelo de organización y contraparte (casa/sucursal/socio) | Condiciona liquidación diaria, QR por cliente y saldos. | Contraparte plana por tenant · casa con socios · multi-tenant completo | PR-22, PR-19, PR-20, PR-14 | Contraparte plana con `ownerId` y tenant único |
 | D03 | Saldo por contraparte frente a INV01 (no custodia) | Cuenta corriente puede interpretarse como custodia. | Solo libro de movimientos · saldo derivado informativo por contraparte · límite de crédito | PR-19 | Saldo derivado informativo sin límites |
 | D04 | Expiración de operaciones y de la etapa de liquidación (P09/P22) | Valores y estados alcanzables. | Sin expiración · duración configurable por par · valores fijos | PR-09 | Mecanismo configurable sin valor por defecto |
@@ -1353,13 +1353,13 @@ El análisis de 87 flujos y su cobertura ponderada conserva el corte de los ZIP 
 - G-MOV-02 / PR-30 pasó de ABIERTO a IMPLEMENTADO, PENDIENTE DE VALIDACIÓN: puerto `PaymentVerifier`, adaptador `ManualVerifier`, fábrica con fallback seguro y pruebas unitarias. La validación queda condicionada al CI del commit `dcf5d911684aedd8575f1fb5dd9c482e06328fe8`.
 - G-LIQ-02 / PR-08 está resuelto en el código actual: un único pago externo por lote, total exacto y distribución idempotente; no se generan payouts sintéticos.
 - G-MON-01 / PR-04 y PR-01 tienen migraciones Room v1–v12 y tests de migración con `MigrationTestHelper`; su evidencia de CI más reciente debe consultarse en `TEST-GATE.md`.
-- PR-31 a PR-33 no se consideran gaps autorizados para implementación hasta resolver D11. PR-29 continúa bloqueado por D12.
+- D11 quedó resuelta mediante ADR-004. PR-31 está autorizado con dispatcher condicionado a D02; PR-32 implementa identidad remota y requiere CI/configuración. PR-29 continúa bloqueado por D12.
 
 
 ## Actualización D11 y PR-31 — 2026-11-29
 
 - D11 fue resuelta por el usuario a favor de **outbox + sincronización por comandos**, con autoridad del servidor sobre hechos compartidos confirmados. La decisión y sus límites están en [ADR-004](./ADR-004-sync-por-comandos.md).
-- G-ARQ-05 / PR-31 pasa de bloqueado por D11 a **diseño aceptado, implementación condicionada**. No se debe activar despacho remoto hasta resolver D01 (identidad/actor autenticado) y D02 (tenant/organización).
+- G-ARQ-05 / PR-31 pasa de bloqueado por D11 a **diseño aceptado, implementación condicionada**. No se debe activar despacho remoto hasta resolver D02 (tenant/organización); D01 quedó resuelta mediante ADR-005.
 - No se adopta réplica completa ni resolución last-write-wins. La entrega será al menos una vez, idempotente, ordenada por agregado y con conflictos explícitos; nunca se marca un hecho confirmado antes del ACK autoritativo.
 - El backend actual solo permite sincronizar los comandos que ya tienen equivalentes Ktor/SQL y paridad suficiente. Los demás flujos permanecen locales hasta implementar sus contratos remotos.
 - PR-30 quedó validado por run 75 (`46301941657`): tests debug y release, lintDebug y assembleDebug en success.

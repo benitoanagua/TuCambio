@@ -69,4 +69,4 @@ La serialización será canónica y versionada. Los importes se transportarán c
 - Reintento de entrega conserva clave y hash.
 - Pruebas de duplicado idempotente, clave con payload distinto, error de red, conflicto de versión, orden por agregado y no-confirmación antes del ACK.
 - Prueba de round-trip contra backend para al menos un comando soportado, solo cuando exista actor y tenant de prueba válidos.
-- Ninguna sincronización activa en builds hasta resolver D01/D02 y habilitar explícitamente el dispatcher.
+- Ninguna sincronización financiera activa en builds hasta resolver D02 y habilitar explícitamente el dispatcher.

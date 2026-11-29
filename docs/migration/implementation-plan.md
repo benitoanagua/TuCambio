@@ -120,7 +120,7 @@ Las pruebas aún no ejecutadas no se describen como aprobadas. Las políticas P0
 
 ## Decisión D11 — 2026-11-29
 
-El usuario adoptó la opción B y queda registrada en [ADR-004](./ADR-004-sync-por-comandos.md): outbox local durable y sincronización por comandos, con el servidor como autoridad sobre hechos compartidos confirmados. No es una réplica completa. El envío remoto permanece desactivado hasta resolver D01 (identidad autenticada) y D02 (tenant/organización). La cobertura de sincronización se limita a comandos que ya tengan implementación y paridad en backend.
+El usuario adoptó la opción B y queda registrada en [ADR-004](./ADR-004-sync-por-comandos.md): outbox local durable y sincronización por comandos, con el servidor como autoridad sobre hechos compartidos confirmados. No es una réplica completa. El envío remoto permanece desactivado hasta resolver D02 (tenant/organización); D01 ya fue resuelta mediante ADR-005. La cobertura de sincronización se limita a comandos que ya tengan implementación y paridad en backend.
 
 
 ## Decisión D01 — 2026-11-29
