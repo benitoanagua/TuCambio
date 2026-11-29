@@ -115,15 +115,15 @@ Rutas abreviadas en este documento:
 | G-IDP-02 | Identidad y permisos | ABIERTO | P2 | PR-21 | CRUD de perfiles, desactivación, bloqueo de eliminación con historial, perfil propio |
 | G-IDP-03 | Identidad y permisos | ABIERTO | P3 | PR-05 | Roles como agrupaciones configurables (spec §39) y verificación por pruebas de la matriz completa |
 | G-IDP-04 | Identidad y permisos | DECISIÓN | P2 | PR-22 | Modelo de organización, socios y administración |
-| G-MON-01 | Monedas y tasas | ABIERTO (acotado en versión nueva) | P0 | PR-04 | Selector de fecha/hora con zona explícita (perfil/tenant/par) y registro de la zona usada |
+| G-MON-01 | Monedas y tasas | RESUELTO Y VALIDADO (PR-04) | P0 | PR-04 | Selector de fecha/hora con zona explícita (perfil/tenant/par) y registro de la zona usada |
 | G-MON-02 | Monedas y tasas | ABIERTO | P2 | PR-23 | Validación de intervalo y cierre de ventana con duración, alineada con el servidor |
 | G-MON-03 | Monedas y tasas | ABIERTO | P2 | PR-23 | Validación de solapes/huecos |
 | G-MON-04 | Monedas y tasas | ABIERTO (parcial en versión nueva) | P1 | PR-10 | Evaluador de disponibilidad por dimensión (spec §28) con razones visibles |
 | G-MON-05 | Monedas y tasas | ABIERTO | P2 | PR-03 | Vectores de paridad y documentación de la diferencia deliberada (centavos `Long` escala 2 vs `BigDecimal` por moneda; P04) |
 | G-MON-06 | Monedas y tasas | DECISIÓN | P3 | — | Tasas especiales por socio/casa |
-| G-OPS-01 | Operaciones | ABIERTO | P1 | PR-05 | Propiedad aplicada en la capa de casos de uso (lectura y escritura) |
-| G-OPS-02 | Operaciones | ABIERTO | P1 | PR-09 | Caso de uso de expiración, job local (WorkManager) y política configurable |
-| G-OPS-03 | Operaciones | ABIERTO | P1 | PR-06 | Idempotencia de creación y detección de duplicado |
+| G-OPS-01 | Operaciones | RESUELTO Y VALIDADO (PR-05) | P1 | PR-05 | Propiedad aplicada en la capa de casos de uso (lectura y escritura) |
+| G-OPS-02 | Operaciones | RESUELTO Y VALIDADO (PR-09); duración pendiente D04 | P1 | PR-09 | Caso de uso de expiración, job local (WorkManager) y política configurable |
+| G-OPS-03 | Operaciones | RESUELTO Y VALIDADO (PR-06) | P1 | PR-06 | Idempotencia de creación y detección de duplicado |
 | G-OPS-04 | Operaciones | ABIERTO | P3 | PR-12 | Edición de datos declarados de la operación en `BORRADOR` |
 | G-OPS-05 | Operaciones | DECISIÓN | P2 | PR-12 | Política de reapertura (P15/P16) |
 | G-OPS-06 | Operaciones | ABIERTO | P2 | PR-11 | Hilo de notas por operación, solicitud de información con turno y notas del sistema |
@@ -134,8 +134,8 @@ Rutas abreviadas en este documento:
 | G-MOV-01 | Movimientos | ABIERTO | P2 | PR-20 | Consulta real de no asociados y su reporte |
 | G-MOV-02 | Movimientos | ABIERTO | P3 | PR-30 | Puerto `PaymentVerifier` con implementación manual |
 | G-MOV-03 | Movimientos | ABIERTO | P3 | PR-11 | Campo opcional de ordenante |
-| G-LIQ-01 | Liquidaciones | ABIERTO | P0 | PR-07 | Finalizar solo con movimiento de destino `CONFIRMADO` (y evidencia según D07) y capturar el snapshot de destino como en el servidor |
-| G-LIQ-02 | Liquidaciones | ABIERTO (hardening parcial en versión nueva) | P0 | PR-08 | Lote con un pago externo único, total verificado, reparto por ítem y evidencia |
+| G-LIQ-01 | Liquidaciones | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN (PR-07); evidencia pendiente D07 | P0 | PR-07 | Finalizar solo con movimiento de destino `CONFIRMADO` (y evidencia según D07) y capturar el snapshot de destino como en el servidor |
+| G-LIQ-02 | Liquidaciones | RESUELTO Y VALIDADO (PR-08) | P0 | PR-08 | Lote con un pago externo único, total verificado, reparto por ítem y evidencia |
 | G-LIQ-03 | Liquidaciones | ABIERTO | P1 | PR-14 | Destinos del cliente (propiedad), predeterminado y confirmación/cambio antes del pago |
 | G-LIQ-04 | Liquidaciones | DECISIÓN | P2 | PR-14 | Preferencia por depósito / diaria |
 | G-LIQ-05 | Liquidaciones | DECISIÓN | P1 | PR-07 | Política de diferencias |
@@ -359,7 +359,7 @@ Rutas abreviadas en este documento:
 | ID | G-MON-01 |
 | Área | Monedas y tasas |
 | Flujo origen | F-MON-07, F-MOV-01 |
-| Estado destino | ABIERTO (acotado en versión nueva) |
+| Estado destino | RESUELTO Y VALIDADO (PR-04, commit 155e258) |
 | Evidencia origen | `TP-SH/domain/util/TransferTimeZone.kt`; `SolicitudNuevaContent` captura fecha y hora del comprobante |
 | Evidencia destino | `MovementScreens.kt`: alta con botones "-1h"/"Ahora"; edición de la fecha efectiva como milisegundos epoch en un campo de texto; ninguna conversión de zona local → `Instant` para el movimiento |
 | Comportamiento faltante | Selector de fecha/hora con zona explícita (perfil/tenant/par) y registro de la zona usada |
@@ -473,7 +473,7 @@ Rutas abreviadas en este documento:
 | ID | G-OPS-01 |
 | Área | Operaciones |
 | Flujo origen | F-IDP-03, F-OPS-10 |
-| Estado destino | ABIERTO |
+| Estado destino | RESUELTO Y VALIDADO (PR-05; escritura en casos de uso + tests negativos) |
 | Evidencia origen | `SolicitudOperacionRoutes.kt`: "No eres el dueño de esta solicitud" en solicitar/confirmar/cambiar QR; `OPERAR_SOLICITUD_PROPIA` |
 | Evidencia destino | `OperationUseCases.submit/cancel` exigen solo `Capability.OPERAR`; `registerMovement`, `associate`, `registerEvidence` también; únicamente `confirmReceipt` comprueba `ownerId`; el filtro de lectura está en la UI (`OperationScreens.kt`) |
 | Comportamiento faltante | Propiedad aplicada en la capa de casos de uso (lectura y escritura) |
@@ -492,7 +492,7 @@ Rutas abreviadas en este documento:
 | ID | G-OPS-02 |
 | Área | Operaciones |
 | Flujo origen | F-OPS-04, F-LIQ-10 |
-| Estado destino | ABIERTO |
+| Estado destino | RESUELTO Y VALIDADO (PR-09; mecanismo configurable, duración pendiente D04) |
 | Evidencia origen | `ExpiracionSolicitudesRoutes.kt` (1–30 días, no expira validadas, auditoría por expiración) |
 | Evidencia destino | `Operation.expiresAt` se fija en `createOperation` (default `operationExpirationHours = 48`, no aprobado por P09) y `OperationStatus.EXPIRADA` existe, pero ningún caso de uso, worker ni arranque ejecuta la transición |
 | Comportamiento faltante | Caso de uso de expiración, job local (WorkManager) y política configurable |
@@ -511,7 +511,7 @@ Rutas abreviadas en este documento:
 | ID | G-OPS-03 |
 | Área | Operaciones |
 | Flujo origen | F-OPS-01, F-OPS-02 |
-| Estado destino | ABIERTO |
+| Estado destino | RESUELTO Y VALIDADO (PR-06) |
 | Evidencia origen | Ventana ±60 s + `comprobanteHash` en `POST /solicitudes` |
 | Evidencia destino | `createOperation` sin clave de idempotencia; movimientos y pagos sí rechazan payload distinto (versión nueva); sin protección de doble toque en `OperationCreateScreen` |
 | Comportamiento faltante | Idempotencia de creación y detección de duplicado |
@@ -720,7 +720,7 @@ Rutas abreviadas en este documento:
 | ID | G-LIQ-01 |
 | Área | Liquidaciones |
 | Flujo origen | F-LIQ-05, F-LIQ-06 |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN (PR-07; evidencia mínima pendiente D07) |
 | Evidencia origen | `registrar-pago` (institución, monto exacto, moneda, fecha, comprobante obligatorios), `confirmar-liquidacion` |
 | Evidencia destino | `SettlementUseCases.registerPayout` no exige institución ni evidencia; crea el movimiento de destino en `DECLARADO`; `OperationUseCases.confirmReceipt` solo exige `payoutsForOperation` no vacío y dueño/ADMIN, por lo que la operación llega a `FINALIZADA` sin movimiento de destino confirmado; el servidor sí captura el destino verificado (`capture_verified_destination_movement`) |
 | Comportamiento faltante | Finalizar solo con movimiento de destino `CONFIRMADO` (y evidencia según D07) y capturar el snapshot de destino como en el servidor |
@@ -739,7 +739,7 @@ Rutas abreviadas en este documento:
 | ID | G-LIQ-02 |
 | Área | Liquidaciones |
 | Flujo origen | F-LIQ-07, F-LIQ-08 |
-| Estado destino | ABIERTO (hardening parcial en versión nueva) |
+| Estado destino | RESUELTO Y VALIDADO (PR-08) |
 | Evidencia origen | `LoteLiquidacionRoutes.kt`: misma moneda de recepción, FIFO, pago único con monto exacto del total, reparto exacto, commit antes de contabilizar, idempotencia |
 | Evidencia destino | `createBatch` no valida existencia, estado ni moneda; `processBatch` crea un pago sintético por operación con `paidAt = ahora` y referencia `LOTE-…` sin hecho externo ni total de lote (la versión nueva solo agrega recuperación ante cancelación e idempotencia con payload) |
 | Comportamiento faltante | Lote con un pago externo único, total verificado, reparto por ítem y evidencia |

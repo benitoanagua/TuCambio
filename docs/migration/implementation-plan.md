@@ -73,12 +73,16 @@ Este addendum **sustituye el orden y alcance operativo anteriores**. La referenc
 | Entregable | Estado | Observación |
 |---|---|---|
 | PR-00 — CI, lint y caché | Implementado parcialmente | Se añadió lint al workflow; el estado de los runs recientes no permite confirmar ejecución de jobs ni éxito. |
-| PR-01 — Esquemas Room y migraciones | **Bloqueante** | `exportSchema`, ubicación KSP y reutilización de la base compartida por el worker están configurados. Faltan snapshots `app/schemas/*.json` y validación real v1→v3 con `MigrationTestHelper`. |
-| PR-02 — Sin seed en release | Implementado, pendiente de ejecutar | Existe prueba de ausencia de catálogo demo en release. |
-| PR-03 — Vectores de paridad | Implementado, pendiente de ejecutar | JSON compartido con 31 casos y pruebas en app/backend. |
-| PR-07 — Liquidación individual | Parcial | Se exige movimiento destino confirmado, asociado a la operación, con importe/moneda coincidentes; pago exige institución y referencia. Falta completar snapshot y política configurable de evidencia D07. |
-| PR-08 — Liquidación por lote | Bloqueado de forma segura | Se valida composición del lote. El procesamiento está cerrado deliberadamente: no crea pagos sintéticos. Falta el pago externo único persistido, su formulario, asignación y recuperación idempotente. |
-| PR-04 a PR-06, PR-09 a PR-33 | Pendiente | No iniciar persistencia adicional antes de cerrar PR-01. F8 sigue condicionado a D11. |
+| PR-01 — Esquemas Room y migraciones | Resuelto y validado | Esquemas v1–v7 versionados en `app/schemas/`; `RoomSchemaMigrationTest` valida v1→v7 y puntuales con `MigrationTestHelper`; worker reutiliza la base compartida. |
+| PR-02 — Sin seed en release | Resuelto y validado | Prueba de ausencia de catálogo demo en release ejecutada en el gate. |
+| PR-03 — Vectores de paridad | Resuelto y validado | 31 vectores compartidos app/backend, tests en verde en ambos módulos. |
+| PR-04 — Instante efectivo con zona IANA | Resuelto y validado | `EffectiveInstant`, `effectiveZone` persistida (migración 3→4), selector fecha/hora+zona en UI, tests DST. |
+| PR-05 — Propiedad y concurrencia | Resuelto y validado | `requireOperationOwnership` en casos de uso (operaciones, asociación de movimientos y evidencias); `version` optimista + `expected_version`; migración 4→5. |
+| PR-06 — Idempotencia de creación | Resuelto y validado | `idempotencyKey` único en operations (ABORT en altas), rechazo de payload distinto, botón deshabilitado en UI; tests de flujo. |
+| PR-07 — Liquidación individual | Implementado, pendiente de validación | Exige destino CONFIRMADO con importe/moneda coherentes, captura `destinationConfirmedAt/Amount` (migración 6→7). Evidencia mínima pendiente de D07. |
+| PR-08 — Liquidación por lote | Resuelto y validado | `processBatch` con `BatchPayment` único: total exacto, reparto por ítem con claves derivadas, errores parciales, reintento idempotente; formulario en UI. |
+| PR-09 — Expiración de operaciones | Resuelto y validado | `expireStale` idempotente + `OperationExpirationWorker` (1 h) y ejecución al abrir; `operationExpirationHours` nullable sin valor por defecto (migración 5→6, pendiente D04). |
+| PR-10 a PR-33 | Pendiente | F8 (PR-30 a PR-33) sigue condicionado a D11. |
 
 ### Siguiente secuencia
 
