@@ -272,6 +272,9 @@ fun CajaScreen(vm: AppViewModel) {
     LaunchedEffect(Unit) { balances = vm.balances() }
 
     var showAdjustment by remember { mutableStateOf(false) }
+    var showClose by remember { mutableStateOf(false) }
+    var reopenTarget by remember { mutableStateOf<String?>(null) }
+    var reverseTarget by remember { mutableStateOf<String?>(null) }
     var adjCurrency by remember { mutableStateOf("USD") }
     var adjAmount by remember { mutableStateOf("") }
     var adjDirection by remember { mutableStateOf(MovementDirection.INGRESO) }
@@ -293,17 +296,19 @@ fun CajaScreen(vm: AppViewModel) {
             SectionCard("Acciones") {
                 if (me.can(Capability.ADMINISTRAR)) {
                     Button(onClick = { showAdjustment = true }) { Text("Registrar ajuste") }
-                    OutlinedButton(onClick = {
-                        vm.run { cajaUC.closeCaja(me, null) }
-                    }) { Text("Cerrar caja (snapshot)") }
+                    OutlinedButton(onClick = { showClose = true }) { Text("Cerrar caja (snapshot)") }
                 } else {
                     Text("Solo administradores pueden ajustar o cerrar cajaUC.", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
         item {
-            SectionCard("Movimientos recientes (${movements.size})") {
-                movements.take(30).forEach { m ->
+            val unassociated by vm.unassociatedMovementsFlow.collectAsStateWithLifecycle()
+            SectionCard("Movimientos sin operación (${unassociated.size})") {
+                if (unassociated.isEmpty()) {
+                    Text("Todos los movimientos están asociados", style = MaterialTheme.typography.bodySmall)
+                }
+                unassociated.take(20).forEach { m ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp),
                         horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("${formatMoneyShort(m.amount)} · ${m.direction.label} · ${m.kind.label}",
@@ -314,15 +319,113 @@ fun CajaScreen(vm: AppViewModel) {
             }
         }
         item {
+            SectionCard("Movimientos recientes (${movements.size})") {
+                movements.take(30).forEach { m ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text("${formatMoneyShort(m.amount)} · ${m.direction.label} · ${m.kind.label}",
+                            style = MaterialTheme.typography.bodySmall)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(m.status.label, style = MaterialTheme.typography.labelSmall)
+                            if (me.can(Capability.ADMINISTRAR) &&
+                                m.kind == MovementKind.AJUSTE &&
+                                m.status == MovementStatus.CONFIRMADO &&
+                                m.reference == null) {
+                                TextButton(onClick = { reverseTarget = m.id }) { Text("Revertir") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item {
             SectionCard("Cierres (${closings.size})") {
                 closings.forEach { c ->
-                    Text("${formatInstant(c.closedAt)} — ${c.closedBy}: ${c.balancesSnapshot}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(Modifier.padding(vertical = 2.dp)) {
+                        Text("${formatInstant(c.closedAt)} — ${c.closedBy}: ${c.balancesSnapshot}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        c.totalsSnapshot?.let {
+                            Text("Período: $it", style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (c.isReopened) {
+                            Text("REABIERTO ${formatInstant(c.reopenedAt!!)} por ${c.reopenedBy}: ${c.reopenReason}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error)
+                        } else if (me.can(Capability.ADMINISTRAR)) {
+                            TextButton(onClick = { reopenTarget = c.id }) { Text("Reabrir") }
+                        }
+                    }
                 }
                 if (closings.isEmpty()) Text("Sin cierres", style = MaterialTheme.typography.bodySmall)
             }
         }
+    }
+
+    if (showClose) {
+        var note by remember { mutableStateOf("") }
+        var forceReason by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showClose = false },
+            title = { Text("Cerrar caja") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(note, { note = it },
+                        label = { Text("Nota (opcional)") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(forceReason, { forceReason = it },
+                        label = { Text("Motivo para forzar con pendientes (opcional)") },
+                        modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.run { cajaUC.closeCaja(me, note.ifBlank { null },
+                        forceReason.ifBlank { null }) }
+                    showClose = false
+                }) { Text("Cerrar") }
+            },
+            dismissButton = { TextButton(onClick = { showClose = false }) { Text("Cancelar") } },
+        )
+    }
+
+    reverseTarget?.let { id ->
+        var reason by remember(id) { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { reverseTarget = null },
+            title = { Text("Revertir ajuste") },
+            text = {
+                OutlinedTextField(reason, { reason = it },
+                    label = { Text("Motivo de la reversión") }, modifier = Modifier.fillMaxWidth())
+            },
+            confirmButton = {
+                TextButton(enabled = reason.isNotBlank(), onClick = {
+                    vm.run { cajaUC.reverseAdjustment(me, id, reason) }
+                    reverseTarget = null
+                }) { Text("Revertir") }
+            },
+            dismissButton = { TextButton(onClick = { reverseTarget = null }) { Text("Cancelar") } },
+        )
+    }
+
+    reopenTarget?.let { id ->
+        var reason by remember(id) { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { reopenTarget = null },
+            title = { Text("Reabrir cierre") },
+            text = {
+                OutlinedTextField(reason, { reason = it },
+                    label = { Text("Motivo de la reapertura") }, modifier = Modifier.fillMaxWidth())
+            },
+            confirmButton = {
+                TextButton(enabled = reason.isNotBlank(), onClick = {
+                    vm.run { cajaUC.reopenCaja(me, id, reason) }
+                    reopenTarget = null
+                }) { Text("Reabrir") }
+            },
+            dismissButton = { TextButton(onClick = { reopenTarget = null }) { Text("Cancelar") } },
+        )
     }
 
     if (showAdjustment) {

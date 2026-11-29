@@ -131,7 +131,7 @@ Rutas abreviadas en este documento:
 | G-EVI-01 | Evidencias | DECISIÓN | P2 | PR-07 | Política de evidencia mínima (P17/P18) |
 | G-EVI-02 | Evidencias | ABIERTO | P2 | PR-26 | Recibir imagen compartida (WhatsApp), captura y recorte |
 | G-EVI-03 | Evidencias | ABIERTO | P3 | PR-26 | Política de retención/limpieza |
-| G-MOV-01 | Movimientos | ABIERTO | P2 | PR-20 | Consulta real de no asociados y su reporte |
+| G-MOV-01 | Movimientos | RESUELTO Y VALIDADO (PR-18) | P2 | PR-20 | Consulta real de no asociados y su reporte |
 | G-MOV-02 | Movimientos | ABIERTO | P3 | PR-30 | Puerto `PaymentVerifier` con implementación manual |
 | G-MOV-03 | Movimientos | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P3 | PR-11 | Campo opcional de ordenante |
 | G-LIQ-01 | Liquidaciones | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN (PR-07); evidencia pendiente D07 | P0 | PR-07 | Finalizar solo con movimiento de destino `CONFIRMADO` (y evidencia según D07) y capturar el snapshot de destino como en el servidor |
@@ -145,10 +145,10 @@ Rutas abreviadas en este documento:
 | G-CTA-04 | Cuentas y destinos | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P3 | PR-15 | Incluir tasa vigente y ventana en la card |
 | G-CTA-05 | Cuentas y destinos | DECISIÓN | P2 | PR-16 | Flujo de cuentas de terceros |
 | G-ADM-01 | Administración | ABIERTO | P2 | PR-23 | Pantallas de configuración restantes |
-| G-ADM-02 | Administración | ABIERTO | P2 | PR-18 | Auditoría y notificación uniformes |
+| G-ADM-02 | Administración | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P2 | PR-18 | Auditoría y notificación uniformes |
 | G-CAJ-01 | Caja | DECISIÓN | P1 | PR-19 | Saldo por contraparte (a favor/en contra) y límites |
-| G-CAJ-02 | Caja | ABIERTO | P1 | PR-17 | Cierre con período, totales, comparación con el anterior y reapertura |
-| G-CAJ-03 | Caja | ABIERTO | P2 | PR-18 | Comando de reversión |
+| G-CAJ-02 | Caja | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN (PR-17; D10 ratificación pendiente) | P1 | PR-17 | Cierre con período, totales, comparación con el anterior y reapertura |
+| G-CAJ-03 | Caja | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P2 | PR-18 | Comando de reversión |
 | G-CAJ-04 | Caja | ABIERTO | P2 | PR-20 | Entradas/salidas/pendiente por contraparte |
 | G-REP-01 | Reportes | ABIERTO (parcial en versión nueva) | P2 | PR-24 | Totales, búsqueda y cobertura de todos los estados; pruebas de exportación |
 | G-REP-02 | Reportes | ABIERTO | P3 | PR-24 | Dashboards por rol |
@@ -663,9 +663,9 @@ Rutas abreviadas en este documento:
 | ID | G-MOV-01 |
 | Área | Movimientos |
 | Flujo origen | F-MOV-10 |
-| Estado destino | ABIERTO |
+| Estado destino | RESUELTO Y VALIDADO (PR-18) |
 | Evidencia origen | `ArqueoRoutes /arqueo/movimientos-no-conciliados` |
-| Evidencia destino | `MovementUseCases.observeUnassociated()` devuelve todos los movimientos (llama a `observeMovements()`) y no se usa |
+| Evidencia destino | `MovementRepository.observeUnassociatedMovements()` (`operationId IS NULL`, Flow) consumido por `MovementUseCases.observeUnassociated()` y mostrado en Caja |
 | Comportamiento faltante | Consulta real de no asociados y su reporte |
 | Impacto | Defecto latente |
 | Prioridad | P2 |
@@ -929,7 +929,7 @@ Rutas abreviadas en este documento:
 | ID | G-ADM-02 |
 | Área | Administración |
 | Flujo origen | F-MOV-11 |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `AlertasService.kt`, `AuditoriaService.kt` |
 | Evidencia destino | Incidencias creadas por el sistema (`DIFERENCIA_MONTO_*`, `COMPROBANTE_DUPLICADO`) no generan evento de auditoría ni notificación; `SIN_TASA_APLICABLE` y `FUERA_VENTANA_DEPOSITO` sí |
 | Comportamiento faltante | Auditoría y notificación uniformes |
@@ -967,7 +967,7 @@ Rutas abreviadas en este documento:
 | ID | G-CAJ-02 |
 | Área | Caja |
 | Flujo origen | F-ADM-02, F-CAJ-06, F-CAJ-07, F-CAJ-08 |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `CierreRoutes.kt`, `CierreDiario.kt` (idempotente por día, totales, comparación, discrepancias, preliminar reabrible, forzar con motivo) |
 | Evidencia destino | `closeCaja` guarda snapshot de saldos + nota; permite cierres repetidos; sin totales del período ni verificación de lotes/operaciones pendientes |
 | Comportamiento faltante | Cierre con período, totales, comparación con el anterior y reapertura |
@@ -986,7 +986,7 @@ Rutas abreviadas en este documento:
 | ID | G-CAJ-03 |
 | Área | Caja |
 | Flujo origen | F-CAJ-04 |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `AjusteContableRoutes POST .../revertir` |
 | Evidencia destino | Ajustes inmutables; sin reversión enlazada |
 | Comportamiento faltante | Comando de reversión |

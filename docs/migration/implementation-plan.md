@@ -89,7 +89,11 @@ Este addendum **sustituye el orden y alcance operativo anteriores**. La referenc
 | PR-14 — Destinos del cliente | Implementado, pendiente de validación | `Destination.ownerId`/`isDefault`, gestión propia del SOCIO (`MyDestinationsScreen`), `confirmPayoutDestination` con auditoría; preferencia depósito/diaria pendiente de D09. |
 | PR-15 — Tarjeta compartible | Implementado, pendiente de validación | La card incluye vigencia del canal y tasa vigente. |
 | PR-16 — Cuentas de terceros | Bloqueado por decisión de negocio | D08 pendiente (fuera de alcance / verificación documental / autorización por operación). |
-| PR-17 a PR-29 | Pendiente | — |
+| PR-17 — Cierre de caja | Implementado, pendiente de validación | `closeCaja` idempotente por día UTC, `totalsSnapshot`/`periodStart` por moneda desde el último cierre vigente, bloqueo por pendientes con `forceReason`, reapertura trazada (`reopenCaja`, migración 9→10, D10 ratificación pendiente). UI con diálogo de cierre forzado y reapertura. |
+| PR-18 — Reversión y auditoría uniforme | Implementado, pendiente de validación | `reverseAdjustment` crea contra-ajuste AJUSTE enlazado e idempotente; auditoría+notificación uniforme en incidencias de sistema (COMPROBANTE_DUPLICADO, DIFERENCIA_MONTO_*, SIN_TASA_APLICABLE, FUERA_VENTANA_DEPOSITO); consulta de movimientos sin operación (`observeUnassociatedMovements`) visible en Caja. |
+| PR-19 — Saldos por contraparte | Bloqueado por decisión de negocio | D02/D03 pendientes (modelo de organización y custodia). |
+| PR-20 — Conciliación por contraparte | Bloqueado por decisión de negocio | G-CAJ-04 depende de D02; G-MOV-01 quedó resuelto en PR-18. |
+| PR-21 a PR-29 | Pendiente | — |
 | PR-30 a PR-33 | Pendiente | F8 sigue condicionado a D11. |
 
 ### Siguiente secuencia

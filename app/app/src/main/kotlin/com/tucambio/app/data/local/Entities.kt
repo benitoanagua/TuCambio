@@ -310,4 +310,10 @@ data class CajaClosingEntity(
     val closedAt: Long,
     val balancesSnapshot: String,
     val note: String?,
+    val periodStart: Long?,
+    val totalsSnapshot: String?,
+    val forceReason: String?,
+    val reopenedAt: Long?,
+    val reopenedBy: String?,
+    val reopenReason: String?,
 )

@@ -80,6 +80,7 @@ class AppContainer(context: Context) {
     )
     val cajaUseCases = CajaUseCases(
         movementRepository, cajaRepository, catalogRepository, auditRepository, notificationRepository,
+        operationRepository,
     )
     val incidenceUseCases = IncidenceUseCases(incidenceRepository, auditRepository)
 

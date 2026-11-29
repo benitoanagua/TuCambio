@@ -53,6 +53,7 @@ interface OperationRepository {
 /** Movimientos (libro de hechos externos + ajustes). */
 interface MovementRepository {
     fun observeMovements(): Flow<List<Movement>>
+    fun observeUnassociatedMovements(): Flow<List<Movement>>
     fun observeMovement(id: String): Flow<Movement?>
     suspend fun movements(): List<Movement>
     suspend fun movement(id: String): Movement?

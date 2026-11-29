@@ -19,6 +19,7 @@ class CajaUseCases(
     private val catalog: CatalogRepository,
     private val audit: AuditRepository,
     private val notifications: NotificationRepository,
+    private val operations: OperationRepository,
 ) {
 
     fun observeClosings(): Flow<List<CajaClosing>> = caja.observeClosings()
@@ -73,25 +74,154 @@ class CajaUseCases(
         return movement
     }
 
-    /** Cierre de caja: congela los saldos actuales por moneda. */
-    suspend fun closeCaja(actor: UserProfile, note: String?): CajaClosing {
+    /**
+     * Cierre de caja del día (G-CAJ-02/PR-17):
+     * - Idempotente por día: un cierre vigente del mismo día bloquea uno nuevo.
+     * - Congela saldos + totales del período (desde el cierre anterior no
+     *   reabierto): ingresos/egresos y conteo por moneda.
+     * - Operaciones no terminales o movimientos DECLARADOS bloquean el cierre
+     *   salvo `forceReason`.
+     * La reapertura se hace con [reopenCaja] y queda auditada.
+     */
+    suspend fun closeCaja(actor: UserProfile, note: String?, forceReason: String? = null): CajaClosing {
         actor.require(Capability.ADMINISTRAR)
+        val now = System.currentTimeMillis()
+        val all = caja.closings()
+        val valid = all.filter { !it.isReopened }
+
+        // Un cierre vigente del mismo día (UTC) impide duplicar el cierre.
+        val dayStart = now - (now % 86_400_000L)
+        require(valid.none { it.closedAt >= dayStart }) {
+            "Ya existe un cierre vigente para hoy; reábrelo para rehacerlo"
+        }
+
+        val periodStart = valid.maxByOrNull { it.closedAt }?.closedAt ?: 0L
+
+        // Totales del período por moneda (solo CONFIRMADO mueve dinero).
+        val periodMovements = movements.movements()
+            .filter { it.effectiveAt > periodStart && it.effectiveAt <= now }
+        val totals = periodMovements
+            .filter { it.status == MovementStatus.CONFIRMADO }
+            .groupBy { it.currencyCode }
+            .mapValues { (_, list) ->
+                val ins = list.filter { it.direction == MovementDirection.INGRESO }
+                    .fold(BigDecimal.ZERO) { acc, m -> acc + m.amount.amount }
+                val outs = list.filter { it.direction == MovementDirection.EGRESO }
+                    .fold(BigDecimal.ZERO) { acc, m -> acc + m.amount.amount }
+                "in=${ins.setScale(8, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString()}" +
+                    ",out=${outs.setScale(8, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString()}" +
+                    ",n=${list.size}"
+            }
+        val totalsSnapshot = totals.entries.joinToString(";") { "${it.key}:${it.value}" }
+
+        // Pendientes que bloquean el cierre salvo motivo explícito.
+        val pendingMovements = movements.movements()
+            .count { it.status == MovementStatus.DECLARADO }
+        val pendingOps = operations.operationsByStatus(
+            OperationStatus.entries.filter { !it.isTerminal() }.toSet()
+        ).size
+        val pending = pendingMovements + pendingOps
+        if (pending > 0) {
+            require(!forceReason.isNullOrBlank()) {
+                "Hay $pending pendientes (operaciones/movimientos); indica un motivo para forzar el cierre"
+            }
+        }
+
         val balances = movements.balancesByCurrency()
-        // Formato "CODE=amount;CODE=amount" — legible y sin dependencias.
         val snapshot = balances.entries.joinToString(";") { (code, value) ->
             "$code=${value.setScale(8, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString()}"
         }
         val closing = CajaClosing(
             id = Ids.newId("caja"),
             closedBy = actor.id,
-            closedAt = System.currentTimeMillis(),
+            closedAt = now,
             balancesSnapshot = snapshot,
             note = note?.takeIf { it.isNotBlank() },
+            periodStart = periodStart.takeIf { it > 0 },
+            totalsSnapshot = totalsSnapshot.ifBlank { null },
+            forceReason = forceReason?.takeIf { it.isNotBlank() && pending > 0 },
         )
         caja.upsertClosing(closing)
         audit.audit("CajaClosing", closing.id, "CAJA_CLOSED", actor,
-            "balances=${balances.keys.joinToString()}")
+            "balances=${balances.keys.joinToString()} period=${closing.periodStart ?: 0} " +
+                "pending=$pending" + (closing.forceReason?.let { " forced:$it" } ?: ""))
         return closing
+    }
+
+    /** Reabre un cierre para corregirlo; queda trazado y no borra el registro. */
+    suspend fun reopenCaja(actor: UserProfile, closingId: String, reason: String): CajaClosing {
+        actor.require(Capability.ADMINISTRAR)
+        require(reason.isNotBlank()) { "La reapertura requiere motivo" }
+        val closing = caja.closings().firstOrNull { it.id == closingId }
+            ?: error("Cierre inexistente")
+        require(!closing.isReopened) { "El cierre ya fue reabierto" }
+        val reopened = closing.copy(
+            reopenedAt = System.currentTimeMillis(),
+            reopenedBy = actor.id,
+            reopenReason = reason.trim(),
+        )
+        caja.upsertClosing(reopened)
+        audit.audit("CajaClosing", closingId, "CAJA_REOPENED", actor, reason.trim())
+        notifications.notify("Cierre reabierto",
+            "${closingId}: $reason", "CajaClosing", closingId)
+        return reopened
+    }
+
+    /**
+     * Reversión de un ajuste contable (G-CAJ-03/PR-18): crea el contra-ajuste
+     * enlazado que deja el efecto neto en cero. Idempotente por movimiento
+     * original: un segundo intento devuelve la reversión existente.
+     */
+    suspend fun reverseAdjustment(
+        actor: UserProfile,
+        movementId: String,
+        reason: String,
+    ): Movement {
+        actor.require(Capability.ADMINISTRAR)
+        require(reason.isNotBlank()) { "La reversión requiere motivo" }
+        val original = movements.movement(movementId)
+            ?: error("Movimiento inexistente")
+        require(original.kind == MovementKind.AJUSTE) {
+            "Solo se pueden revertir ajustes contables"
+        }
+        require(original.status == MovementStatus.CONFIRMADO) {
+            "Solo se revierten ajustes confirmados"
+        }
+        // Idempotencia: ya existe una reversión enlazada a este movimiento.
+        movements.movements().firstOrNull {
+            it.kind == MovementKind.AJUSTE && it.reference == movementId
+        }?.let { return it }
+
+        val reversal = Movement(
+            id = Ids.newId("mov"),
+            currencyCode = original.currencyCode,
+            amount = original.amount,
+            direction = when (original.direction) {
+                MovementDirection.INGRESO -> MovementDirection.EGRESO
+                MovementDirection.EGRESO -> MovementDirection.INGRESO
+            },
+            effectiveAt = System.currentTimeMillis(),
+            institution = "Reversión de ajuste",
+            reference = movementId,
+            accountLabel = null,
+            operationId = null,
+            operationRole = null,
+            status = MovementStatus.CONFIRMADO,
+            verifiedAt = System.currentTimeMillis(),
+            verifiedBy = actor.id,
+            notes = "REVERSA de $movementId: $reason",
+            createdBy = actor.id,
+            createdAt = System.currentTimeMillis(),
+            idempotencyKey = "reversal-$movementId",
+            kind = MovementKind.AJUSTE,
+        )
+        movements.upsertMovement(reversal)
+        audit.audit("Movement", reversal.id, "BALANCE_ADJUSTMENT_REVERSED", actor,
+            "reverts=$movementId ${original.direction.label} ${original.amount.toPlainString()} " +
+                "${original.currencyCode} — $reason")
+        notifications.notify("Ajuste revertido",
+            "${original.amount.toPlainString()} ${original.currencyCode}: $reason")
+        return reversal
     }
 
     /** Reporte de movimientos filtrado (para historial/reportes). */

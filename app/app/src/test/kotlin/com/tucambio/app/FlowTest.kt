@@ -92,7 +92,7 @@ class FlowTest {
         settleUC = SettlementUseCases(settlements, operations, movements,
             destinations, audit, notifications, opUC, noteUC)
         cajaUC = CajaUseCases(movements, CajaRepositoryImpl(db.cajaClosingDao()),
-            catalog, audit, notifications)
+            catalog, audit, notifications, operations)
         incUC = IncidenceUseCases(incidences, audit)
         rateUC = RateUseCases(rates, catalog, audit, notifications)
         catalogUC = CatalogUseCases(catalog)
@@ -419,6 +419,98 @@ class FlowTest {
         val closing = cajaUC.closeCaja(admin, "Cierre de prueba")
         assertTrue(closing.balancesSnapshot.contains("USD=125.5"))
         assertEquals("Cierre de prueba", closing.note)
+    }
+
+    @Test
+    fun `cierre bloquea pendientes y solo fuerza con motivo`() = runTest {
+        seedCatalog()
+        val op = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB",
+            Money.of("USD", "10"),
+        )
+        opUC.submit(socio, op.id) // PENDIENTE: operación no terminal
+        cajaUC.registerAdjustment(admin, "USD", Money.of("USD", "10"),
+            MovementDirection.INGRESO, "fondo", "adj-pend")
+
+        try {
+            cajaUC.closeCaja(admin, null)
+            fail("no debe cerrar con operaciones pendientes sin motivo")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("pendientes"))
+        }
+
+        val closing = cajaUC.closeCaja(admin, "cierre forzado", forceReason = "ops pendientes")
+        assertEquals("ops pendientes", closing.forceReason)
+        assertNotNull(closing.totalsSnapshot)
+
+        // Un segundo cierre el mismo día queda bloqueado por el vigente.
+        try {
+            cajaUC.closeCaja(admin, null)
+            fail("no debe duplicar el cierre del día")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("Ya existe un cierre"))
+        }
+    }
+
+    @Test
+    fun `reapertura de cierre es trazada y habilita nuevo cierre`() = runTest {
+        seedCatalog()
+        val closing = cajaUC.closeCaja(admin, "cierre", forceReason = "inicial")
+        val reopened = cajaUC.reopenCaja(admin, closing.id, "error de conteo")
+        assertTrue(reopened.isReopened)
+        assertEquals(admin.id, reopened.reopenedBy)
+        assertTrue(audit.eventsFor("CajaClosing", closing.id)
+            .any { it.action == "CAJA_REOPENED" })
+
+        try {
+            cajaUC.reopenCaja(admin, closing.id, "otra vez")
+            fail("un cierre reabierto no puede reabrirse de nuevo")
+        } catch (e: IllegalArgumentException) { }
+
+        // Al no contar como vigente, permite un nuevo cierre el mismo día.
+        val second = cajaUC.closeCaja(admin, "cierre corregido", forceReason = "rehacer")
+        assertNotEquals(closing.id, second.id)
+    }
+
+    @Test
+    fun `reversion de ajuste es idempotente y deja efecto neto cero`() = runTest {
+        seedCatalog()
+        val adj = cajaUC.registerAdjustment(admin, "USD", Money.of("USD", "50"),
+            MovementDirection.INGRESO, "apertura", "adj-1")
+        assertEquals(0, BigDecimal("50").compareTo(
+            movements.balancesByCurrency()["USD"] ?: BigDecimal.ZERO))
+
+        val rev = cajaUC.reverseAdjustment(admin, adj.id, "error de digitación")
+        assertEquals(MovementDirection.EGRESO, rev.direction)
+        assertEquals(adj.id, rev.reference)
+        assertEquals(0, BigDecimal.ZERO.compareTo(
+            movements.balancesByCurrency()["USD"] ?: BigDecimal.ZERO))
+
+        // Reintento devuelve la misma reversión, no duplica.
+        val again = cajaUC.reverseAdjustment(admin, adj.id, "error de digitación")
+        assertEquals(rev.id, again.id)
+        assertEquals(2, movements.movements().count { it.kind == MovementKind.AJUSTE })
+    }
+
+    @Test
+    fun `movimientos sin operacion se listan aparte`() = runTest {
+        seedCatalog()
+        val op = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB",
+            Money.of("USD", "10"),
+        )
+        val linked = movUC.registerMovement(
+            socio, "USD", Money.of("USD", "10"), MovementDirection.INGRESO,
+            System.currentTimeMillis(), null, null, null, null, "linked",
+        )
+        movUC.associate(socio, linked.id, op.id, MovementOperationRole.ORIGEN)
+        val loose = movUC.registerMovement(
+            socio, "USD", Money.of("USD", "5"), MovementDirection.INGRESO,
+            System.currentTimeMillis(), null, null, null, null, "loose",
+        )
+
+        val unassociated = movUC.observeUnassociated().first()
+        assertEquals(listOf(loose.id), unassociated.map { it.id })
     }
 
 

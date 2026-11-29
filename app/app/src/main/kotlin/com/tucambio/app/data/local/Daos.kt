@@ -84,6 +84,7 @@ interface MovementDao {
     @Query("SELECT * FROM movements WHERE id = :id") suspend fun byId(id: String): MovementEntity?
     @Query("SELECT * FROM movements WHERE operationId = :operationId ORDER BY effectiveAt") suspend fun forOperation(operationId: String): List<MovementEntity>
     @Query("SELECT * FROM movements WHERE operationId IS NULL") suspend fun unassociated(): List<MovementEntity>
+    @Query("SELECT * FROM movements WHERE operationId IS NULL ORDER BY effectiveAt DESC") fun observeUnassociated(): Flow<List<MovementEntity>>
     @Query("SELECT * FROM movements WHERE idempotencyKey = :key LIMIT 1") suspend fun byIdempotencyKey(key: String): MovementEntity?
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(entity: MovementEntity)
 

@@ -94,6 +94,8 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val closings = container.cajaRepository.observeClosings()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val unassociatedMovementsFlow = container.movementRepository.observeUnassociatedMovements()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun loadRates(pairId: String) {
         viewModelScope.launch {

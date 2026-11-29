@@ -149,6 +149,18 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
     }
 }
 
+/** Cierre de caja con período, totales, fuerza y reapertura (PR-17/G-CAJ-02). */
+val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE caja_closings ADD COLUMN periodStart INTEGER")
+        db.execSQL("ALTER TABLE caja_closings ADD COLUMN totalsSnapshot TEXT")
+        db.execSQL("ALTER TABLE caja_closings ADD COLUMN forceReason TEXT")
+        db.execSQL("ALTER TABLE caja_closings ADD COLUMN reopenedAt INTEGER")
+        db.execSQL("ALTER TABLE caja_closings ADD COLUMN reopenedBy TEXT")
+        db.execSQL("ALTER TABLE caja_closings ADD COLUMN reopenReason TEXT")
+    }
+}
+
 @Database(
     entities = [
         CurrencyEntity::class,
@@ -169,7 +181,7 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
         CajaClosingEntity::class,
         OperationNoteEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 

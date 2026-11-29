@@ -364,5 +364,11 @@ fun PayoutRecord.toEntity() = PayoutEntity(
 fun NotificationEntity.toDomain() = NotificationEntry(id, title, body, entityType, entityId, createdAt, read)
 fun NotificationEntry.toEntity() = NotificationEntity(id, title, body, entityType, entityId, createdAt, read)
 
-fun CajaClosingEntity.toDomain() = CajaClosing(id, closedBy, closedAt, balancesSnapshot, note)
-fun CajaClosing.toEntity() = CajaClosingEntity(id, closedBy, closedAt, balancesSnapshot, note)
+fun CajaClosingEntity.toDomain() = CajaClosing(
+    id, closedBy, closedAt, balancesSnapshot, note,
+    periodStart, totalsSnapshot, forceReason, reopenedAt, reopenedBy, reopenReason,
+)
+fun CajaClosing.toEntity() = CajaClosingEntity(
+    id, closedBy, closedAt, balancesSnapshot, note,
+    periodStart, totalsSnapshot, forceReason, reopenedAt, reopenedBy, reopenReason,
+)

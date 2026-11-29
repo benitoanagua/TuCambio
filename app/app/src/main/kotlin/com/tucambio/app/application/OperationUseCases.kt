@@ -400,6 +400,8 @@ class OperationUseCases(
             )
             audit.audit("Operation", op.id, "RATE_MISSING", systemActor(),
                 "instant=${movement.effectiveAt}")
+            notifications.notify("Sin tasa aplicable",
+                "${op.id}: no hay tasa para el instante del depósito", "Operation", op.id)
             return
         }
 
@@ -412,18 +414,22 @@ class OperationUseCases(
 
         if (movement.amount != op.requestedAmount) {
             val diff = movement.amount.amount.subtract(op.requestedAmount.amount)
-            incidences.upsertIncidence(
-                Incidence(
-                    id = Ids.newId("inc"),
-                    type = if (diff < BigDecimal.ZERO) IncidenceType.DIFERENCIA_MONTO_MENOR
-                    else IncidenceType.DIFERENCIA_MONTO_MAYOR,
-                    entityType = "Operation", entityId = op.id,
-                    description = "Monto verificado ${movement.amount.toPlainString()} ${movement.amount.currencyCode} difiere del solicitado ${op.requestedAmount.toPlainString()} ${op.requestedAmount.currencyCode}",
-                    status = IncidenceStatus.ABIERTA, resolution = null,
-                    createdBy = "system", createdAt = System.currentTimeMillis(),
-                    resolvedBy = null, resolvedAt = null,
-                )
+            val incType = if (diff < BigDecimal.ZERO) IncidenceType.DIFERENCIA_MONTO_MENOR
+            else IncidenceType.DIFERENCIA_MONTO_MAYOR
+            val inc = Incidence(
+                id = Ids.newId("inc"),
+                type = incType,
+                entityType = "Operation", entityId = op.id,
+                description = "Monto verificado ${movement.amount.toPlainString()} ${movement.amount.currencyCode} difiere del solicitado ${op.requestedAmount.toPlainString()} ${op.requestedAmount.currencyCode}",
+                status = IncidenceStatus.ABIERTA, resolution = null,
+                createdBy = "system", createdAt = System.currentTimeMillis(),
+                resolvedBy = null, resolvedAt = null,
             )
+            incidences.upsertIncidence(inc)
+            audit.audit("Operation", op.id, "INCIDENCE_RAISED", systemActor(),
+                "type=${incType.name} inc=${inc.id}")
+            notifications.notify("Diferencia de monto",
+                "${op.id}: el monto verificado difiere del solicitado", "Operation", op.id)
         }
 
         val movingToReview = op.status == OperationStatus.PENDIENTE

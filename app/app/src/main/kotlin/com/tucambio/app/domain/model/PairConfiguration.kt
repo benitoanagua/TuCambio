@@ -77,4 +77,16 @@ data class CajaClosing(
     /** JSON: {"ARS":"123.45","BOB":"678.90"} */
     val balancesSnapshot: String,
     val note: String?,
-)
+    /** Inicio del período cubierto por este cierre (cierre anterior no reabierto). */
+    val periodStart: Long? = null,
+    /** Totales del período "CODE:in=X,out=Y,n=N;..." más pendientes. */
+    val totalsSnapshot: String? = null,
+    /** Motivo para cerrar con pendientes (operaciones/movimientos sin resolver). */
+    val forceReason: String? = null,
+    /** Reapertura trazable (G-CAJ-02). */
+    val reopenedAt: Long? = null,
+    val reopenedBy: String? = null,
+    val reopenReason: String? = null,
+) {
+    val isReopened: Boolean get() = reopenedAt != null
+}

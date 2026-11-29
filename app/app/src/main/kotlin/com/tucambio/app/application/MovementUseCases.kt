@@ -27,7 +27,7 @@ class MovementUseCases(
 
     fun observeMovements(): Flow<List<Movement>> = movements.observeMovements()
     fun observeMovement(id: String): Flow<Movement?> = movements.observeMovement(id)
-    fun observeUnassociated(): Flow<List<Movement>> = movements.observeMovements()
+    fun observeUnassociated(): Flow<List<Movement>> = movements.observeUnassociatedMovements()
 
     suspend fun movement(id: String): Movement? = movements.movement(id)
     suspend fun movementsForOperation(operationId: String) = movements.movementsForOperation(operationId)
@@ -226,16 +226,19 @@ class MovementUseCases(
                     .any { it != movementId }
             }
             if (usedElsewhere) {
-                incidences.upsertIncidence(
-                    Incidence(
-                        id = Ids.newId("inc"), type = IncidenceType.COMPROBANTE_DUPLICADO,
-                        entityType = "Movement", entityId = movementId,
-                        description = "La evidencia adjunta ya fue utilizada para confirmar otro movimiento",
-                        status = IncidenceStatus.ABIERTA, resolution = null,
-                        createdBy = actor.id, createdAt = System.currentTimeMillis(),
-                        resolvedBy = null, resolvedAt = null,
-                    )
+                val inc = Incidence(
+                    id = Ids.newId("inc"), type = IncidenceType.COMPROBANTE_DUPLICADO,
+                    entityType = "Movement", entityId = movementId,
+                    description = "La evidencia adjunta ya fue utilizada para confirmar otro movimiento",
+                    status = IncidenceStatus.ABIERTA, resolution = null,
+                    createdBy = actor.id, createdAt = System.currentTimeMillis(),
+                    resolvedBy = null, resolvedAt = null,
                 )
+                incidences.upsertIncidence(inc)
+                audit.audit("Movement", movementId, "INCIDENCE_RAISED", actor,
+                    "type=${inc.type.name} inc=${inc.id}")
+                notifications.notify("Comprobante duplicado",
+                    "${movementId}: la evidencia ya confirmó otro movimiento", "Movement", movementId)
             }
         }
 

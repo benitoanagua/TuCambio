@@ -81,6 +81,8 @@ class OperationRepositoryImpl(private val dao: OperationDao) : OperationReposito
 
 class MovementRepositoryImpl(private val dao: MovementDao) : MovementRepository {
     override fun observeMovements() = dao.observeAll().map { l -> l.map { it.toDomain() } }
+    override fun observeUnassociatedMovements() =
+        dao.observeUnassociated().map { l -> l.map { it.toDomain() } }
     override fun observeMovement(id: String) = dao.observeById(id).map { it?.toDomain() }
     override suspend fun movements() = dao.all().map { it.toDomain() }
     override suspend fun movement(id: String) = dao.byId(id)?.toDomain()
