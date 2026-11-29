@@ -37,6 +37,16 @@ android {
         jvmTarget = "17"
     }
 
+    sourceSets {
+        getByName("main") {
+            // Los esquemas exportados por KSP se exponen como assets para que
+            // MigrationTestHelper pueda leerlos en tests unitarios (Robolectric)
+            // y de instrumentación. La ruta assets/<paquete>/<db>/<version>.json
+            // coincide con la que espera androidx.room:room-testing.
+            assets.srcDir("$projectDir/schemas")
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -58,6 +68,10 @@ android {
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
+
+// Garantiza que los esquemas existan antes de fusionar assets.
+tasks.matching { it.name == "mergeDebugAssets" }.configureEach { dependsOn("kspDebugKotlin") }
+tasks.matching { it.name == "mergeReleaseAssets" }.configureEach { dependsOn("kspReleaseKotlin") }
 
 dependencies {
     implementation(libs.kotlinx.coroutines.core)

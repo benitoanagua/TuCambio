@@ -1,0 +1,105 @@
+package com.tucambio.app
+
+import androidx.room.testing.MigrationTestHelper
+import androidx.test.platform.app.InstrumentationRegistry
+import com.tucambio.app.data.local.MIGRATION_1_2
+import com.tucambio.app.data.local.MIGRATION_2_3
+import com.tucambio.app.data.local.TuCambioDatabase
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * Gate PR-01: valida las migraciones Room reales v1→v3 y v2→v3 usando
+ * `MigrationTestHelper` sobre los esquemas JSON exportados en
+ * `app/schemas/` (expuestos como assets). A diferencia de MigrationTest,
+ * que ejercita el SQL de cada migración de forma aislada, aquí Room crea
+ * la base en la versión antigua a partir del esquema versionado, aplica
+ * las migraciones registradas y valida el esquema final contra las
+ * entidades actuales.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class RoomSchemaMigrationTest {
+
+    @get:Rule
+    val migrationHelper = MigrationTestHelper(
+        InstrumentationRegistry.getInstrumentation(),
+        TuCambioDatabase::class.java,
+    )
+
+    private fun seedV1Data(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL(
+            "INSERT INTO pair_configurations (pairId, enabled, buyEnabled, sellEnabled, " +
+                "rateIntervalMinutes, minAmount, maxAmount) " +
+                "VALUES ('pair-usd-bob', 1, 1, 0, 60, 'USD=10', 'USD=5000')"
+        )
+        db.execSQL(
+            "INSERT INTO audit_events (id, entityType, entityId, action, actorId, actorRole, `at`, detail, correlationId) " +
+                "VALUES ('evt-seed', 'Operation', 'op-1', 'CREATED', 'admin', 'ADMIN', 1000, NULL, NULL)"
+        )
+    }
+
+    private fun assertV3State(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        // La fila anterior a la migración se conserva y la ventana quedó disponible.
+        db.query(
+            "SELECT pairId, enabled, minAmount, depositWindowTimeZone FROM pair_configurations"
+        ).use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("pair-usd-bob", c.getString(0))
+            assertEquals(1, c.getInt(1))
+            assertEquals("USD=10", c.getString(2))
+            assertTrue(c.isNull(3))
+        }
+
+        // El evento de auditoría sobrevivió y los triggers append-only están activos.
+        db.query("SELECT id, action FROM audit_events").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("evt-seed", c.getString(0))
+            assertEquals("CREATED", c.getString(1))
+        }
+        try {
+            db.execSQL("UPDATE audit_events SET action = 'TAMPERED' WHERE id = 'evt-seed'")
+            fail("audit_events debe seguir siendo append-only tras migrar a v3")
+        } catch (_: android.database.sqlite.SQLiteConstraintException) { }
+        try {
+            db.execSQL("DELETE FROM audit_events WHERE id = 'evt-seed'")
+            fail("audit_events debe seguir siendo append-only tras migrar a v3")
+        } catch (_: android.database.sqlite.SQLiteConstraintException) { }
+    }
+
+    @Test
+    fun `migracion real v1 a v3 conserva datos y valida esquema`() {
+        val oldDb = migrationHelper.createDatabase("schema-v1.db", 1)
+        seedV1Data(oldDb)
+        migrationHelper.closeWhenFinished(oldDb)
+
+        val migrated = migrationHelper.runMigrationsAndValidate(
+            "schema-v1.db", 3, true, MIGRATION_1_2, MIGRATION_2_3,
+        )
+        try {
+            assertV3State(migrated)
+        } finally {
+            migrated.close()
+        }
+    }
+
+    @Test
+    fun `migracion real v2 a v3 instala triggers append only`() {
+        val oldDb = migrationHelper.createDatabase("schema-v2.db", 2)
+        seedV1Data(oldDb)
+        migrationHelper.closeWhenFinished(oldDb)
+
+        val migrated = migrationHelper.runMigrationsAndValidate(
+            "schema-v2.db", 3, true, MIGRATION_2_3,
+        )
+        try {
+            assertV3State(migrated)
+        } finally {
+            migrated.close()
+        }
+    }
+}
