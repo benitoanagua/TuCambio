@@ -23,14 +23,34 @@ private fun installAuditImmutability(database: SupportSQLiteDatabase) {
     """.trimIndent())
 }
 
+/** Triggers append-only del hilo de notas (tabla creada en v8). */
+private fun installNotesImmutability(database: SupportSQLiteDatabase) {
+    database.execSQL("""
+        CREATE TRIGGER IF NOT EXISTS operation_notes_no_update
+        BEFORE UPDATE ON operation_notes
+        BEGIN
+            SELECT RAISE(ABORT, 'operation_notes is append-only');
+        END
+    """.trimIndent())
+    database.execSQL("""
+        CREATE TRIGGER IF NOT EXISTS operation_notes_no_delete
+        BEFORE DELETE ON operation_notes
+        BEGIN
+            SELECT RAISE(ABORT, 'operation_notes is append-only');
+        END
+    """.trimIndent())
+}
+
 /** Reinstala la protección al crear/abrir la base local. */
 val AUDIT_IMMUTABILITY_CALLBACK = object : RoomDatabase.Callback() {
     override fun onCreate(db: SupportSQLiteDatabase) {
         installAuditImmutability(db)
+        installNotesImmutability(db)
     }
 
     override fun onOpen(db: SupportSQLiteDatabase) {
         installAuditImmutability(db)
+        installNotesImmutability(db)
     }
 }
 
@@ -103,6 +123,21 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
     }
 }
 
+/** Hilo de notas append-only por operación y ordenante en movimientos (PR-11). */
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS operation_notes (" +
+                "id TEXT NOT NULL PRIMARY KEY, operationId TEXT NOT NULL, " +
+                "authorId TEXT NOT NULL, authorRole TEXT NOT NULL, " +
+                "kind TEXT NOT NULL, body TEXT NOT NULL, createdAt INTEGER NOT NULL)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_operation_notes_operationId ON operation_notes(operationId)")
+        db.execSQL("ALTER TABLE movements ADD COLUMN counterpartyName TEXT")
+        installNotesImmutability(db)
+    }
+}
+
 @Database(
     entities = [
         CurrencyEntity::class,
@@ -121,8 +156,9 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
         PayoutEntity::class,
         NotificationEntity::class,
         CajaClosingEntity::class,
+        OperationNoteEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 
@@ -141,5 +177,6 @@ abstract class TuCambioDatabase : RoomDatabase() {
     abstract fun auditDao(): AuditDao
     abstract fun settlementDao(): SettlementDao
     abstract fun notificationDao(): NotificationDao
+    abstract fun operationNoteDao(): OperationNoteDao
     abstract fun cajaClosingDao(): CajaClosingDao
 }

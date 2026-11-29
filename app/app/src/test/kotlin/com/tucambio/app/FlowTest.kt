@@ -8,6 +8,7 @@ import com.tucambio.app.data.local.*
 import com.tucambio.app.data.repository.*
 import com.tucambio.app.domain.model.*
 import com.tucambio.app.domain.repository.*
+import com.tucambio.app.domain.service.AvailabilityEvaluator
 import com.tucambio.app.domain.service.EffectiveInstant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -53,6 +54,7 @@ class FlowTest {
     private lateinit var incUC: IncidenceUseCases
     private lateinit var rateUC: RateUseCases
     private lateinit var catalogUC: CatalogUseCases
+    private lateinit var noteUC: OperationNoteUseCases
 
     private val admin = UserProfile("u-admin", "Admin", Role.ADMIN)
     private val operaciones = UserProfile("u-op", "Operaciones", Role.OPERACIONES)
@@ -77,8 +79,10 @@ class FlowTest {
         notifications = NotificationRepositoryImpl(db.notificationDao())
         fileStore = LocalEvidenceFileStore(context)
 
+        noteUC = OperationNoteUseCases(
+            OperationNoteRepositoryImpl(db.operationNoteDao()), operations, audit)
         opUC = OperationUseCases(operations, movements, rates, catalog, destinations,
-            settlements, incidences, audit, notifications)
+            settlements, incidences, audit, notifications, noteUC)
         // opUC needed by movUC/settleUC — construct after
         movUC = MovementUseCases(movements, operations, evidences, incidences,
             audit, notifications, opUC)
@@ -86,7 +90,7 @@ class FlowTest {
             audit, notifications)
         destUC = DestinationUseCases(destinations, audit, catalog)
         settleUC = SettlementUseCases(settlements, operations, movements,
-            destinations, audit, notifications, opUC)
+            destinations, audit, notifications, opUC, noteUC)
         cajaUC = CajaUseCases(movements, CajaRepositoryImpl(db.cajaClosingDao()),
             catalog, audit, notifications)
         incUC = IncidenceUseCases(incidences, audit)
@@ -848,4 +852,125 @@ class FlowTest {
         assertEquals("CREATED", persisted.single().action)
     }
 
+    // ── PR-10/PR-11: disponibilidad y notas ──────────────────────────
+
+    @Test
+    fun `hilo de notas append-only con solicitud de informacion`() = runTest {
+        seedCatalog()
+        val op = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB",
+            Money.of("USD", "100"),
+        )
+
+        // El socio comenta sobre su operación.
+        noteUC.addNote(socio, op.id, OperationNoteKind.COMENTARIO, "Quiero pagar hoy")
+        assertFalse(noteUC.pendingInfoRequest(op.id))
+
+        // El personal solicita información → queda pendiente hasta respuesta.
+        noteUC.addNote(operaciones, op.id, OperationNoteKind.SOLICITUD_INFORMACION,
+            "¿Desde qué banco transfieres?")
+        assertTrue(noteUC.pendingInfoRequest(op.id))
+
+        noteUC.addNote(socio, op.id, OperationNoteKind.COMENTARIO, "Desde BNB")
+        assertFalse(noteUC.pendingInfoRequest(op.id))
+
+        // Append-only a nivel SQLite.
+        val noteId = noteUC.notesForOperation(op.id).first().id
+        try {
+            db.openHelper.writableDatabase.execSQL(
+                "DELETE FROM operation_notes WHERE id = '$noteId'"
+            )
+            fail("operation_notes debe ser append-only")
+        } catch (_: android.database.sqlite.SQLiteConstraintException) { }
+        assertEquals(3, noteUC.notesForOperation(op.id).size)
+    }
+
+    @Test
+    fun `socio no puede anotar operacion ajena ni crear nota de sistema`() = runTest {
+        seedCatalog()
+        val op = opUC.createOperation(
+            operaciones, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB",
+            Money.of("USD", "100"),
+        )
+        try {
+            noteUC.addNote(socio, op.id, OperationNoteKind.COMENTARIO, "intruso")
+            fail("Un socio no puede anotar operaciones ajenas")
+        } catch (_: IllegalArgumentException) { }
+        try {
+            noteUC.addNote(operaciones, op.id, OperationNoteKind.SISTEMA, "fake")
+            fail("Las notas SISTEMA las generan los casos de uso")
+        } catch (_: IllegalArgumentException) { }
+    }
+
+    @Test
+    fun `nota de sistema se genera en expiracion y es visible en el hilo`() = runTest {
+        seedCatalog()
+        // Expiración inmediata: expiresAt = creación + 0 h.
+        catalog.updateSettings { it.copy(operationExpirationHours = 0) }
+        val op = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB",
+            Money.of("USD", "100"),
+        )
+        opUC.submit(socio, op.id)
+        opUC.expireStale(System.currentTimeMillis() + 86_400_000)
+        val notes = noteUC.notesForOperation(op.id)
+        assertTrue(notes.any { it.kind == OperationNoteKind.SISTEMA })
+    }
+
+    @Test
+    fun `counterpartyName se persiste en movimientos declarados`() = runTest {
+        seedCatalog()
+        val mov = movUC.registerMovement(
+            socio, "USD", Money.of("USD", "50"), MovementDirection.INGRESO,
+            effectiveAt = System.currentTimeMillis(), institution = "Banco",
+            reference = "R-1", accountLabel = null, notes = null,
+            counterpartyName = "Juan Pérez",
+        )
+        assertEquals("Juan Pérez", mov.counterpartyName)
+        assertEquals("Juan Pérez", movements.movement(mov.id)!!.counterpartyName)
+    }
+
+    @Test
+    fun `disponibilidad reporta dimensiones sin bloquear`() {
+                val usd = Currency("USD", "Dólar", "$", 2)
+        val bob = Currency("BOB", "Boliviano", "Bs", 2)
+        val issues = AvailabilityEvaluator.evaluate(
+            AvailabilityEvaluator.Input(
+                type = CommercialType.COMPRA,
+                sourceCurrency = usd, targetCurrency = bob,
+                pair = null, pairConfiguration = null, rate = null,
+                hasCompatibleDestination = false,
+                requestedAmount = Money.of("USD", "100"),
+                now = System.currentTimeMillis(),
+            )
+        )
+        val dims = issues.map { it.dimension }.toSet()
+        assertTrue(dims.contains(AvailabilityEvaluator.Dimension.PAR))
+        assertTrue(dims.contains(AvailabilityEvaluator.Dimension.TASA_VIGENTE))
+        assertTrue(dims.contains(AvailabilityEvaluator.Dimension.DESTINO))
+    }
+
+    @Test
+    fun `disponibilidad sin incidencias cuando todo esta configurado`() {
+                val usd = Currency("USD", "Dólar", "$", 2)
+        val bob = Currency("BOB", "Boliviano", "Bs", 2)
+        val pair = CurrencyPair.directed("pair-usd-bob", "USD", "BOB")
+        val cfg = PairConfiguration(pairId = "pair-usd-bob")
+        val rate = ExchangeRate(
+            id = "r", pairId = "pair-usd-bob", buy = java.math.BigDecimal("6.95"),
+            sell = java.math.BigDecimal("7.00"), validFrom = 0, validUntil = null,
+            publishedAt = 0, publishedBy = "t",
+        )
+        val issues = AvailabilityEvaluator.evaluate(
+            AvailabilityEvaluator.Input(
+                type = CommercialType.COMPRA,
+                sourceCurrency = usd, targetCurrency = bob,
+                pair = pair, pairConfiguration = cfg, rate = rate,
+                hasCompatibleDestination = true,
+                requestedAmount = Money.of("USD", "100"),
+                now = System.currentTimeMillis(),
+            )
+        )
+        assertTrue(issues.isEmpty())
+    }
 }

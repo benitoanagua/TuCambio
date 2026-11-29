@@ -178,3 +178,15 @@ interface CajaClosingDao {
     @Query("SELECT * FROM caja_closings ORDER BY closedAt DESC") suspend fun all(): List<CajaClosingEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(entity: CajaClosingEntity)
 }
+
+// ── Notas de operación (append-only) ─────────────────────────────────
+
+@Dao
+interface OperationNoteDao {
+    @Query("SELECT * FROM operation_notes WHERE operationId = :operationId ORDER BY createdAt, id")
+    fun observeForOperation(operationId: String): Flow<List<OperationNoteEntity>>
+    @Query("SELECT * FROM operation_notes WHERE operationId = :operationId ORDER BY createdAt, id")
+    suspend fun forOperation(operationId: String): List<OperationNoteEntity>
+    // Solo inserción: el hilo es append-only, sin update ni delete.
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(entity: OperationNoteEntity)
+}

@@ -2,6 +2,7 @@ package com.tucambio.app.application
 
 import com.tucambio.app.domain.model.*
 import com.tucambio.app.domain.repository.*
+import com.tucambio.app.domain.service.AvailabilityEvaluator
 import com.tucambio.app.domain.service.ExchangeCalculator
 import kotlinx.coroutines.flow.Flow
 import java.math.BigDecimal
@@ -28,12 +29,42 @@ class OperationUseCases(
     private val incidences: IncidenceRepository,
     private val audit: AuditRepository,
     private val notifications: NotificationRepository,
+    private val noteUC: OperationNoteUseCases,
 ) {
 
     fun observeOperations(): Flow<List<Operation>> = operations.observeOperations()
     fun observeOperation(id: String): Flow<Operation?> = operations.observeOperation(id)
 
     suspend fun operation(id: String): Operation? = operations.operation(id)
+
+    /**
+     * Disponibilidad por dimensión para una operación candidata (G-MON-04).
+     * No bloquea: devuelve las razones visibles para que la UI avise.
+     */
+    suspend fun checkAvailability(
+        type: CommercialType,
+        pairId: String,
+        sourceCurrencyCode: String,
+        targetCurrencyCode: String,
+        requestedAmount: Money?,
+        now: Long = System.currentTimeMillis(),
+    ): List<AvailabilityEvaluator.Issue> {
+        val pair = catalog.pair(pairId)
+        return AvailabilityEvaluator.evaluate(
+            AvailabilityEvaluator.Input(
+                type = type,
+                sourceCurrency = catalog.currency(sourceCurrencyCode),
+                targetCurrency = catalog.currency(targetCurrencyCode),
+                pair = pair,
+                pairConfiguration = pairId.let { catalog.pairConfiguration(it) },
+                rate = pairId.let { rates.rateAt(it, now) },
+                hasCompatibleDestination = destinations
+                    .usableDestinationsFor(targetCurrencyCode, now).isNotEmpty(),
+                requestedAmount = requestedAmount,
+                now = now,
+            )
+        )
+    }
 
     // ── Creación ──────────────────────────────────────────────────────
 
@@ -240,8 +271,10 @@ class OperationUseCases(
     ): Operation {
         val op = operations.operation(operationId) ?: error("Operación inexistente")
         require(reason.isNotBlank()) { "El rechazo requiere motivo" }
-        return transition(op, OperationStatus.RECHAZADA, actor, Capability.VERIFICAR,
+        val rejected = transition(op, OperationStatus.RECHAZADA, actor, Capability.VERIFICAR,
             "OPERATION_REJECTED", reason, expectedVersion) { it.copy(rejectReason = reason) }
+        noteUC.systemNote(operationId, "Operación rechazada: $reason")
+        return rejected
     }
 
     // ── Efectos de la verificación de movimientos ─────────────────────
@@ -353,10 +386,13 @@ class OperationUseCases(
         require(destination.currencyCode == op.targetCurrencyCode) {
             "El destino ${destination.label} no soporta ${op.targetCurrencyCode}"
         }
-        return transition(op, OperationStatus.EN_LIQUIDACION, actor, Capability.LIQUIDAR,
+        val updated = transition(op, OperationStatus.EN_LIQUIDACION, actor, Capability.LIQUIDAR,
             "LIQUIDATION_REQUESTED", expectedVersion = expectedVersion) {
             it.copy(destinationId = destination.id, destinationSnapshot = destination.snapshot())
         }
+        noteUC.systemNote(operationId,
+            "Liquidación solicitada con destino ${destination.label} (${destination.institution})")
+        return updated
     }
 
     /** Owner confirma recepción → FINALIZADA. Requiere un payout registrado. */
@@ -430,6 +466,7 @@ class OperationUseCases(
             try {
                 transition(op, OperationStatus.EXPIRADA, systemActor(), Capability.OPERAR,
                     "OPERATION_EXPIRED", "Expirada por vencimiento de expiresAt")
+                noteUC.systemNote(op.id, "Operación expirada por vencimiento de expiresAt")
                 expired++
             } catch (_: IllegalArgumentException) {
                 // Carrera: la operación ya transicionó a un estado terminal.

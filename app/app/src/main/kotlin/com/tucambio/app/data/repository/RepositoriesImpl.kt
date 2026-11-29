@@ -171,3 +171,11 @@ class CajaRepositoryImpl(private val dao: CajaClosingDao) : CajaRepository {
     override suspend fun closings() = dao.all().map { it.toDomain() }
     override suspend fun upsertClosing(closing: CajaClosing) = dao.upsert(closing.toEntity())
 }
+
+class OperationNoteRepositoryImpl(private val dao: OperationNoteDao) : OperationNoteRepository {
+    override fun observeNotesForOperation(operationId: String) =
+        dao.observeForOperation(operationId).map { l -> l.map { it.toDomain() } }
+    override suspend fun notesForOperation(operationId: String) =
+        dao.forOperation(operationId).map { it.toDomain() }
+    override suspend fun addNote(note: OperationNote) = dao.insert(note.toEntity())
+}

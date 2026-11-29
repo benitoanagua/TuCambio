@@ -157,6 +157,7 @@ fun MovementEntity.toDomain() = Movement(
     createdAt = createdAt,
     idempotencyKey = idempotencyKey,
     kind = MovementKind.valueOf(kind),
+    counterpartyName = counterpartyName,
 )
 
 fun Movement.toEntity() = MovementEntity(
@@ -179,6 +180,29 @@ fun Movement.toEntity() = MovementEntity(
     createdAt = createdAt,
     idempotencyKey = idempotencyKey,
     kind = kind.name,
+    counterpartyName = counterpartyName,
+)
+
+// ── Notas de operación ───────────────────────────────────────────────
+
+fun OperationNoteEntity.toDomain() = OperationNote(
+    id = id,
+    operationId = operationId,
+    authorId = authorId,
+    authorRole = authorRole,
+    kind = OperationNoteKind.valueOf(kind),
+    body = body,
+    createdAt = createdAt,
+)
+
+fun OperationNote.toEntity() = OperationNoteEntity(
+    id = id,
+    operationId = operationId,
+    authorId = authorId,
+    authorRole = authorRole,
+    kind = kind.name,
+    body = body,
+    createdAt = createdAt,
 )
 
 // ── Evidencias ───────────────────────────────────────────────────────

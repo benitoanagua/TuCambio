@@ -48,6 +48,7 @@ class MovementUseCases(
         notes: String?,
         idempotencyKey: String? = null,
         effectiveZoneId: String? = null,
+        counterpartyName: String? = null,
     ): Movement {
         actor.require(Capability.OPERAR)
         require(amount.isPositive()) { "El monto debe ser positivo" }
@@ -75,6 +76,7 @@ class MovementUseCases(
                         existing.reference == reference?.takeIf { it.isNotBlank() } &&
                         existing.accountLabel == accountLabel?.takeIf { it.isNotBlank() } &&
                         existing.notes == notes?.takeIf { it.isNotBlank() } &&
+                        existing.counterpartyName == counterpartyName?.takeIf { it.isNotBlank() } &&
                         existing.createdBy == actor.id
                 ) {
                     "La clave de idempotencia ya fue utilizada con otro contenido"
@@ -103,6 +105,7 @@ class MovementUseCases(
             createdAt = System.currentTimeMillis(),
             idempotencyKey = idempotencyKey,
             kind = MovementKind.EXTERNO,
+            counterpartyName = counterpartyName?.takeIf { it.isNotBlank() },
         )
         movements.upsertMovement(movement)
         audit.audit("Movement", movement.id, "MOVEMENT_REGISTERED", actor,
@@ -120,6 +123,7 @@ class MovementUseCases(
         amount: Money,
         effectiveAt: Long,
         effectiveZoneId: String? = null,
+        counterpartyName: String? = null,
     ): Movement {
         actor.require(Capability.OPERAR)
         val movement = movements.movement(movementId) ?: error("Movimiento inexistente")
@@ -135,7 +139,10 @@ class MovementUseCases(
             EffectiveInstant.zoneOrNull(id)?.id
                 ?: throw IllegalArgumentException("Zona horaria IANA inválida: $id")
         }
-        val updated = movement.copy(amount = amount, effectiveAt = effectiveAt, effectiveZone = effectiveZone)
+        val updated = movement.copy(
+            amount = amount, effectiveAt = effectiveAt, effectiveZone = effectiveZone,
+            counterpartyName = counterpartyName?.takeIf { it.isNotBlank() } ?: movement.counterpartyName,
+        )
         movements.upsertMovement(updated)
         audit.audit("Movement", movementId, "MOVEMENT_DECLARATION_EDITED", actor,
             "amount=${amount.toPlainString()} ${amount.currencyCode} effectiveAt=${effectiveAt} zone=${effectiveZone ?: "-"}")

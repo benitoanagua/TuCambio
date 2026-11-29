@@ -118,7 +118,7 @@ Rutas abreviadas en este documento:
 | G-MON-01 | Monedas y tasas | RESUELTO Y VALIDADO (PR-04) | P0 | PR-04 | Selector de fecha/hora con zona explícita (perfil/tenant/par) y registro de la zona usada |
 | G-MON-02 | Monedas y tasas | ABIERTO | P2 | PR-23 | Validación de intervalo y cierre de ventana con duración, alineada con el servidor |
 | G-MON-03 | Monedas y tasas | ABIERTO | P2 | PR-23 | Validación de solapes/huecos |
-| G-MON-04 | Monedas y tasas | ABIERTO (parcial en versión nueva) | P1 | PR-10 | Evaluador de disponibilidad por dimensión (spec §28) con razones visibles |
+| G-MON-04 | Monedas y tasas | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P1 | PR-10 | Evaluador de disponibilidad por dimensión (spec §28) con razones visibles |
 | G-MON-05 | Monedas y tasas | ABIERTO | P2 | PR-03 | Vectores de paridad y documentación de la diferencia deliberada (centavos `Long` escala 2 vs `BigDecimal` por moneda; P04) |
 | G-MON-06 | Monedas y tasas | DECISIÓN | P3 | — | Tasas especiales por socio/casa |
 | G-OPS-01 | Operaciones | RESUELTO Y VALIDADO (PR-05) | P1 | PR-05 | Propiedad aplicada en la capa de casos de uso (lectura y escritura) |
@@ -126,14 +126,14 @@ Rutas abreviadas en este documento:
 | G-OPS-03 | Operaciones | RESUELTO Y VALIDADO (PR-06) | P1 | PR-06 | Idempotencia de creación y detección de duplicado |
 | G-OPS-04 | Operaciones | ABIERTO | P3 | PR-12 | Edición de datos declarados de la operación en `BORRADOR` |
 | G-OPS-05 | Operaciones | DECISIÓN | P2 | PR-12 | Política de reapertura (P15/P16) |
-| G-OPS-06 | Operaciones | ABIERTO | P2 | PR-11 | Hilo de notas por operación, solicitud de información con turno y notas del sistema |
+| G-OPS-06 | Operaciones | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P2 | PR-11 | Hilo de notas por operación, solicitud de información con turno y notas del sistema |
 | G-OPS-07 | Operaciones | DECISIÓN | P2 | PR-23 | Ratificar el comportamiento y completar configuración |
 | G-EVI-01 | Evidencias | DECISIÓN | P2 | PR-07 | Política de evidencia mínima (P17/P18) |
 | G-EVI-02 | Evidencias | ABIERTO | P2 | PR-26 | Recibir imagen compartida (WhatsApp), captura y recorte |
 | G-EVI-03 | Evidencias | ABIERTO | P3 | PR-26 | Política de retención/limpieza |
 | G-MOV-01 | Movimientos | ABIERTO | P2 | PR-20 | Consulta real de no asociados y su reporte |
 | G-MOV-02 | Movimientos | ABIERTO | P3 | PR-30 | Puerto `PaymentVerifier` con implementación manual |
-| G-MOV-03 | Movimientos | ABIERTO | P3 | PR-11 | Campo opcional de ordenante |
+| G-MOV-03 | Movimientos | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P3 | PR-11 | Campo opcional de ordenante |
 | G-LIQ-01 | Liquidaciones | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN (PR-07); evidencia pendiente D07 | P0 | PR-07 | Finalizar solo con movimiento de destino `CONFIRMADO` (y evidencia según D07) y capturar el snapshot de destino como en el servidor |
 | G-LIQ-02 | Liquidaciones | RESUELTO Y VALIDADO (PR-08) | P0 | PR-08 | Lote con un pago externo único, total verificado, reparto por ítem y evidencia |
 | G-LIQ-03 | Liquidaciones | ABIERTO | P1 | PR-14 | Destinos del cliente (propiedad), predeterminado y confirmación/cambio antes del pago |
@@ -416,7 +416,7 @@ Rutas abreviadas en este documento:
 | ID | G-MON-04 |
 | Área | Monedas y tasas |
 | Flujo origen | F-MON-08, F-OPS-01, F-ADM-01 |
-| Estado destino | ABIERTO (parcial en versión nueva) |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `SolicitudOperacionRoutes.kt` (409 sin cotización vigente), `FEATURES_VIGENTES.md` §2 |
 | Evidencia destino | `createOperation` valida par/dirección/monedas/montos pero no exige tasa vigente ni destino compatible; la ventana de depósitos opera sobre el movimiento, no sobre la creación |
 | Comportamiento faltante | Evaluador de disponibilidad por dimensión (spec §28) con razones visibles |
@@ -568,7 +568,7 @@ Rutas abreviadas en este documento:
 | ID | G-OPS-06 |
 | Área | Operaciones |
 | Flujo origen | F-OPS-07, F-OPS-14, F-OPS-15 |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `NotasRoutes.kt`, `Nota.kt` (COMENTARIO/RECHAZO/SOLICITUD/SISTEMA), `NotaSistemaService.kt`, estados `SOLICITAR_INFORMACION` y `Turno` |
 | Evidencia destino | Sin entidad de nota; solo `Evidence.reviewNote` e incidencias |
 | Comportamiento faltante | Hilo de notas por operación, solicitud de información con turno y notas del sistema |
@@ -701,7 +701,7 @@ Rutas abreviadas en este documento:
 | ID | G-MOV-03 |
 | Área | Movimientos |
 | Flujo origen | F-OPS-17 |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `nombreRemitenteDeclarado` |
 | Evidencia destino | `Movement` sin ordenante |
 | Comportamiento faltante | Campo opcional de ordenante |

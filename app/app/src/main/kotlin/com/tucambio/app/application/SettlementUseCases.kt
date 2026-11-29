@@ -23,6 +23,7 @@ class SettlementUseCases(
     private val audit: AuditRepository,
     private val notifications: NotificationRepository,
     private val operationUseCases: OperationUseCases,
+    private val noteUC: OperationNoteUseCases,
 ) {
 
     fun observeBatches(): Flow<List<SettlementBatch>> = settlements.observeBatches()
@@ -181,6 +182,9 @@ class SettlementUseCases(
         audit.audit("Payout", payout.id, "PAYOUT_CREATED", actor, "op=$operationId")
         notifications.notify("Pago registrado",
             "${op.id}: pago de ${amount.toPlainString()} ${amount.currencyCode}", "Operation", operationId)
+        noteUC.systemNote(operationId,
+            "Pago de liquidación registrado: ${amount.toPlainString()} ${amount.currencyCode} " +
+                "ref=${reference?.takeIf { it.isNotBlank() } ?: "-"} inst=${institution?.takeIf { it.isNotBlank() } ?: "-"}")
         return payout
     }
 

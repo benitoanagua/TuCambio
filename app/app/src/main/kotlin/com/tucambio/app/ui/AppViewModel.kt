@@ -132,6 +132,7 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
     val settleUC get() = container.settlementUseCases
     val cajaUC get() = container.cajaUseCases
     val incUC get() = container.incidenceUseCases
+    val noteUC get() = container.operationNoteUseCases
     val profilesRepo get() = container.profileRepository
     val notificationsRepo get() = container.notificationRepository
 

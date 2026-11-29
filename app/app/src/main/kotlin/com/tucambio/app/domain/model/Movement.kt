@@ -34,6 +34,8 @@ data class Movement(
     val idempotencyKey: String?,
     /** EXTERNO = hecho real fuera del sistema; AJUSTE = regularización contable registrada. */
     val kind: MovementKind = MovementKind.EXTERNO,
+    /** Ordenante declarado del movimiento (G-MOV-03); opcional. */
+    val counterpartyName: String? = null,
 ) {
     init {
         require(amount.currencyCode == currencyCode) { "Moneda inconsistente" }

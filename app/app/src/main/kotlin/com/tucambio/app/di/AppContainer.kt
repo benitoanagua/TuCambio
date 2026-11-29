@@ -11,6 +11,7 @@ import com.tucambio.app.data.local.MIGRATION_3_4
 import com.tucambio.app.data.local.MIGRATION_4_5
 import com.tucambio.app.data.local.MIGRATION_5_6
 import com.tucambio.app.data.local.MIGRATION_6_7
+import com.tucambio.app.data.local.MIGRATION_7_8
 import com.tucambio.app.data.repository.*
 import com.tucambio.app.domain.repository.*
 
@@ -23,7 +24,7 @@ class AppContainer(context: Context) {
         context.applicationContext,
         TuCambioDatabase::class.java,
         "tucambio.db",
-    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
         .addCallback(AUDIT_IMMUTABILITY_CALLBACK)
         .build()
 
@@ -48,14 +49,19 @@ class AppContainer(context: Context) {
     val cajaRepository: CajaRepository = CajaRepositoryImpl(database.cajaClosingDao())
     val profileRepository: ProfileRepository = ProfileRepositoryImpl(context)
     val evidenceFileStore: EvidenceFileStore = LocalEvidenceFileStore(context)
+    val operationNoteRepository: OperationNoteRepository =
+        OperationNoteRepositoryImpl(database.operationNoteDao())
 
     // Use cases
     val catalogUseCases = CatalogUseCases(catalogRepository)
     val rateUseCases = RateUseCases(rateRepository, catalogRepository, auditRepository, notificationRepository)
+    val operationNoteUseCases = OperationNoteUseCases(
+        operationNoteRepository, operationRepository, auditRepository,
+    )
     val operationUseCases = OperationUseCases(
         operationRepository, movementRepository, rateRepository, catalogRepository,
         destinationRepository, settlementRepository, incidenceRepository,
-        auditRepository, notificationRepository,
+        auditRepository, notificationRepository, operationNoteUseCases,
     )
     val movementUseCases = MovementUseCases(
         movementRepository, operationRepository, evidenceRepository, incidenceRepository,
@@ -69,6 +75,7 @@ class AppContainer(context: Context) {
     val settlementUseCases = SettlementUseCases(
         settlementRepository, operationRepository, movementRepository,
         destinationRepository, auditRepository, notificationRepository, operationUseCases,
+        operationNoteUseCases,
     )
     val cajaUseCases = CajaUseCases(
         movementRepository, cajaRepository, catalogRepository, auditRepository, notificationRepository,

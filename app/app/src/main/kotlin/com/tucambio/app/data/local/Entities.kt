@@ -136,6 +136,8 @@ data class MovementEntity(
     val createdAt: Long,
     val idempotencyKey: String?,
     val kind: String,
+    /** Ordenante declarado (G-MOV-03); opcional. */
+    val counterpartyName: String? = null,
 )
 
 // ── Evidencias ───────────────────────────────────────────────────────
@@ -181,6 +183,22 @@ data class DestinationEntity(
     val validFrom: Long,
     val validUntil: Long?,
     val createdBy: String,
+    val createdAt: Long,
+)
+
+// ── Notas de operación (append-only) ─────────────────────────────────
+
+@Entity(
+    tableName = "operation_notes",
+    indices = [Index("operationId")],
+)
+data class OperationNoteEntity(
+    @PrimaryKey val id: String,
+    val operationId: String,
+    val authorId: String,
+    val authorRole: String,
+    val kind: String,
+    val body: String,
     val createdAt: Long,
 )
 

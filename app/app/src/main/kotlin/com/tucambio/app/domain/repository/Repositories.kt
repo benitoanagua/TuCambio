@@ -132,6 +132,13 @@ interface CajaRepository {
     suspend fun upsertClosing(closing: CajaClosing)
 }
 
+/** Notas del hilo de una operación. Append-only: solo inserción. */
+interface OperationNoteRepository {
+    fun observeNotesForOperation(operationId: String): Flow<List<OperationNote>>
+    suspend fun notesForOperation(operationId: String): List<OperationNote>
+    suspend fun addNote(note: OperationNote)
+}
+
 /** Almacenamiento local de archivos de evidencia (privado, offline). */
 interface EvidenceFileStore {
     /** Persiste bytes y devuelve la ruta relativa de almacenamiento. */

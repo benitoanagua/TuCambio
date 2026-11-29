@@ -222,6 +222,7 @@ fun RegisterMovementScreen(vm: AppViewModel, onDone: () -> Unit) {
     var reference by remember { mutableStateOf("") }
     var effectiveAt by remember { mutableStateOf(System.currentTimeMillis()) }
     var effectiveZone by remember { mutableStateOf(ZoneId.systemDefault().id) }
+    var counterparty by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
 
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -255,6 +256,9 @@ fun RegisterMovementScreen(vm: AppViewModel, onDone: () -> Unit) {
                     zoneId = effectiveZone,
                     onResolved = { epoch, zone -> effectiveAt = epoch; effectiveZone = zone },
                 )
+                OutlinedTextField(counterparty, { counterparty = it },
+                    label = { Text("Ordenante (opcional)") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(notes, { notes = it }, label = { Text("Observaciones") },
                     modifier = Modifier.fillMaxWidth())
             }
@@ -271,6 +275,7 @@ fun RegisterMovementScreen(vm: AppViewModel, onDone: () -> Unit) {
                             effectiveZoneId = effectiveZone,
                             institution = institution, reference = reference,
                             accountLabel = null, notes = notes,
+                            counterpartyName = counterparty,
                         )
                     }
                     onDone()
@@ -322,6 +327,7 @@ fun MovementDetailScreen(vm: AppViewModel, movementId: String, onOpenOperation: 
                 KvRow("Fecha efectiva", EffectiveInstant.format(m.effectiveAt, m.effectiveZone))
                 m.institution?.let { KvRow("Institución", it) }
                 m.reference?.let { KvRow("Referencia", it) }
+                m.counterpartyName?.let { KvRow("Ordenante", it) }
                 m.accountLabel?.let { KvRow("Cuenta", it) }
                 m.notes?.let { KvRow("Notas", it) }
                 m.operationId?.let {

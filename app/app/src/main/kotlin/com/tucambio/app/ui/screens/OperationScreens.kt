@@ -93,6 +93,9 @@ fun OperationCreateScreen(vm: AppViewModel, onDone: () -> Unit) {
     var pairId by remember { mutableStateOf<String?>(null) }
     var amount by remember { mutableStateOf("") }
     var estimate by remember { mutableStateOf<Money?>(null) }
+    var availabilityIssues by remember {
+        mutableStateOf<List<com.tucambio.app.domain.service.AvailabilityEvaluator.Issue>>(emptyList())
+    }
     var submitting by remember { mutableStateOf(false) }
     // Una clave por entrada al formulario: los reintentos del mismo envío
     // devuelven la misma operación en lugar de duplicarla (G-OPS-03).
@@ -106,12 +109,16 @@ fun OperationCreateScreen(vm: AppViewModel, onDone: () -> Unit) {
 
     LaunchedEffect(type, pairId, amount) {
         estimate = null
+        availabilityIssues = emptyList()
         val p = selectedPair ?: return@LaunchedEffect
         val src = expectedSource ?: return@LaunchedEffect
         val m = Money.parseOrNull(src, amount) ?: return@LaunchedEffect
         estimate = vm.rateUC.estimate(p, m, vm.settings.value.rounding()) { code ->
             currencies.firstOrNull { it.code == code }?.decimalPlaces ?: 2
         }?.first
+        availabilityIssues = vm.opUC.checkAvailability(
+            type, p.id, src, p.other(src), m,
+        )
     }
 
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -150,6 +157,13 @@ fun OperationCreateScreen(vm: AppViewModel, onDone: () -> Unit) {
                     Text("Estimación: ${formatMoneyShort(it)} (sujeta a tasa vigente al verificar)",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                // Disponibilidad por dimensión (G-MON-04): se avisa, no se bloquea
+                // (la política de bloqueo sigue pendiente de D05/P19/P20).
+                availabilityIssues.forEach { issue ->
+                    Text("⚠ ${issue.dimension.label}: ${issue.reason}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error)
                 }
             }
         }
@@ -201,6 +215,23 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
     var showDestPicker by remember { mutableStateOf(false) }
     var reason by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+
+    // Hilo de notas append-only (PR-11)
+    val notes by vm.container.operationNoteRepository
+        .observeNotesForOperation(op.id)
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    var noteBody by remember { mutableStateOf("") }
+    var noteKind by remember { mutableStateOf(OperationNoteKind.COMENTARIO) }
+    var pendingInfo by remember { mutableStateOf(false) }
+    LaunchedEffect(op.id, notes.size) {
+        pendingInfo = vm.noteUC.pendingInfoRequest(op.id)
+    }
+    val noteKinds = if (me.role == Role.SOCIO) {
+        listOf(OperationNoteKind.COMENTARIO)
+    } else {
+        listOf(OperationNoteKind.COMENTARIO, OperationNoteKind.SOLICITUD_INFORMACION,
+            OperationNoteKind.OBSERVACION)
+    }
 
     val evidencePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -358,6 +389,42 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                         Text("• ${inc.type.label}: ${inc.description} (${inc.status.label})",
                             style = MaterialTheme.typography.bodySmall)
                     }
+                }
+            }
+        }
+
+        item {
+            SectionCard("Notas (${notes.size})") {
+                if (pendingInfo) {
+                    Text("Hay una solicitud de información pendiente.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.tertiary)
+                }
+                notes.takeLast(20).forEach { n ->
+                    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                        Text("${formatInstant(n.createdAt)} — ${n.kind.label} · ${n.authorRole} ${n.authorId.take(8)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(n.body, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                if (me.can(Capability.OPERAR)) {
+                    noteKinds.forEach { k ->
+                        FilterChip(
+                            selected = noteKind == k,
+                            onClick = { noteKind = k },
+                            label = { Text(k.label) },
+                        )
+                    }
+                    OutlinedTextField(noteBody, { noteBody = it },
+                        label = { Text("Agregar nota") },
+                        modifier = Modifier.fillMaxWidth())
+                    OutlinedButton(enabled = noteBody.isNotBlank(), onClick = {
+                        scope.launch {
+                            vm.noteUC.addNote(me, op.id, noteKind, noteBody)
+                            noteBody = ""
+                        }
+                    }) { Text("Agregar") }
                 }
             }
         }
