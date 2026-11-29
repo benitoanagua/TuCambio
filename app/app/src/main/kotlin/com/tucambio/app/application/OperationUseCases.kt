@@ -396,8 +396,14 @@ class OperationUseCases(
                 payout.amount == op.finalTargetAmount &&
                 payout.amount.currencyCode == op.targetCurrencyCode
         ) { "El importe confirmado del destino no coincide con el pago de la operación" }
+        // Captura del hecho externo verificado (PR-07, como el servidor).
         return transition(op, OperationStatus.FINALIZADA, actor, Capability.OPERAR,
-            "OPERATION_FINALIZED", expectedVersion = expectedVersion)
+            "OPERATION_FINALIZED", expectedVersion = expectedVersion) {
+            it.copy(
+                destinationConfirmedAt = System.currentTimeMillis(),
+                destinationConfirmedAmount = destinationMovement.amount,
+            )
+        }
     }
 
     /**

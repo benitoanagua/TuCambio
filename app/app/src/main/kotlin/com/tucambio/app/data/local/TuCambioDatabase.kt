@@ -95,6 +95,14 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
     }
 }
 
+/** Captura del destino confirmado al finalizar la operación (PR-07). */
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE operations ADD COLUMN destinationConfirmedAt INTEGER")
+        db.execSQL("ALTER TABLE operations ADD COLUMN destinationConfirmedAmount TEXT")
+    }
+}
+
 @Database(
     entities = [
         CurrencyEntity::class,
@@ -114,7 +122,7 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
         NotificationEntity::class,
         CajaClosingEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 

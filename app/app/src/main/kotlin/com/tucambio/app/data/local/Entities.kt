@@ -101,6 +101,9 @@ data class OperationEntity(
     val expiresAt: Long?,
     val cancelReason: String?,
     val rejectReason: String?,
+    /** Instante e importe del destino confirmado al finalizar (PR-07). */
+    val destinationConfirmedAt: Long?,
+    val destinationConfirmedAmount: String?,
     /** Versión optimista: se incrementa en cada escritura persistida. */
     val version: Int = 1,
     /** Clave de idempotencia de la creación; única cuando no es nula. */

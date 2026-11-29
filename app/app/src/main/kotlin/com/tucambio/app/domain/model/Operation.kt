@@ -43,6 +43,9 @@ data class Operation(
     val expiresAt: Long?,
     val cancelReason: String?,
     val rejectReason: String?,
+    /** Hecho externo confirmado al finalizar: instante y importe del destino. */
+    val destinationConfirmedAt: Long? = null,
+    val destinationConfirmedAmount: Money? = null,
     /** Versión optimista persistida: detecta contexto obsoleto (expected_version). */
     val version: Int = 1,
     /** Clave de idempotencia de la creación; única cuando no es nula. */

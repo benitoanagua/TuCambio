@@ -47,6 +47,11 @@ fun LiquidationsScreen(vm: AppViewModel) {
     var payoutAmount by remember { mutableStateOf("") }
     var payoutRef by remember { mutableStateOf("") }
     var payoutInstitution by remember { mutableStateOf("") }
+    var batchPaying by remember { mutableStateOf<SettlementBatch?>(null) }
+    var batchPayAmount by remember { mutableStateOf("") }
+    var batchPayRef by remember { mutableStateOf("") }
+    var batchPayInstitution by remember { mutableStateOf("") }
+    var batchPayKey by remember { mutableStateOf("") }
 
     val eligibleForBatch = operations.filter { it.status == OperationStatus.EN_LIQUIDACION }
     val eligibleForPayout = operations.filter { it.status == OperationStatus.EN_LIQUIDACION }
@@ -109,9 +114,18 @@ fun LiquidationsScreen(vm: AppViewModel) {
                         }
                         if (me.can(Capability.LIQUIDAR) &&
                             (b.status == SettlementBatchStatus.CREADO || b.status == SettlementBatchStatus.COMPLETADO_CON_ERRORES)) {
-                            TextButton(onClick = {}, enabled = false) {
-                                Text("Pago externo único requerido")
-                            }
+                            TextButton(onClick = {
+                                batchPaying = b
+                                val opsInBatch = operations.filter { it.id in b.operationIds }
+                                val total = opsInBatch.mapNotNull { it.finalTargetAmount }
+                                    .reduceOrNull { acc, m -> acc + m }
+                                batchPayAmount = total?.toPlainString() ?: ""
+                                batchPayRef = ""
+                                batchPayInstitution = ""
+                                // Una clave por apertura del diálogo: los reintentos
+                                // del mismo envío reutilizan los pagos ya registrados.
+                                batchPayKey = "batchpay-${b.id}-${System.currentTimeMillis()}"
+                            }) { Text("Registrar pago único") }
                         }
                     }
                 }
@@ -192,6 +206,56 @@ fun LiquidationsScreen(vm: AppViewModel) {
                 ) { Text("Registrar pago") }
             },
             dismissButton = { TextButton(onClick = { payoutOp = null }) { Text("Cancelar") } },
+        )
+    }
+
+    // Pago externo único del lote (PR-08)
+    batchPaying?.let { batch ->
+        val batchOps = operations.filter { it.id in batch.operationIds }
+        val batchCurrency = batchOps.firstOrNull()?.targetCurrencyCode ?: ""
+        val expectedTotal = batchOps.mapNotNull { it.finalTargetAmount }
+            .reduceOrNull { acc, m -> acc + m }
+        AlertDialog(
+            onDismissRequest = { batchPaying = null },
+            title = { Text("Pago externo del lote") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Total esperado: ${expectedTotal?.let { formatMoneyShort(it) } ?: "—"}",
+                        style = MaterialTheme.typography.bodySmall)
+                    Text("El importe debe ser exactamente la suma de las operaciones del lote.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(batchPayAmount, { batchPayAmount = it },
+                        label = { Text("Importe total ($batchCurrency)") }, singleLine = true)
+                    OutlinedTextField(batchPayRef, { batchPayRef = it },
+                        label = { Text("Referencia del pago") }, singleLine = true)
+                    OutlinedTextField(batchPayInstitution, { batchPayInstitution = it },
+                        label = { Text("Institución") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = Money.parseOrNull(batchCurrency, batchPayAmount) != null &&
+                        batchPayRef.isNotBlank() && batchPayInstitution.isNotBlank(),
+                    onClick = {
+                        val amount = Money.parseOrNull(batchCurrency, batchPayAmount) ?: return@TextButton
+                        vm.run {
+                            settleUC.processBatch(
+                                me, batch.id,
+                                BatchPayment(
+                                    amount = amount,
+                                    paidAt = System.currentTimeMillis(),
+                                    reference = batchPayRef.trim(),
+                                    institution = batchPayInstitution.trim(),
+                                    idempotencyKey = batchPayKey,
+                                ),
+                            )
+                        }
+                        batchPaying = null
+                    },
+                ) { Text("Registrar pago del lote") }
+            },
+            dismissButton = { TextButton(onClick = { batchPaying = null }) { Text("Cancelar") } },
         )
     }
 }

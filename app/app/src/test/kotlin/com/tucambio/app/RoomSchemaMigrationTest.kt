@@ -7,6 +7,7 @@ import com.tucambio.app.data.local.MIGRATION_2_3
 import com.tucambio.app.data.local.MIGRATION_3_4
 import com.tucambio.app.data.local.MIGRATION_4_5
 import com.tucambio.app.data.local.MIGRATION_5_6
+import com.tucambio.app.data.local.MIGRATION_6_7
 import com.tucambio.app.data.local.TuCambioDatabase
 import org.junit.Assert.*
 import org.junit.Rule
@@ -17,7 +18,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Gate PR-01: valida las migraciones Room reales desde los esquemas
- * versionados (v1→v6 completa y v3→v6, v4→v6 y v5→v6 puntuales) usando
+ * versionados (v1→v7 completa y v3→v7, v4→v7, v5→v7 y v6→v7 puntuales) usando
  * `MigrationTestHelper` sobre los esquemas JSON exportados en
  * `app/schemas/` (expuestos como assets). A diferencia de MigrationTest,
  * que ejercita el SQL de cada migración de forma aislada, aquí Room crea
@@ -76,14 +77,14 @@ class RoomSchemaMigrationTest {
     }
 
     @Test
-    fun `migracion real v1 a v6 conserva datos y valida esquema`() {
+    fun `migracion real v1 a v7 conserva datos y valida esquema`() {
         val oldDb = migrationHelper.createDatabase("schema-v1.db", 1)
         seedV1Data(oldDb)
         migrationHelper.closeWhenFinished(oldDb)
 
         val migrated = migrationHelper.runMigrationsAndValidate(
-            "schema-v1.db", 6, true,
-            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
+            "schema-v1.db", 7, true,
+            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
         )
         try {
             assertMigratedState(migrated)
@@ -93,7 +94,7 @@ class RoomSchemaMigrationTest {
     }
 
     @Test
-    fun `migracion real v3 a v4 anade zona efectiva conservando movimientos`() {
+    fun `migracion real v3 a v7 anade zona efectiva conservando movimientos`() {
         val oldDb = migrationHelper.createDatabase("schema-v3.db", 3)
         oldDb.execSQL(
             "INSERT INTO movements (id, currencyCode, amount, direction, effectiveAt, institution, " +
@@ -105,7 +106,7 @@ class RoomSchemaMigrationTest {
         migrationHelper.closeWhenFinished(oldDb)
 
         val migrated = migrationHelper.runMigrationsAndValidate(
-            "schema-v3.db", 6, true, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
+            "schema-v3.db", 7, true, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
         )
         try {
             migrated.query(
@@ -122,7 +123,7 @@ class RoomSchemaMigrationTest {
     }
 
     @Test
-    fun `migracion real v4 a v5 anade version e idempotencia de operaciones`() {
+    fun `migracion real v4 a v7 anade version e idempotencia de operaciones`() {
         val oldDb = migrationHelper.createDatabase("schema-v4.db", 4)
         oldDb.execSQL(
             "INSERT INTO operations (id, type, pairId, sourceCurrencyCode, " +
@@ -134,7 +135,7 @@ class RoomSchemaMigrationTest {
         migrationHelper.closeWhenFinished(oldDb)
 
         val migrated = migrationHelper.runMigrationsAndValidate(
-            "schema-v4.db", 6, true, MIGRATION_4_5, MIGRATION_5_6,
+            "schema-v4.db", 7, true, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
         )
         try {
             migrated.query(
@@ -171,7 +172,7 @@ class RoomSchemaMigrationTest {
     }
 
     @Test
-    fun `migracion real v5 a v6 hace nullable la expiracion conservando ajustes`() {
+    fun `migracion real v5 a v7 hace nullable la expiracion conservando ajustes`() {
         val oldDb = migrationHelper.createDatabase("schema-v5.db", 5)
         oldDb.execSQL(
             "INSERT INTO app_settings (`key`, roundingModeName, " +
@@ -181,7 +182,7 @@ class RoomSchemaMigrationTest {
         migrationHelper.closeWhenFinished(oldDb)
 
         val migrated = migrationHelper.runMigrationsAndValidate(
-            "schema-v5.db", 6, true, MIGRATION_5_6,
+            "schema-v5.db", 7, true, MIGRATION_5_6, MIGRATION_6_7,
         )
         try {
             migrated.query(
@@ -202,6 +203,46 @@ class RoomSchemaMigrationTest {
             ).use { c ->
                 assertTrue(c.moveToFirst())
                 assertTrue(c.isNull(0))
+            }
+        } finally {
+            migrated.close()
+        }
+    }
+
+    @Test
+    fun `migracion real v6 a v7 anade captura de destino confirmado`() {
+        val oldDb = migrationHelper.createDatabase("schema-v6.db", 6)
+        oldDb.execSQL(
+            "INSERT INTO operations (id, type, pairId, sourceCurrencyCode, " +
+                "targetCurrencyCode, requestedAmount, status, ownerId, createdBy, " +
+                "createdAt, updatedAt, version) " +
+                "VALUES ('op-6', 'COMPRA', 'pair-usd-bob', 'USD', 'BOB', " +
+                "'USD=100.00', 'FINALIZADA', 'usr', 'usr', 1700000000000, 1700000000000, 3)"
+        )
+        migrationHelper.closeWhenFinished(oldDb)
+
+        val migrated = migrationHelper.runMigrationsAndValidate(
+            "schema-v6.db", 7, true, MIGRATION_6_7,
+        )
+        try {
+            migrated.query(
+                "SELECT destinationConfirmedAt, destinationConfirmedAmount, version " +
+                    "FROM operations WHERE id = 'op-6'"
+            ).use { c ->
+                assertTrue(c.moveToFirst())
+                assertTrue(c.isNull(0))
+                assertTrue(c.isNull(1))
+                assertEquals(3, c.getInt(2))
+            }
+            migrated.execSQL(
+                "UPDATE operations SET destinationConfirmedAt = 1700000100000, " +
+                    "destinationConfirmedAmount = 'BOB=695.00' WHERE id = 'op-6'"
+            )
+            migrated.query(
+                "SELECT destinationConfirmedAmount FROM operations WHERE id = 'op-6'"
+            ).use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("BOB=695.00", c.getString(0))
             }
         } finally {
             migrated.close()

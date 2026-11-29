@@ -10,6 +10,7 @@ import com.tucambio.app.data.local.MIGRATION_2_3
 import com.tucambio.app.data.local.MIGRATION_3_4
 import com.tucambio.app.data.local.MIGRATION_4_5
 import com.tucambio.app.data.local.MIGRATION_5_6
+import com.tucambio.app.data.local.MIGRATION_6_7
 import com.tucambio.app.data.repository.*
 import com.tucambio.app.domain.repository.*
 
@@ -22,7 +23,7 @@ class AppContainer(context: Context) {
         context.applicationContext,
         TuCambioDatabase::class.java,
         "tucambio.db",
-    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
         .addCallback(AUDIT_IMMUTABILITY_CALLBACK)
         .build()
 

@@ -196,6 +196,9 @@ class FlowTest {
         val reloaded = operations.operation(op.id)!!
         assertEquals(OperationStatus.FINALIZADA, reloaded.status)
         assertEquals("695", reloaded.finalTargetAmount!!.amount.setScale(0).toPlainString())
+        // PR-07: el destino confirmado queda capturado como hecho externo.
+        assertNotNull(reloaded.destinationConfirmedAt)
+        assertEquals(0, Money.of("BOB", "695").compareTo(reloaded.destinationConfirmedAmount!!))
 
         // 10. Auditoría registró el ciclo
         val events = audit.eventsFor("Operation", op.id)
@@ -685,37 +688,87 @@ class FlowTest {
         assertEquals(OperationStatus.PENDIENTE, operations.operation(op2.id)!!.status)
     }
 
-    @Test
-    fun `lote no genera pagos sinteticos sin pago externo unico`() = runTest {
-        seedCatalog()
+    private suspend fun opEnLiquidacion(amount: String = "10"): Operation {
         val op = opUC.createOperation(
-            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB", Money.of("USD", "10"),
-        )
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB", Money.of("USD", amount))
         opUC.submit(socio, op.id)
         val source = movUC.registerMovement(
-            socio, "USD", Money.of("USD", "10"), MovementDirection.INGRESO,
-            System.currentTimeMillis(), "Banco", "REF-LOTE", null, null, "batch-source",
-        )
+            socio, "USD", Money.of("USD", amount), MovementDirection.INGRESO,
+            System.currentTimeMillis(), "Banco", "REF-$amount", null, null, "src-$amount")
         movUC.associate(socio, source.id, op.id, MovementOperationRole.ORIGEN)
         movUC.setVerification(operaciones, source.id, MovementStatus.CONFIRMADO)
         opUC.approveForLiquidation(operaciones, op.id)
         opUC.requestLiquidation(operaciones, op.id, "dst-1")
-        val batch = settleUC.createBatch(operaciones, listOf(op.id), null)
+        return operations.operation(op.id)!!
+    }
+
+    @Test
+    fun `lote procesa pago externo unico con total exacto e idempotencia`() = runTest {
+        seedCatalog()
+        val op1 = opEnLiquidacion("10")
+        val op2 = opEnLiquidacion("20")
+        val batch = settleUC.createBatch(operaciones, listOf(op1.id, op2.id), null)
         assertEquals(0, settleUC.payouts().size)
 
-        try {
-            settleUC.processBatch(operaciones, batch.id)
-            fail("el lote no debe generar pagos sin un pago externo registrado")
-        } catch (expected: IllegalStateException) {
-            assertTrue(expected.message.orEmpty().contains("No se generarán pagos sintéticos"))
-        }
-
-        assertEquals(0, settleUC.payouts().size)
-        assertEquals(SettlementBatchStatus.CREADO, settlements.batch(batch.id)!!.status)
-        assertEquals(
-            SettlementBatchItemStatus.PENDIENTE,
-            settleUC.itemsForBatch(batch.id).single().status,
+        val total = op1.finalTargetAmount!! + op2.finalTargetAmount!!
+        val payment = BatchPayment(
+            amount = total, paidAt = System.currentTimeMillis(),
+            reference = "EXT-LOTE-1", institution = "Banco X",
+            idempotencyKey = "batchpay-1",
         )
+        val done = settleUC.processBatch(operaciones, batch.id, payment)
+        assertEquals(SettlementBatchStatus.COMPLETADO, done.status)
+        assertEquals(2, settleUC.payouts().size)
+        // Cada operación tiene su payout y su movimiento destino DECLARADO.
+        settleUC.payoutsForOperation(op1.id).single().let { p ->
+            assertEquals("EXT-LOTE-1", p.reference)
+            assertEquals(batch.id, p.batchId)
+        }
+        val destMov = movements.findByIdempotencyKey("payout-batchpay-1:${op1.id}")!!
+        assertEquals(MovementStatus.DECLARADO, destMov.status)
+        // Sin pago externo verificado no se puede finalizar.
+        try {
+            opUC.confirmReceipt(socio, op1.id)
+            fail("no debe finalizarse con destino DECLARADO")
+        } catch (expected: IllegalArgumentException) { }
+
+        // Reintento con la misma clave: no duplica payouts ni falla.
+        val again = settleUC.processBatch(operaciones, batch.id, payment)
+        assertEquals(SettlementBatchStatus.COMPLETADO, again.status)
+        assertEquals(2, settleUC.payouts().size)
+    }
+
+    @Test
+    fun `lote rechaza total distinto y errores parciales por item`() = runTest {
+        seedCatalog()
+        val op1 = opEnLiquidacion("10")
+        val op2 = opEnLiquidacion("20")
+        val batch = settleUC.createBatch(operaciones, listOf(op1.id, op2.id), null)
+        val total = op1.finalTargetAmount!! + op2.finalTargetAmount!!
+
+        // Total incorrecto: rechazado antes de tocar nada.
+        try {
+            settleUC.processBatch(
+                operaciones, batch.id,
+                BatchPayment(total + Money.of("BOB", "1"), System.currentTimeMillis(),
+                    "EXT-X", "Banco", "batchpay-bad"))
+            fail("un total distinto debe rechazarse")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("no coincide"))
+        }
+        assertEquals(0, settleUC.payouts().size)
+
+        // Error parcial: una operación cancelada antes del proceso queda en ERROR
+        // y la otra se liquida; el lote queda COMPLETADO_CON_ERRORES.
+        opUC.cancel(socio, op2.id, "desistimiento")
+        val done = settleUC.processBatch(
+            operaciones, batch.id,
+            BatchPayment(total, System.currentTimeMillis(), "EXT-OK", "Banco", "batchpay-ok"))
+        assertEquals(SettlementBatchStatus.COMPLETADO_CON_ERRORES, done.status)
+        assertEquals(1, settleUC.payouts().size)
+        val items = settleUC.itemsForBatch(batch.id)
+        assertEquals(SettlementBatchItemStatus.ERROR, items.single { it.operationId == op2.id }.status)
+        assertEquals(SettlementBatchItemStatus.LIQUIDADA, items.single { it.operationId == op1.id }.status)
     }
 
     @Test

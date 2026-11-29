@@ -98,6 +98,8 @@ fun OperationEntity.toDomain() = Operation(
     expiresAt = expiresAt,
     cancelReason = cancelReason,
     rejectReason = rejectReason,
+    destinationConfirmedAt = destinationConfirmedAt,
+    destinationConfirmedAmount = stringToMoney(destinationConfirmedAmount, targetCurrencyCode),
     version = version,
     idempotencyKey = idempotencyKey,
 )
@@ -127,6 +129,8 @@ fun Operation.toEntity() = OperationEntity(
     expiresAt = expiresAt,
     cancelReason = cancelReason,
     rejectReason = rejectReason,
+    destinationConfirmedAt = destinationConfirmedAt,
+    destinationConfirmedAmount = moneyToStringOrNull(destinationConfirmedAmount),
     version = version,
     idempotencyKey = idempotencyKey,
 )

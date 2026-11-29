@@ -66,3 +66,24 @@ data class PayoutRecord(
     val idempotencyKey: String,
     val batchId: String?,
 )
+
+/**
+ * Pago externo único que cubre un lote completo (PR-08): un solo hecho
+ * bancario cuyo importe debe igualar exactamente la suma de los montos
+ * finales de las operaciones del lote. El reparto por operación se hace
+ * con claves de idempotencia derivadas, nunca con pagos sintéticos.
+ */
+data class BatchPayment(
+    val amount: Money,
+    val paidAt: Long,
+    val reference: String,
+    val institution: String,
+    val idempotencyKey: String,
+) {
+    init {
+        require(amount.isPositive()) { "El pago del lote debe ser positivo" }
+        require(reference.isNotBlank()) { "El pago del lote requiere referencia" }
+        require(institution.isNotBlank()) { "El pago del lote requiere institución" }
+        require(idempotencyKey.isNotBlank()) { "El pago del lote requiere clave de idempotencia" }
+    }
+}
