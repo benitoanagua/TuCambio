@@ -38,7 +38,7 @@ jobs:
 
       - name: Run unit tests
         working-directory: app
-        run: ./gradlew --no-daemon :app:testDebugUnitTest
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:testReleaseUnitTest
 
       - name: Run Android lint
         working-directory: app
