@@ -309,9 +309,31 @@ class OperationUseCases(
         require(op.status == OperationStatus.EN_LIQUIDACION) {
             "La operación debe estar en liquidación"
         }
-        require(settlements.payoutsForOperation(operationId).isNotEmpty()) {
-            "No hay pago de destino registrado para esta operación"
+        val payouts = settlements.payoutsForOperation(operationId)
+        require(payouts.size == 1) {
+            "La operación debe tener exactamente un pago de destino registrado"
         }
+        val payout = payouts.single()
+        require(!payout.institution.isNullOrBlank() && !payout.reference.isNullOrBlank()) {
+            "El pago debe incluir institución y referencia"
+        }
+        val destinationMovementId = op.destinationMovementId
+            ?: error("No hay movimiento de destino asociado al pago")
+        val destinationMovement = movements.movement(destinationMovementId)
+            ?: error("El movimiento de destino asociado no existe")
+        require(
+            destinationMovement.operationId == operationId &&
+                destinationMovement.operationRole == MovementOperationRole.DESTINO &&
+                destinationMovement.direction == MovementDirection.EGRESO
+        ) { "El movimiento asociado no corresponde al destino de esta operación" }
+        require(destinationMovement.status == MovementStatus.CONFIRMADO) {
+            "El movimiento de destino debe estar CONFIRMADO antes de finalizar"
+        }
+        require(
+            destinationMovement.amount == payout.amount &&
+                payout.amount == op.finalTargetAmount &&
+                payout.amount.currencyCode == op.targetCurrencyCode
+        ) { "El importe confirmado del destino no coincide con el pago de la operación" }
         return transition(op, OperationStatus.FINALIZADA, actor, Capability.OPERAR,
             "OPERATION_FINALIZED")
     }

@@ -178,7 +178,17 @@ class FlowTest {
         )
         assertEquals(payout.id, payout2.id) // idempotente, no duplica
 
-        // 8. Socio confirma recepción → FINALIZADA
+        // 8. No se puede finalizar mientras el movimiento de destino siga DECLARADO.
+        val destinationMovement = movements.findByIdempotencyKey("payout-pay-1")!!
+        try {
+            opUC.confirmReceipt(socio, op.id)
+            fail("no debe finalizarse con un movimiento de destino no confirmado")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("CONFIRMADO"))
+        }
+        movUC.setVerification(operaciones, destinationMovement.id, MovementStatus.CONFIRMADO)
+
+        // 9. Solo el hecho externo verificado permite finalizar.
         opUC.confirmReceipt(socio, op.id)
         assertEquals(OperationStatus.FINALIZADA, operations.operation(op.id)!!.status)
 

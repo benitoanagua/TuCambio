@@ -49,6 +49,8 @@ class SettlementUseCases(
     ): PayoutRecord {
         actor.require(Capability.LIQUIDAR)
         require(idempotencyKey.isNotBlank()) { "Se requiere clave de idempotencia" }
+        require(!institution.isNullOrBlank()) { "La institución del pago es obligatoria" }
+        require(!reference.isNullOrBlank()) { "La referencia del pago es obligatoria" }
 
         settlements.findPayoutByIdempotencyKey(idempotencyKey)?.let { existing ->
             require(
