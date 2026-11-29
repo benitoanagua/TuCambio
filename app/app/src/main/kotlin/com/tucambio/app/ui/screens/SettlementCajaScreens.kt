@@ -175,7 +175,8 @@ fun LiquidationsScreen(vm: AppViewModel) {
             },
             confirmButton = {
                 TextButton(
-                    enabled = Money.parseOrNull(op.targetCurrencyCode, payoutAmount) != null,
+                    enabled = Money.parseOrNull(op.targetCurrencyCode, payoutAmount) != null &&
+                        payoutRef.isNotBlank() && payoutInstitution.isNotBlank(),
                     onClick = {
                         val amount = Money.parseOrNull(op.targetCurrencyCode, payoutAmount) ?: return@TextButton
                         vm.run {
