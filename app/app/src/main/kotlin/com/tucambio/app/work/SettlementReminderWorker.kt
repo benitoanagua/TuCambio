@@ -1,11 +1,11 @@
 package com.tucambio.app.work
 
 import android.content.Context
-import androidx.room.Room
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.tucambio.app.TuCambioApplication
 import com.tucambio.app.data.local.NotificationEntity
-import com.tucambio.app.data.local.TuCambioDatabase
+import kotlinx.coroutines.CancellationException
 
 /**
  * Recordatorio local de operaciones que llevan al menos 24 h en liquidación.
@@ -18,11 +18,11 @@ class SettlementReminderWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
-        val db = Room.databaseBuilder(
-            applicationContext,
-            TuCambioDatabase::class.java,
-            "tucambio.db",
-        ).build()
+        val app = applicationContext as? TuCambioApplication
+            ?: return Result.failure()
+        // Reutiliza exactamente la instancia Room del contenedor: mismas migraciones,
+        // callback de auditoría e invalidación de Flow que el resto de la aplicación.
+        val db = app.container.database
         return try {
             val cutoff = System.currentTimeMillis() - REMINDER_AFTER_MS
             val pending = db.operationDao().byStatuses(
@@ -47,10 +47,10 @@ class SettlementReminderWorker(
                 }
             }
             Result.success()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             Result.retry()
-        } finally {
-            db.close()
         }
     }
 
