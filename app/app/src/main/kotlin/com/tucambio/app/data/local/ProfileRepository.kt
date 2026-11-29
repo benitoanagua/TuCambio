@@ -92,6 +92,13 @@ class ProfileRepositoryImpl(
     override suspend fun remoteIdentityFor(profileId: String): String? =
         store.data.first()[stringPreferencesKey(REMOTE_ID_PREFIX + profileId)]
 
+    override fun observeRemoteIdentity(profileId: String): Flow<String?> =
+        store.data.map { it[stringPreferencesKey(REMOTE_ID_PREFIX + profileId)] }
+
+    override suspend fun unlinkRemoteIdentity(profileId: String) {
+        store.edit { it.remove(stringPreferencesKey(REMOTE_ID_PREFIX + profileId)) }
+    }
+
     /** Siembra los 4 perfiles de desarrollo con PIN provisional "1234". */
     private suspend fun ensureDefaults() {
         if (dao.count() > 0) return

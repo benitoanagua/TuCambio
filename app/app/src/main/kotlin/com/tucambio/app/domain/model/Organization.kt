@@ -46,18 +46,6 @@ data class OrganizationMembership(
 )
 
 /**
- * Vínculo explícito perfil local ↔ identidad remota (auth.users.id).
- * No concede autorización: solo permite resolver membresías en el servidor.
- */
-data class RemoteIdentity(
-    val profileId: String,
-    val remoteUserId: String,
-    val linkedAt: Long,
-    /** Última confirmación del servidor de que la identidad es válida. */
-    val lastVerifiedAt: Long?,
-)
-
-/**
  * Resultado de resolver el contexto de organización activa para un perfil.
  * `Authorized` solo significa que la caché local es coherente; los comandos
  * compartidos exigen además `remoteVerified == true` (verificación en

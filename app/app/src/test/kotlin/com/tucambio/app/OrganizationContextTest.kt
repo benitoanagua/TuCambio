@@ -51,7 +51,7 @@ class OrganizationContextTest {
             .addCallback(AUDIT_IMMUTABILITY_CALLBACK)
             .build()
         orgRepo = OrganizationRepositoryImpl(
-            context, db.organizationDao(), db.organizationMembershipDao(), db.remoteIdentityDao(),
+            context, db.organizationDao(), db.organizationMembershipDao(),
         )
         profileRepo = ProfileRepositoryImpl(context, db.userProfileDao())
         verifierAllows = false
@@ -59,10 +59,12 @@ class OrganizationContextTest {
             orgRepo, profileRepo,
             RemoteMembershipVerifier { _, _ -> verifierAllows },
         )
-        // DataStore persiste entre tests del mismo sandbox: limpiar selecciones.
+        // DataStore persiste entre tests del mismo sandbox: limpiar vínculos y selecciones.
         kotlinx.coroutines.runBlocking {
             orgRepo.selectActiveOrganization(actor.id, null)
             orgRepo.selectActiveOrganization("p-sin-id", null)
+            profileRepo.unlinkRemoteIdentity(actor.id)
+            profileRepo.unlinkRemoteIdentity("p-sin-id")
         }
     }
 
@@ -90,8 +92,10 @@ class OrganizationContextTest {
         )
     }
 
-    private suspend fun link(remote: String = remoteUser) =
-        orgUC.linkRemoteIdentity(actor, remote)
+    private suspend fun link(remote: String = remoteUser, profile: UserProfile = actor) {
+        profileRepo.upsertProfile(profile)
+        profileRepo.linkRemoteIdentity(profile.id, remote)
+    }
 
     // ── Dominio ────────────────────────────────────────────────────
 
@@ -150,7 +154,7 @@ class OrganizationContextTest {
         // Nueva instancia del repo sobre el mismo DataStore.
         val repo2 = OrganizationRepositoryImpl(
             ApplicationProvider.getApplicationContext(),
-            db.organizationDao(), db.organizationMembershipDao(), db.remoteIdentityDao(),
+            db.organizationDao(), db.organizationMembershipDao(),
         )
         assertEquals(orgA.id, repo2.activeOrganizationId(actor.id))
     }
@@ -165,8 +169,9 @@ class OrganizationContextTest {
 
     @Test
     fun `identidad remota invalida es rechazada`() = runTest {
-        expectThrows<IllegalArgumentException> { orgUC.linkRemoteIdentity(actor, "no-es-uuid") }
-        expectThrows<IllegalArgumentException> { orgUC.linkRemoteIdentity(actor, "123") }
+        profileRepo.upsertProfile(actor)
+        expectThrows<IllegalArgumentException> { profileRepo.linkRemoteIdentity(actor.id, "no-es-uuid") }
+        expectThrows<IllegalArgumentException> { profileRepo.linkRemoteIdentity(actor.id, "123") }
     }
 
     @Test
@@ -227,13 +232,11 @@ class OrganizationContextTest {
         link(); seedOrg(); orgUC.selectActiveOrganization(actor, orgA.id)
         verifierAllows = true
         assertEquals(orgA, orgUC.requireSharedContext(actor))
-        // La identidad queda marcada como verificada.
-        assertNotNull(orgRepo.remoteIdentityFor(actor.id)?.lastVerifiedAt)
     }
 
     @Test
     fun `membresia de otro usuario remoto no autoriza al perfil`() = runTest {
-        link(remoteUser)
+        link()
         seedOrg(remote = remoteUser2) // membresía de otro usuario
         // La selección segura la rechaza; y una selección forzada en DataStore
         // tampoco resuelve a un contexto autorizado.

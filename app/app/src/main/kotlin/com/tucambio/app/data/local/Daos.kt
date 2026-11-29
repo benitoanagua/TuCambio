@@ -217,18 +217,6 @@ interface UserProfileDao {
 // ── Organización remota y membresías (D02) ───────────────────────────
 
 @Dao
-interface RemoteIdentityDao {
-    @Query("SELECT * FROM remote_identities WHERE profileId = :profileId")
-    suspend fun byProfile(profileId: String): RemoteIdentityEntity?
-    @Query("SELECT * FROM remote_identities")
-    fun observeAll(): Flow<List<RemoteIdentityEntity>>
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(entity: RemoteIdentityEntity)
-    @Query("DELETE FROM remote_identities WHERE profileId = :profileId")
-    suspend fun delete(profileId: String)
-}
-
-@Dao
 interface OrganizationDao {
     @Query("SELECT * FROM organizations ORDER BY name")
     fun observeAll(): Flow<List<OrganizationEntity>>

@@ -342,7 +342,7 @@ Rutas abreviadas en este documento:
 | Flujo origen | F-IDP-07 |
 | Estado destino | PARCIAL |
 | Evidencia origen | `CasaDeCambio.kt`, `Socio.kt`, `CasaDeCambioRoutes.kt` |
-| Evidencia destino | Contexto de organización implementado (ADR-006): `remote_identities`/`organizations`/`organization_memberships` (Room v13), `OrganizationUseCases` con selección validada y `requireSharedContext` fail-closed; pestaña Organización en AdminScreen; RLS servidor + `my_tenant_memberships()` |
+| Evidencia destino | Contexto de organización implementado (ADR-006): `organizations`/`organization_memberships` (Room v13) + vínculo de identidad remota en ProfileRepository/AuthPort, `OrganizationUseCases` con selección validada y `requireSharedContext` fail-closed; pestaña Organización en AdminScreen; RLS servidor + `my_tenant_memberships()` |
 | Comportamiento faltante | Modelo de socios/contraparte (casa/sucursal/socio) para liquidación diaria, QR por cliente y cuenta corriente; verificador remoto real pendiente de M1.3 |
 | Impacto | La organización/tenant ya está aislada y fail-closed; la contraparte comercial sigue sin existir |
 | Prioridad | P2 |

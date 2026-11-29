@@ -207,8 +207,6 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
     val orgUC get() = container.organizationUseCases
     val organizationsFlow = container.organizationRepository.observeOrganizations()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val remoteIdentitiesFlow = container.organizationRepository.observeRemoteIdentities()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun membershipsFlow(remoteUserId: String) =
         container.organizationRepository.observeMemberships(remoteUserId)

@@ -181,17 +181,12 @@ val MIGRATION_10_11 = object : Migration(10, 11) {
 }
 
 /**
- * Organización remota y membresías cacheadas (D02): vínculos
- * perfil↔identidad remota, tenants y membresías. La selección de
- * organización activa vive en DataStore, no en Room.
+ * Organizaciones remotas (tenants) y membresías cacheadas (D02).
+ * La identidad remota perfil↔auth.users vive en ProfileRepository
+ * (ADR-005); la selección de organización activa en DataStore.
  */
 val MIGRATION_12_13 = object : Migration(12, 13) {
     override fun migrate(db: SupportSQLiteDatabase) {
-        db.execSQL(
-            "CREATE TABLE IF NOT EXISTS remote_identities (" +
-                "profileId TEXT NOT NULL PRIMARY KEY, remoteUserId TEXT NOT NULL, " +
-                "linkedAt INTEGER NOT NULL, lastVerifiedAt INTEGER)"
-        )
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS organizations (" +
                 "id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, slug TEXT NOT NULL, " +
@@ -234,7 +229,6 @@ val MIGRATION_12_13 = object : Migration(12, 13) {
         CajaClosingEntity::class,
         OperationNoteEntity::class,
         UserProfileEntity::class,
-        RemoteIdentityEntity::class,
         OrganizationEntity::class,
         OrganizationMembershipEntity::class,
     ],
@@ -260,7 +254,6 @@ abstract class TuCambioDatabase : RoomDatabase() {
     abstract fun operationNoteDao(): OperationNoteDao
     abstract fun cajaClosingDao(): CajaClosingDao
     abstract fun userProfileDao(): UserProfileDao
-    abstract fun remoteIdentityDao(): RemoteIdentityDao
     abstract fun organizationDao(): OrganizationDao
     abstract fun organizationMembershipDao(): OrganizationMembershipDao
 }

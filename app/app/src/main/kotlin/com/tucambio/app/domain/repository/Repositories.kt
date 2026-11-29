@@ -180,6 +180,9 @@ interface ProfileRepository {
     /** Vínculo explícito de identidad Auth; no concede permisos de tenant. */
     suspend fun linkRemoteIdentity(profileId: String, remoteUserId: String)
     suspend fun remoteIdentityFor(profileId: String): String?
+    fun observeRemoteIdentity(profileId: String): Flow<String?>
+    /** Desvincula la identidad remota del perfil (no borra la sesión remota). */
+    suspend fun unlinkRemoteIdentity(profileId: String)
 }
 
 /**
@@ -198,12 +201,6 @@ interface OrganizationRepository {
     suspend fun membership(organizationId: String, remoteUserId: String): OrganizationMembership?
     suspend fun upsertMembership(membership: OrganizationMembership)
     suspend fun deleteMembership(id: String)
-
-    /** Vínculo perfil local ↔ identidad remota. */
-    suspend fun remoteIdentityFor(profileId: String): RemoteIdentity?
-    fun observeRemoteIdentities(): Flow<List<RemoteIdentity>>
-    suspend fun upsertRemoteIdentity(identity: RemoteIdentity)
-    suspend fun deleteRemoteIdentity(profileId: String)
 
     /** Organización activa seleccionada por perfil (preferencia local). */
     fun observeActiveOrganizationId(profileId: String): Flow<String?>

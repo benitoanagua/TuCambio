@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 13,
-    "identityHash": "b96ef0a74471781e2fbed4be443eba7f",
+    "identityHash": "27767c109bfd9f02b69a6e95485c1151",
     "entities": [
       {
         "tableName": "currencies",
@@ -1488,41 +1488,6 @@
         }
       },
       {
-        "tableName": "remote_identities",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`profileId` TEXT NOT NULL, `remoteUserId` TEXT NOT NULL, `linkedAt` INTEGER NOT NULL, `lastVerifiedAt` INTEGER, PRIMARY KEY(`profileId`))",
-        "fields": [
-          {
-            "fieldPath": "profileId",
-            "columnName": "profileId",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "remoteUserId",
-            "columnName": "remoteUserId",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "linkedAt",
-            "columnName": "linkedAt",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "lastVerifiedAt",
-            "columnName": "lastVerifiedAt",
-            "affinity": "INTEGER"
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "profileId"
-          ]
-        }
-      },
-      {
         "tableName": "organizations",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `slug` TEXT NOT NULL, `status` TEXT NOT NULL, `syncedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
@@ -1635,7 +1600,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'b96ef0a74471781e2fbed4be443eba7f')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '27767c109bfd9f02b69a6e95485c1151')"
     ]
   }
 }

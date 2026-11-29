@@ -72,7 +72,7 @@ Los roles son agrupaciones configurables por tenant; los códigos de capacidad s
 
 ## Contexto de organización en el cliente Android (D02)
 
-- `RemoteIdentity` vincula explícitamente `user_profiles.id` ↔ `auth.users.id`; nunca se infiere ni autoriza por sí solo.
+- La identidad remota `auth.users.id` se vincula explícitamente al perfil local vía `ProfileRepository`/`AuthPort` (ADR-005); nunca se infiere ni autoriza por sí solo.
 - `organizations` y `organization_memberships` en Room son caché de solo lectura; la selección de organización activa es preferencia local en DataStore, no un permiso.
 - `OrganizationUseCases.requireSharedContext` falla cerrado: exige identidad remota + organización activa + membresía ACTIVE + tenant ACTIVE + confirmación del `RemoteMembershipVerifier`. Hoy el único verificador es deny-all → **ninguna operación compartida puede despacharse** hasta que exista el adaptador real (M1.3 Auth cliente) y la sincronización de la caché.
 - Detalle completo en `docs/migration/ADR-006-contexto-organizacion.md`.

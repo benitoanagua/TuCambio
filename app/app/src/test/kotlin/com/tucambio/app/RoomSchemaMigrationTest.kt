@@ -453,11 +453,8 @@ class RoomSchemaMigrationTest {
         )
         try {
             // Las tablas D02 existen y admiten escritura/lectura.
-            migrated.execSQL(
-                "INSERT INTO remote_identities (profileId, remoteUserId, linkedAt, " +
-                    "lastVerifiedAt) VALUES ('u12', '11111111-1111-1111-1111-111111111111', " +
-                    "1700000000000, NULL)"
-            )
+            // (La identidad remota perfil↔auth.users vive en ProfileRepository,
+            // no en Room — ver ADR-005/ADR-006.)
             migrated.execSQL(
                 "INSERT INTO organizations (id, name, slug, status, syncedAt) " +
                     "VALUES ('org-1', 'Casa Central', 'casa-central', 'ACTIVE', 1700000000000)"

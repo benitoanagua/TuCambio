@@ -382,13 +382,6 @@ fun UserProfile.toEntity() = UserProfileEntity(
 
 // ── Organización remota y membresías (D02) ───────────────────────────
 
-fun RemoteIdentityEntity.toDomain() = RemoteIdentity(
-    profileId, remoteUserId, linkedAt, lastVerifiedAt,
-)
-fun RemoteIdentity.toEntity() = RemoteIdentityEntity(
-    profileId, remoteUserId, linkedAt, lastVerifiedAt,
-)
-
 fun OrganizationEntity.toDomain() = Organization(
     id, name, slug, OrganizationStatus.valueOf(status), syncedAt,
 )

@@ -74,7 +74,6 @@ class AppContainer(context: Context) {
     /** D02: caché local de organizaciones/membresías + preferencia de org activa. */
     val organizationRepository: OrganizationRepository = OrganizationRepositoryImpl(
         context, database.organizationDao(), database.organizationMembershipDao(),
-        database.remoteIdentityDao(),
     )
 
     /** G-AUX-04: registro local rotativo de errores. */

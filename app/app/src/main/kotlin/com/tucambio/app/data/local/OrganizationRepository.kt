@@ -22,7 +22,6 @@ class OrganizationRepositoryImpl(
     private val context: Context,
     private val organizationDao: OrganizationDao,
     private val membershipDao: OrganizationMembershipDao,
-    private val remoteIdentityDao: RemoteIdentityDao,
 ) : OrganizationRepository {
 
     private fun key(profileId: String) = stringPreferencesKey("active_org_$profileId")
@@ -47,15 +46,6 @@ class OrganizationRepositoryImpl(
     override suspend fun upsertMembership(membership: OrganizationMembership) =
         membershipDao.upsert(membership.toEntity())
     override suspend fun deleteMembership(id: String) = membershipDao.delete(id)
-
-    override suspend fun remoteIdentityFor(profileId: String): RemoteIdentity? =
-        remoteIdentityDao.byProfile(profileId)?.toDomain()
-    override fun observeRemoteIdentities(): Flow<List<RemoteIdentity>> =
-        remoteIdentityDao.observeAll().map { list -> list.map { it.toDomain() } }
-    override suspend fun upsertRemoteIdentity(identity: RemoteIdentity) =
-        remoteIdentityDao.upsert(identity.toEntity())
-    override suspend fun deleteRemoteIdentity(profileId: String) =
-        remoteIdentityDao.delete(profileId)
 
     override fun observeActiveOrganizationId(profileId: String): Flow<String?> =
         context.organizationPreferences.data.map { it[key(profileId)] }

@@ -80,5 +80,9 @@ class AuthPortTest {
             linkedRemoteId = remoteUserId
         }
         override suspend fun remoteIdentityFor(profileId: String) = linkedRemoteId
+        override fun observeRemoteIdentity(profileId: String): Flow<String?> = flowOf(linkedRemoteId)
+        override suspend fun unlinkRemoteIdentity(profileId: String) {
+            linkedRemoteId = null
+        }
     }
 }

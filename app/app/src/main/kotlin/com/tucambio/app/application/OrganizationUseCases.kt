@@ -3,8 +3,6 @@ package com.tucambio.app.application
 import com.tucambio.app.domain.model.*
 import com.tucambio.app.domain.repository.OrganizationRepository
 import com.tucambio.app.domain.repository.ProfileRepository
-import java.time.Instant
-import java.util.UUID
 
 /**
  * Puerto de verificación remota de membresía (D02). La implementación real
@@ -22,16 +20,17 @@ object DenyAllRemoteMembershipVerifier : RemoteMembershipVerifier {
 }
 
 /**
- * Contexto de organización del perfil local activo (D02).
+ * Contexto de organización del perfil local activo (D02, ADR-006).
  *
  * Reglas:
- * - El perfil local es la identidad de operación offline; la identidad remota
- *   se vincula explícitamente y nunca se infiere.
+ * - El perfil local es la identidad de operación offline; la identidad
+ *   remota (auth.users.id) se vincula explícitamente vía AuthPort /
+ *   `ProfileRepository.linkRemoteIdentity` (ADR-005) y nunca se infiere.
  * - La organización activa seleccionada es preferencia local, no permiso.
  * - Solo una membresía ACTIVE sobre un tenant ACTIVE produce contexto
  *   autorizado; cualquier otro estado falla cerrado.
- * - `remoteVerified` indica que el servidor confirmó la membresía en la última
- *   verificación. Sin verificador remoto configurado nunca es true.
+ * - Los comandos compartidos exigen además confirmación del servidor a
+ *   través de [RemoteMembershipVerifier]; sin él nunca se despachan.
  */
 class OrganizationUseCases(
     private val repo: OrganizationRepository,
@@ -42,34 +41,18 @@ class OrganizationUseCases(
     suspend fun currentProfile(): UserProfile? =
         profiles.selectedProfileId()?.let { profiles.profile(it) }
 
-    /** Vincula el perfil local a un auth.users.id de Supabase (uuid). */
-    suspend fun linkRemoteIdentity(actor: UserProfile, remoteUserId: String) {
-        if (!isUuid(remoteUserId)) throw IllegalArgumentException("Identidad remota inválida")
-        val now = Instant.now().toEpochMilli()
-        val existing = repo.remoteIdentityFor(actor.id)
-        repo.upsertRemoteIdentity(
-            RemoteIdentity(
-                profileId = actor.id,
-                remoteUserId = remoteUserId,
-                linkedAt = existing?.linkedAt ?: now,
-                lastVerifiedAt = null,
-            ),
-        )
-    }
-
-    suspend fun unlinkRemoteIdentity(actor: UserProfile) = repo.deleteRemoteIdentity(actor.id)
-
-    suspend fun remoteIdentity(actor: UserProfile): RemoteIdentity? = repo.remoteIdentityFor(actor.id)
+    /** `auth.users.id` vinculado al perfil, o null si no hay vínculo. */
+    suspend fun remoteUserId(actor: UserProfile): String? = profiles.remoteIdentityFor(actor.id)
 
     /** Membresías del usuario remoto del perfil (caché local). */
     suspend fun memberships(actor: UserProfile): List<OrganizationMembership> {
-        val remoteId = repo.remoteIdentityFor(actor.id)?.remoteUserId ?: return emptyList()
+        val remoteId = profiles.remoteIdentityFor(actor.id) ?: return emptyList()
         return repo.membershipsFor(remoteId)
     }
 
     /** Organizaciones visibles para el perfil: solo donde su membresía existe. */
     suspend fun organizations(actor: UserProfile): List<Organization> {
-        val remoteId = repo.remoteIdentityFor(actor.id)?.remoteUserId ?: return emptyList()
+        val remoteId = profiles.remoteIdentityFor(actor.id) ?: return emptyList()
         val visible = repo.membershipsFor(remoteId).map { it.organizationId }.toSet()
         return repo.organizations().filter { it.id in visible }
     }
@@ -84,7 +67,7 @@ class OrganizationUseCases(
             repo.selectActiveOrganization(actor.id, null)
             return
         }
-        val remoteId = repo.remoteIdentityFor(actor.id)?.remoteUserId
+        val remoteId = profiles.remoteIdentityFor(actor.id)
             ?: throw IllegalStateException("El perfil no tiene identidad remota vinculada")
         val membership = repo.membership(organizationId, remoteId)
             ?: throw IllegalStateException("Sin membresía en la organización seleccionada")
@@ -103,12 +86,12 @@ class OrganizationUseCases(
      * el verificador remoto confirma la membresía ahora mismo.
      */
     suspend fun activeOrganizationContext(actor: UserProfile): OrganizationAccess {
-        val identity = repo.remoteIdentityFor(actor.id)
+        val remoteId = profiles.remoteIdentityFor(actor.id)
             ?: return OrganizationAccess.NoRemoteIdentity
         val orgId = repo.activeOrganizationId(actor.id)
             ?: return OrganizationAccess.NoSelection
         val org = repo.organization(orgId)
-            val membership = repo.membership(orgId, identity.remoteUserId)
+        val membership = repo.membership(orgId, remoteId)
         if (org == null || membership == null)
             return OrganizationAccess.MembershipMissing(orgId)
         if (membership.status != MembershipStatus.ACTIVE)
@@ -119,17 +102,13 @@ class OrganizationUseCases(
     }
 
     /**
-     * Verifica la membresía del usuario remoto contra el servidor. Si el
-     * verificador la confirma, actualiza `lastVerifiedAt` de la identidad
-     * remota y devuelve el contexto resultante.
+     * Verifica la membresía del usuario remoto contra el servidor y
+     * devuelve el contexto resultante.
      */
     suspend fun verifyRemoteMembership(actor: UserProfile, organizationId: String): OrganizationAccess {
-        val identity = repo.remoteIdentityFor(actor.id)
+        val remoteId = profiles.remoteIdentityFor(actor.id)
             ?: return OrganizationAccess.NoRemoteIdentity
-        val ok = remoteVerifier.verify(identity.remoteUserId, organizationId)
-        if (ok) {
-            repo.upsertRemoteIdentity(identity.copy(lastVerifiedAt = Instant.now().toEpochMilli()))
-        }
+        remoteVerifier.verify(remoteId, organizationId)
         return activeOrganizationContext(actor)
     }
 
@@ -141,25 +120,19 @@ class OrganizationUseCases(
      * para el flujo offline local.
      */
     suspend fun requireSharedContext(actor: UserProfile): Organization {
-        val identity = repo.remoteIdentityFor(actor.id)
+        val remoteId = profiles.remoteIdentityFor(actor.id)
             ?: throw RemoteAuthorizationUnavailableException()
         val orgId = repo.activeOrganizationId(actor.id)
             ?: throw RemoteAuthorizationUnavailableException()
-        val membership = repo.membership(orgId, identity.remoteUserId)
+        val membership = repo.membership(orgId, remoteId)
         val org = repo.organization(orgId)
-        val verified = remoteVerifier.verify(identity.remoteUserId, orgId)
+        val verified = remoteVerifier.verify(remoteId, orgId)
         if (!verified ||
             membership?.status != MembershipStatus.ACTIVE ||
             org?.status != OrganizationStatus.ACTIVE
         ) throw RemoteAuthorizationUnavailableException()
-        if (verified && identity.lastVerifiedAt == null) {
-            repo.upsertRemoteIdentity(identity.copy(lastVerifiedAt = Instant.now().toEpochMilli()))
-        }
         return org
     }
-
-    private fun isUuid(value: String): Boolean =
-        value.length == 36 && UUID.fromString(value).toString().equals(value, ignoreCase = true)
 }
 
 /** La autorización remota no pudo verificarse: las operaciones compartidas no pueden despacharse. */

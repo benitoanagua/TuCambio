@@ -279,43 +279,36 @@ private fun UsersAdmin(vm: AppViewModel) {
 private fun OrganizationAdmin(vm: AppViewModel) {
     val me = vm.profile.collectAsStateWithLifecycle().value ?: return
     val orgs by vm.organizationsFlow.collectAsStateWithLifecycle()
-    val identities by vm.remoteIdentitiesFlow.collectAsStateWithLifecycle()
-    val identity = identities.firstOrNull { it.profileId == me.id }
-    val memberships by vm.membershipsFlow(identity?.remoteUserId ?: "")
+    // La identidad remota canónica vive en ProfileRepository/AuthPort (ADR-005).
+    val remoteUserId by vm.profilesRepo.observeRemoteIdentity(me.id)
+        .collectAsStateWithLifecycle(null)
+    val memberships by vm.membershipsFlow(remoteUserId ?: "")
         .collectAsStateWithLifecycle(emptyList())
     val activeOrgId by vm.activeOrgIdFlow(me.id).collectAsStateWithLifecycle(null)
-    val access by produceState<OrganizationAccess?>(null, me.id, identity, memberships, activeOrgId) {
+    val access by produceState<OrganizationAccess?>(null, me.id, remoteUserId, memberships, activeOrgId) {
         value = vm.orgUC.activeOrganizationContext(me)
     }
 
-    var remoteIdInput by remember { mutableStateOf("") }
     var showUnlink by remember { mutableStateOf(false) }
 
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             SectionCard("Identidad remota") {
-                if (identity == null) {
+                if (remoteUserId == null) {
                     Text("Este perfil no está vinculado a una identidad remota.",
                         style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        remoteIdInput, { remoteIdInput = it },
-                        label = { Text("ID de usuario remoto (uuid)") },
-                        singleLine = true,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Button(enabled = remoteIdInput.isNotBlank(), onClick = {
-                        vm.run { orgUC.linkRemoteIdentity(me, remoteIdInput.trim()) }
-                    }) { Text("Vincular") }
-                } else {
-                    Text("Vinculado: ${identity.remoteUserId}",
-                        style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        "Verificado por última vez: " +
-                            (identity.lastVerifiedAt?.let { "${it}" } ?: "nunca"),
+                        if (vm.container.authPort.remoteAuthAvailable)
+                            "Vincula tu cuenta Supabase desde Más → Identidad y acceso. " +
+                                "El vínculo requiere una sesión remota real."
+                        else
+                            "Supabase Auth no está configurado; el vínculo remoto no está disponible.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                } else {
+                    Text("Vinculado: $remoteUserId",
+                        style = MaterialTheme.typography.bodyMedium)
                     TextButton(onClick = { showUnlink = true }) { Text("Desvincular") }
                 }
             }
@@ -353,7 +346,7 @@ private fun OrganizationAdmin(vm: AppViewModel) {
 
         item {
             SectionCard("Membresías") {
-                if (identity == null) {
+                if (remoteUserId == null) {
                     Text("Vincula una identidad remota para ver membresías.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -396,7 +389,7 @@ private fun OrganizationAdmin(vm: AppViewModel) {
             text = { Text("El perfil dejará de poder resolver membresías remotas. Los datos locales se conservan.") },
             confirmButton = {
                 TextButton(onClick = {
-                    vm.run { orgUC.unlinkRemoteIdentity(me) }
+                    vm.run { profilesRepo.unlinkRemoteIdentity(me.id) }
                     showUnlink = false
                 }) { Text("Desvincular") }
             },
