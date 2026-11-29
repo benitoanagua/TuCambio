@@ -132,7 +132,7 @@ Rutas abreviadas en este documento:
 | G-EVI-02 | Evidencias | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P2 | PR-26 | Recibir imagen compartida (WhatsApp), captura y recorte |
 | G-EVI-03 | Evidencias | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P3 | PR-26 | Política de retención/limpieza |
 | G-MOV-01 | Movimientos | RESUELTO Y VALIDADO (PR-18) | P2 | PR-20 | Consulta real de no asociados y su reporte |
-| G-MOV-02 | Movimientos | ABIERTO | P3 | PR-30 | Puerto `PaymentVerifier` con implementación manual |
+| G-MOV-02 | Movimientos | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P3 | PR-30 | Puerto `PaymentVerifier`, `ManualVerifier` y fábrica con fallback manual; tests añadidos, CI pendiente |
 | G-MOV-03 | Movimientos | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P3 | PR-11 | Campo opcional de ordenante |
 | G-LIQ-01 | Liquidaciones | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN (PR-07); evidencia pendiente D07 | P0 | PR-07 | Finalizar solo con movimiento de destino `CONFIRMADO` (y evidencia según D07) y capturar el snapshot de destino como en el servidor |
 | G-LIQ-02 | Liquidaciones | RESUELTO Y VALIDADO (PR-08) | P0 | PR-08 | Lote con un pago externo único, total verificado, reparto por ítem y evidencia |
@@ -682,15 +682,15 @@ Rutas abreviadas en este documento:
 | ID | G-MOV-02 |
 | Área | Movimientos |
 | Flujo origen | F-MOV-04 |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `VerificadorDePagosFactory` (institución → proveedor → manual) |
-| Evidencia destino | `Destination.verificationMethod` sin abstracción |
-| Comportamiento faltante | Puerto `PaymentVerifier` con implementación manual |
+| Evidencia destino | `domain/service/PaymentVerifier.kt`: `PaymentVerifier`, `ManualVerifier`, `PaymentVerifierFactory`; `PaymentVerifierTest` |
+| Comportamiento faltante | Validar el contrato con CI y mantener revisión manual como fallback seguro |
 | Impacto | Integraciones futuras requerirán refactor |
 | Prioridad | P3 |
 | Dependencias | — |
-| Solución propuesta | Interfaz + `ManualVerifier` |
-| Criterio de aceptación | Fábrica resuelve manual |
+| Solución propuesta | Interfaz + `ManualVerifier` + fábrica de resolución por método |
+| Criterio de aceptación | Fábrica resuelve MANUAL; método sin adaptador usa fallback manual; no confirma movimientos; tests unitarios y CI verdes |
 | Pruebas requeridas / dónde corren | Unit |
 | PR | PR-30 |
 
@@ -1345,3 +1345,12 @@ Limitaciones: el crédito 0,5 de PARCIAL es una convención; los pesos son juici
 | G26 Image cards "implementado parcial" | Confirmado: sin tasa ni vigencia (G-CTA-04). |
 | G19 Deep links "implementado" | Parcial: enlace sin pruebas ni notificación que lo use. |
 | Rama `migration/full-local-offline-flows` vs `migration/m1-15-audit-command-coverage` | Dos ramas citadas en documentos distintos; sin `.git` no se puede verificar cuál rige. |
+
+## Actualización de implementación en `main` — 2026-11-29
+
+El análisis de 87 flujos y su cobertura ponderada conserva el corte de los ZIP de origen/destino descritos en §2; no se recalcula con solo la existencia de código. El estado operativo posterior se registra en `implementation-plan.md` y `functional-migration-matrix.md`.
+
+- G-MOV-02 / PR-30 pasó de ABIERTO a IMPLEMENTADO, PENDIENTE DE VALIDACIÓN: puerto `PaymentVerifier`, adaptador `ManualVerifier`, fábrica con fallback seguro y pruebas unitarias. La validación queda condicionada al CI del commit `dcf5d911684aedd8575f1fb5dd9c482e06328fe8`.
+- G-LIQ-02 / PR-08 está resuelto en el código actual: un único pago externo por lote, total exacto y distribución idempotente; no se generan payouts sintéticos.
+- G-MON-01 / PR-04 y PR-01 tienen migraciones Room v1–v12 y tests de migración con `MigrationTestHelper`; su evidencia de CI más reciente debe consultarse en `TEST-GATE.md`.
+- PR-31 a PR-33 no se consideran gaps autorizados para implementación hasta resolver D11. PR-29 continúa bloqueado por D12.

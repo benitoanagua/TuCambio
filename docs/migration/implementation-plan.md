@@ -72,7 +72,7 @@ Este addendum **sustituye el orden y alcance operativo anteriores**. La referenc
 
 | Entregable | Estado | Observación |
 |---|---|---|
-| PR-00 — CI, lint y caché | Implementado parcialmente | Se añadió lint al workflow; el estado de los runs recientes no permite confirmar ejecución de jobs ni éxito. |
+| PR-00 — CI, lint y caché | Implementado; validación en curso | Workflow ejecuta tests debug/release, lintDebug y assembleDebug. Run 74 falló porque `ReleaseSeedTest` se ejecutaba también en debug; el test ahora usa una assumption para evaluarse solo en release. Run 75 pendiente. |
 | PR-01 — Esquemas Room y migraciones | Resuelto y validado | Esquemas v1–v7 versionados en `app/schemas/`; `RoomSchemaMigrationTest` valida v1→v7 y puntuales con `MigrationTestHelper`; worker reutiliza la base compartida. |
 | PR-02 — Sin seed en release | Resuelto y validado | Prueba de ausencia de catálogo demo en release ejecutada en el gate. |
 | PR-03 — Vectores de paridad | Resuelto y validado | 31 vectores compartidos app/backend, tests en verde en ambos módulos. |
@@ -102,14 +102,17 @@ Este addendum **sustituye el orden y alcance operativo anteriores**. La referenc
 | PR-27 — Widget | Implementado, pendiente de validación | `QuoteWidgetProvider` + `QuoteWidgetWorker` periódico 30 min con tasas vigentes desde Room (G-AUX-02). |
 | PR-28 — Accesibilidad y log | Implementado, pendiente de validación | `StatusChip` sin acción falsa, headings semánticos, `LocalErrorLog` rotativo enganchado a errores de UI (G-AUX-03/04). |
 | PR-29 — OCR estructurado | Bloqueado por decisión de negocio | G-AUX-06: D12 provisional fija "OCR solo texto"; extracción estructurada pendiente de ratificación. |
-| PR-30 a PR-33 | Pendiente | F8 sigue condicionado a D11. |
+| PR-30 — Puerto PaymentVerifier | Implementado, pendiente de validación | `PaymentVerifier`, `ManualVerifier` y `PaymentVerifierFactory` en dominio; fallback manual para métodos no implementados; nunca confirma automáticamente. Cinco tests unitarios. Commit `6acd140`; CI pendiente tras corregir el alcance de `ReleaseSeedTest`. |
+| PR-31 — Outbox y autoridad de comandos | Bloqueado por decisión | D11 debe definir si existe sync y quién tiene autoridad; no implementar outbox ni sync antes de resolverla. |
+| PR-32 — Adaptador Supabase Auth | Bloqueado por decisión | D01 y D11 pendientes; la identidad local sigue siendo la vía offline. |
+| PR-33 — Integración Supabase local | Opcional y bloqueado por D11 | Solo pruebas de integración opcionales; no debe ser requisito de los flujos offline. |
 
 ### Siguiente secuencia
 
-1. Cerrar PR-01: generar y versionar esquemas Room, incorporar `MigrationTestHelper` y validar v1→v3.
-2. Ejecutar el gate local descrito en `TEST-GATE.md`.
-3. Corregir cualquier incompatibilidad descubierta antes de avanzar.
-4. Continuar con PR-04 y los PR restantes respetando dependencias y decisiones P01–P22.
+1. Confirmar el resultado del run 75 para `dcf5d911684aedd8575f1fb5dd9c482e06328fe8`; si falla, corregir la causa sin relajar pruebas.
+2. Con CI verde, marcar PR-30 validado y actualizar su evidencia en esta tabla y en `gap-analysis.md`.
+3. Antes de PR-31 a PR-33, resolver explícitamente D11; PR-29 sigue bloqueado por D12.
+4. No hay otro entregable de código F8 independiente de esas decisiones en el alcance actual. Mantener la app offline-first y no crear una sincronización implícita.
 
 Las pruebas aún no ejecutadas no se describen como aprobadas. Las políticas P01–P22 no se deben inferir ni codificar sin decisión; los cambios provisionales requieren ADR y ratificación pendiente.
 

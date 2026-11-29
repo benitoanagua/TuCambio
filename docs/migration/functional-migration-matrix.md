@@ -60,14 +60,15 @@ existente en `backend/` no fue modificado.
 
 ## Addendum de estado de implementación — 2026-11-29
 
-La matriz anterior conserva la evidencia funcional del análisis de origen. Para evitar confundir esa fotografía con el estado del código actual, aplicar estas precisiones al leer sus estados:
+La tabla de inventario anterior conserva la clasificación funcional del análisis de origen. Para el estado actual del código en `main`, aplicar estas precisiones:
 
-- **Liquidación por lote (flujo 10):** no está completa en `main`. La creación del lote valida que no haya operaciones duplicadas, que todas estén en `EN_LIQUIDACION`, que compartan moneda y destino, y que tengan importe final compatible. El procesamiento está deshabilitado deliberadamente hasta implementar un único pago externo real para el lote. No se generan payouts sintéticos.
-- **Liquidación individual (flujo 9):** la confirmación exige movimiento de destino confirmado y asociado a la operación, con importe y moneda coincidentes; el pago exige institución y referencia. El snapshot de destino y la política de evidencia configurable todavía están pendientes.
-- **Paridad de cálculo:** se añadieron 31 vectores JSON compartidos entre app y backend; todavía no se consideran validados hasta ejecutar ambas suites.
-- **Esquema Room:** exportación y ubicación KSP configuradas, y el worker reutiliza la base del contenedor. Aún faltan snapshots versionados y validación con `MigrationTestHelper` desde v1 hasta v3.
-- **Seed release:** se añadió una prueba específica, pendiente de ejecución.
-- **CI:** el workflow incluye lint, tests y ensamblado; los runs consultados no expusieron jobs/logs verificables. No declarar CI verde sin un run completo en success.
+- **Liquidación por lote (flujo 10 / PR-08):** el lote registra un único `BatchPayment` externo, exige total igual a la suma de ítems y distribuye el pago por operación con claves idempotentes derivadas. Los reintentos son idempotentes y se manejan errores parciales. No se crean pagos sintéticos.
+- **Liquidación individual (flujo 9 / PR-07):** la confirmación exige movimiento de destino confirmado y asociado a la operación, con importe y moneda coincidentes; el registro del pago exige institución y referencia. La política de evidencia mínima y diferencias permanece pendiente de D07.
+- **Paridad de cálculo (PR-03):** existen 31 vectores JSON compartidos entre app y backend. No confundir existencia de vectores con validación del último commit.
+- **Room (PR-01):** esquemas v1–v12 versionados; `RoomSchemaMigrationTest` valida la cadena de migraciones hasta v12 con `MigrationTestHelper`; el worker reutiliza la instancia de base del contenedor.
+- **Seed release (PR-02):** `AppContainer.seed()` solo carga datos demo cuando `BuildConfig.DEBUG` es true. `ReleaseSeedTest` debe ejecutarse únicamente en la variante release; el run 74 reveló que el test también se ejecutaba en debug. Se añadió una assumption para limitar esa comprobación a release.
+- **PaymentVerifier (PR-30):** implementados el puerto, `ManualVerifier` y `PaymentVerifierFactory`. Los métodos sin adaptador específico vuelven a revisión manual; ningún verificador local confirma pagos. Cinco tests añadidos. Pendiente de CI.
+- **CI:** el workflow ejecuta tests debug/release, lintDebug y assembleDebug. El run 74 falló por el alcance incorrecto de `ReleaseSeedTest`; el run 75, sobre el commit `dcf5d911684aedd8575f1fb5dd9c482e06328fe8`, debe confirmar la corrección antes de declarar el gate verde.
+- **Decisiones:** PR-29 permanece bloqueado por D12. PR-31 a PR-33 permanecen bloqueados por D11 (y PR-32 también por D01). No implementar sincronización, outbox ni autenticación remota sin decisión expresa.
 
-Los demás gaps permanecen abiertos según `gap-analysis.md` y el plan F0–F8. Esta nota no modifica reglas de negocio ni convierte trabajo pendiente en una diferencia aceptada.
-
+Esta nota actualiza la fotografía de implementación; no modifica reglas de negocio ni convierte decisiones pendientes en decisiones adoptadas.

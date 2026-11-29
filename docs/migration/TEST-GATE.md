@@ -55,3 +55,14 @@ Después de la generación, revisar y versionar `app/app/schemas/*.json`. La pru
 - Esquemas Room v1–v12 versionados; `RoomSchemaMigrationTest` valida la cadena completa de migraciones hasta v12 con `MigrationTestHelper`.
 - `:app:testDebugUnitTest` (~130 tests), `:app:testReleaseUnitTest`, `:app:lintDebug` y `:app:assembleDebug` en verde tras los cambios de PR-21 a PR-28.
 - Cobertura añadida: `ReportExportTest`, `DeepLinkTest`, `EvidenceImagesTest`, `LocalErrorLogTest`, tests de ventanas de tasa y matriz de capacidades en `FlowTest`, limpieza de huérfanos de evidencias.
+
+
+## Ejecución posterior — PR-30 (2026-11-29)
+
+- Commit de PR-30: `6acd140c3e3b2aa37e86e631dbffcb1a1752d3d2`.
+- Run 74: [Android CI](https://github.com/benitoanagua/TuCambio/actions/runs/46301033894) falló en `:app:testDebugUnitTest`: `ReleaseSeedTest` esperaba catálogo vacío también en la variante debug. La compilación Kotlin de PR-30 y sus tests compilaron; el test que falló fue `ReleaseSeedTest`. Lint y assembleDebug se omitieron por el fallo previo.
+- Corrección: `ReleaseSeedTest` usa una assumption de JUnit para ejecutar la aserción de seed exclusivamente en release, que es el comportamiento que la prueba pretende garantizar. No se debilitó la aserción release ni se excluyó el test de la variante release.
+- Commit de corrección: `dcf5d911684aedd8575f1fb5dd9c482e06328fe8`.
+- Run 75: [Android CI](https://github.com/benitoanagua/TuCambio/actions/runs/46301941657). Su resultado debe quedar en success antes de marcar PR-30 y el gate como validados.
+
+No declarar el gate completo por los runs anteriores: el último commit debe pasar tests debug y release, lintDebug y assembleDebug.
