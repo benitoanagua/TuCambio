@@ -111,7 +111,7 @@ Este addendum **sustituye el orden y alcance operativo anteriores**. La referenc
 
 1. Confirmar el resultado del run 75 para `dcf5d911684aedd8575f1fb5dd9c482e06328fe8`; si falla, corregir la causa sin relajar pruebas.
 2. Con CI verde, marcar PR-30 validado y actualizar su evidencia en esta tabla y en `gap-analysis.md`.
-3. Antes de PR-31 a PR-33, resolver explícitamente D11; PR-29 sigue bloqueado por D12.
+3. PR-31 puede avanzar con el contrato y el outbox, pero el dispatcher financiero permanece desactivado hasta resolver D02 (tenant/organización). PR-32 ya tiene el adaptador Auth implementado inicialmente y queda pendiente de CI/configuración; PR-29 sigue bloqueado por D12.
 4. No hay otro entregable de código F8 independiente de esas decisiones en el alcance actual. Mantener la app offline-first y no crear una sincronización implícita.
 
 Las pruebas aún no ejecutadas no se describen como aprobadas. Las políticas P01–P22 no se deben inferir ni codificar sin decisión; los cambios provisionales requieren ADR y ratificación pendiente.

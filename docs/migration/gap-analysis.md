@@ -1231,7 +1231,7 @@ La app y el servidor comparten especificación pero no código ni contrato ejecu
 
 | Dependencia del origen | Funcionalidades afectadas | Equivalente offline propuesto |
 |---|---|---|
-| Firebase Auth + claims | Login, roles, cambio de contraseña | `AuthPort` dual: PIN local offline + Supabase Auth REST remoto; permisos efectivos resueltos por tenant en Ktor |
+| Firebase Auth + claims | Login, roles, cambio de contraseña | AuthPort dual: PIN local offline + Supabase Auth REST remoto; permisos efectivos resueltos por tenant en Ktor |
 | Firestore | Todos los datos | Room (ya implementado) |
 | Firebase Storage | Comprobantes, QR, avatar, documentos de terceros | `EvidenceFileStore` (ya implementado) |
 | FCM | Notificaciones, avisos de cotización/cuenta | Bandeja local + WorkManager (parcial); sin push |
@@ -1286,7 +1286,7 @@ Estas decisiones requieren intervención humana. La columna **Propuesta provisio
 
 | ID | Qué decidir | Por qué importa | Opciones | Bloquea | Propuesta provisional |
 |---|---|---|---|---|---|
-| D01 | Autenticación en modo offline | Define quién puede operar como ADMIN/OPERACIONES. | Local (PIN/biometría + perfiles) · Supabase Auth con caché de sesión · ambos con adaptador | PR-21, PR-32 | **Aceptada: ambos con AuthPort; PIN local offline + Supabase Auth remoto, con vínculo explícito de identidades.**
+| D01 | Autenticación en modo offline | Define quién puede operar como ADMIN/OPERACIONES. | Local (PIN/biometría + perfiles) · Supabase Auth con caché de sesión · ambos con adaptador | PR-21, PR-32 | **Aceptada: ambos con AuthPort; PIN local offline + Supabase Auth remoto, con vínculo explícito de identidades.** |
 | D02 | Modelo de organización y contraparte (casa/sucursal/socio) | Condiciona liquidación diaria, QR por cliente y saldos. | Contraparte plana por tenant · casa con socios · multi-tenant completo | PR-22, PR-19, PR-20, PR-14 | Contraparte plana con `ownerId` y tenant único |
 | D03 | Saldo por contraparte frente a INV01 (no custodia) | Cuenta corriente puede interpretarse como custodia. | Solo libro de movimientos · saldo derivado informativo por contraparte · límite de crédito | PR-19 | Saldo derivado informativo sin límites |
 | D04 | Expiración de operaciones y de la etapa de liquidación (P09/P22) | Valores y estados alcanzables. | Sin expiración · duración configurable por par · valores fijos | PR-09 | Mecanismo configurable sin valor por defecto |
