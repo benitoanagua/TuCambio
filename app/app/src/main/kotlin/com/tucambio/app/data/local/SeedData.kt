@@ -108,6 +108,18 @@ object DatabaseSeeder {
                 active = true, validFrom = now - 24 * hour, validUntil = null,
                 createdBy = "seed", createdAt = now,
             ),
+            // Canal de depósito de la casa (demo): el cliente deposita USD aquí.
+            Destination(
+                id = "dst-deposit-usd", label = "Depósito USD Demo", institution = "Banco Demo",
+                currencyCode = "USD", channelType = ChannelType.BANK_TRANSFER,
+                accountHolder = "TuCambio Demo", accountNumber = "USD-555-999",
+                walletAddress = null, qrPayload = null,
+                verificationMethod = VerificationMethod.MANUAL,
+                direction = DestinationDirection.DEPOSITO,
+                isDefault = true,
+                active = true, validFrom = now - 24 * hour, validUntil = null,
+                createdBy = "seed", createdAt = now,
+            ),
         )
         destinations.forEach { destRepo.upsertDestination(it) }
 

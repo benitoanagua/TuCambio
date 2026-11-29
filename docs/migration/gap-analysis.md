@@ -136,13 +136,13 @@ Rutas abreviadas en este documento:
 | G-MOV-03 | Movimientos | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P3 | PR-11 | Campo opcional de ordenante |
 | G-LIQ-01 | Liquidaciones | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN (PR-07); evidencia pendiente D07 | P0 | PR-07 | Finalizar solo con movimiento de destino `CONFIRMADO` (y evidencia según D07) y capturar el snapshot de destino como en el servidor |
 | G-LIQ-02 | Liquidaciones | RESUELTO Y VALIDADO (PR-08) | P0 | PR-08 | Lote con un pago externo único, total verificado, reparto por ítem y evidencia |
-| G-LIQ-03 | Liquidaciones | ABIERTO | P1 | PR-14 | Destinos del cliente (propiedad), predeterminado y confirmación/cambio antes del pago |
+| G-LIQ-03 | Liquidaciones | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P1 | PR-14 | Destinos del cliente (propiedad), predeterminado y confirmación/cambio antes del pago |
 | G-LIQ-04 | Liquidaciones | DECISIÓN | P2 | PR-14 | Preferencia por depósito / diaria |
 | G-LIQ-05 | Liquidaciones | DECISIÓN | P1 | PR-07 | Política de diferencias |
-| G-CTA-01 | Cuentas y destinos | ABIERTO (parcial en versión nueva) | P1 | PR-13 | Modelo de canal con dirección (depósito/pago), rotación e historial |
-| G-CTA-02 | Cuentas y destinos | ABIERTO | P1 | PR-13 | Canal de depósito compatible mostrado al crear la operación y asociado a ella |
+| G-CTA-01 | Cuentas y destinos | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P1 | PR-13 | Modelo de canal con dirección (depósito/pago), rotación e historial |
+| G-CTA-02 | Cuentas y destinos | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P1 | PR-13 | Canal de depósito compatible mostrado al crear la operación y asociado a ella |
 | G-CTA-03 | Cuentas y destinos | CERRADO en versión nueva | — | PR-15 | — |
-| G-CTA-04 | Cuentas y destinos | ABIERTO (parcial en versión nueva) | P3 | PR-15 | Incluir tasa vigente y ventana en la card |
+| G-CTA-04 | Cuentas y destinos | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P3 | PR-15 | Incluir tasa vigente y ventana en la card |
 | G-CTA-05 | Cuentas y destinos | DECISIÓN | P2 | PR-16 | Flujo de cuentas de terceros |
 | G-ADM-01 | Administración | ABIERTO | P2 | PR-23 | Pantallas de configuración restantes |
 | G-ADM-02 | Administración | ABIERTO | P2 | PR-18 | Auditoría y notificación uniformes |
@@ -758,7 +758,7 @@ Rutas abreviadas en este documento:
 | ID | G-LIQ-03 |
 | Área | Liquidaciones |
 | Flujo origen | F-LIQ-03, F-LIQ-04, F-CTA-03 |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `SeleccionLiquidacionScreen.kt`, `confirmar-qr`, `cambiar-qr`, `qrEsValidoParaLiquidacion`, QR por defecto de la casa |
 | Evidencia destino | `Destination` sin propietario; `requestLiquidation` lo elige quien tiene `LIQUIDAR`; validación de moneda y vigencia sí existe |
 | Comportamiento faltante | Destinos del cliente (propiedad), predeterminado y confirmación/cambio antes del pago |
@@ -815,7 +815,7 @@ Rutas abreviadas en este documento:
 | ID | G-CTA-01 |
 | Área | Cuentas y destinos |
 | Flujo origen | F-CTA-01, F-CTA-02 |
-| Estado destino | ABIERTO (parcial en versión nueva) |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `CuentaCobroRoutes.kt` (rotación que deshabilita la cuenta anterior, canal, `operaciones`, límites) |
 | Evidencia destino | `DestinationUseCases.update` existe (versión nueva); sin rotación con historial, direcciones permitidas ni datos estructurados; límites mensuales dependen de P07/P08 |
 | Comportamiento faltante | Modelo de canal con dirección (depósito/pago), rotación e historial |
@@ -834,7 +834,7 @@ Rutas abreviadas en este documento:
 | ID | G-CTA-02 |
 | Área | Cuentas y destinos |
 | Flujo origen | F-CTA-01 |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `FEATURES_VIGENTES.md` §1 y §9; `CuentaCobro.acepta(moneda, tipo)`; card con datos de depósito |
 | Evidencia destino | `Operation` solo tiene `destinationId` de liquidación; no existe canal de depósito indicado al cliente ni asociado a la operación |
 | Comportamiento faltante | Canal de depósito compatible mostrado al crear la operación y asociado a ella |
@@ -872,7 +872,7 @@ Rutas abreviadas en este documento:
 | ID | G-CTA-04 |
 | Área | Cuentas y destinos |
 | Flujo origen | F-CTA-04 |
-| Estado destino | ABIERTO (parcial en versión nueva) |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `TarjetaShareUtil.kt`; `FEATURES_VIGENTES.md` §9 (tasa + vigencia + datos) |
 | Evidencia destino | Card PNG con datos del destino y QR; sin tasa ni vigencia |
 | Comportamiento faltante | Incluir tasa vigente y ventana en la card |
@@ -898,7 +898,7 @@ Rutas abreviadas en este documento:
 | Impacto | — |
 | Prioridad | P2 |
 | Dependencias | D08 |
-| Solución propuesta | Tras D08 |
+| Solución propuesta | Tras D08. **Estado:** BLOQUEADO POR DECISIÓN DE NEGOCIO (D08: fuera de alcance / verificación documental / autorización por operación, pendiente de definición). |
 | Criterio de aceptación | — |
 | Pruebas requeridas / dónde corren | — |
 | PR | PR-16 |

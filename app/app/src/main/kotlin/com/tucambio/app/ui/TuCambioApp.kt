@@ -115,9 +115,10 @@ fun TuCambioApp(container: com.tucambio.app.di.AppContainer, initialDeepLink: Ur
                 composable("reports") { ReportsScreen(vm) }
                 composable("notifications") { NotificationsScreen(vm) }
                 composable("evidences") { EvidencesScreen(vm) }
+                composable("myDestinations") { MyDestinationsScreen(vm) }
             }
         }
     }
 }
 
-private val MORE_ROUTES = setOf("more", "admin", "incidences", "reports", "notifications", "evidences")
+private val MORE_ROUTES = setOf("more", "admin", "incidences", "reports", "notifications", "evidences", "myDestinations")

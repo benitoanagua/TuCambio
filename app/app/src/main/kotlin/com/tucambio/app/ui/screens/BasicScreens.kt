@@ -123,6 +123,9 @@ fun MoreScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
         add("incidences" to "Incidencias")
         add("reports" to "Reportes e historial")
         add("evidences" to "Evidencias")
+        if (me.can(Capability.OPERAR)) {
+            add("myDestinations" to "Mis destinos de pago")
+        }
         if (me.can(Capability.ADMINISTRAR)) {
             add("admin" to "Administración")
         }

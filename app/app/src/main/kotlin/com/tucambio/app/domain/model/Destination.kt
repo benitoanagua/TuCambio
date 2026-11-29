@@ -19,6 +19,12 @@ data class Destination(
     val walletAddress: String?,
     val qrPayload: String?,
     val verificationMethod: VerificationMethod?,
+    /** Sentido del canal: DEPOSITO = el cliente deposita aquí; PAGO = se le paga al cliente. */
+    val direction: DestinationDirection = DestinationDirection.PAGO,
+    /** Propietario del destino; null = canal de la casa (G-LIQ-03). */
+    val ownerId: String? = null,
+    /** Predeterminado del propietario para esa moneda/dirección (G-LIQ-03). */
+    val isDefault: Boolean = false,
     val active: Boolean = true,
     val validFrom: Long,
     val validUntil: Long?,
@@ -48,6 +54,11 @@ data class Destination(
                 if (idx <= 0) null else it.substring(0, idx) to it.substring(idx + 1)
             }.toMap()
     }
+}
+
+enum class DestinationDirection(val label: String) {
+    DEPOSITO("Depósito del cliente"),
+    PAGO("Pago al cliente"),
 }
 
 enum class ChannelType(val label: String) {

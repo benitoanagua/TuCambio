@@ -117,7 +117,7 @@ fun OperationCreateScreen(vm: AppViewModel, onDone: () -> Unit) {
             currencies.firstOrNull { it.code == code }?.decimalPlaces ?: 2
         }?.first
         availabilityIssues = vm.opUC.checkAvailability(
-            type, p.id, src, p.other(src), m,
+            type, p.id, src, p.other(src), m, actorId = me.id,
         )
     }
 
@@ -207,12 +207,13 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
     val opIncidences = incidences.filter { it.entityId == op.id }
     var destinations by remember { mutableStateOf<List<Destination>>(emptyList()) }
     var auditEvents by remember { mutableStateOf<List<AuditEvent>>(emptyList()) }
-    LaunchedEffect(op.id) {
-        destinations = vm.usableDestinations(op.targetCurrencyCode)
+    LaunchedEffect(op.id, op.ownerId) {
+        destinations = vm.usableDestinations(op.targetCurrencyCode, op.ownerId)
         auditEvents = vm.eventsFor("Operation", op.id)
     }
 
     var showDestPicker by remember { mutableStateOf(false) }
+    var destPickerForOwner by remember { mutableStateOf(false) }
     var showEditDraft by remember { mutableStateOf(false) }
     var draftAmount by remember { mutableStateOf("") }
     var reason by remember { mutableStateOf("") }
@@ -276,6 +277,14 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                     val d = Destination.parseSnapshot(snap)
                     KvRow("Destino liquidación", "${d["label"]} — ${d["institution"]}")
                 }
+                op.depositDestinationSnapshot?.let { snap ->
+                    val d = Destination.parseSnapshot(snap)
+                    val detail = d["account"]?.takeIf { it.isNotBlank() }
+                        ?: d["wallet"]?.takeIf { it.isNotBlank() }
+                        ?: d["qr"]?.takeIf { it.isNotBlank() }
+                    KvRow("Depositar en", "${d["label"]} — ${d["institution"]}" +
+                        (detail?.let { " · $it" } ?: ""))
+                }
                 op.rejectReason?.let { KvRow("Motivo rechazo", it) }
                 op.cancelReason?.let { KvRow("Motivo cancelación", it) }
             }
@@ -308,8 +317,26 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                         }
                     }
                     OperationStatus.PENDIENTE_LIQUIDACION -> {
+                        // Destino de pago confirmado por el titular (G-LIQ-03).
+                        op.destinationSnapshot?.let { snap ->
+                            val d = Destination.parseSnapshot(snap)
+                            Text("Destino de pago: ${d["label"]} — ${d["institution"]}",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (me.can(Capability.OPERAR) && op.ownerId == me.id) {
+                            OutlinedButton(onClick = {
+                                destPickerForOwner = true
+                                showDestPicker = true
+                            }) {
+                                Text(if (op.destinationId == null) "Confirmar destino de pago"
+                                    else "Cambiar destino de pago")
+                            }
+                        }
                         if (me.can(Capability.LIQUIDAR)) {
-                            Button(onClick = { showDestPicker = true }) { Text("Solicitar liquidación") }
+                            OutlinedButton(onClick = {
+                                destPickerForOwner = false
+                                showDestPicker = true
+                            }) { Text("Solicitar liquidación") }
                         }
                     }
                     OperationStatus.EN_LIQUIDACION -> {
@@ -366,7 +393,13 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                         Column {
                             destinations.forEach { d ->
                                 TextButton(onClick = {
-                                    vm.run { opUC.requestLiquidation(me, op.id, d.id, op.version) }
+                                    vm.run {
+                                        if (destPickerForOwner) {
+                                            opUC.confirmPayoutDestination(me, op.id, d.id, op.version)
+                                        } else {
+                                            opUC.requestLiquidation(me, op.id, d.id, op.version)
+                                        }
+                                    }
                                     showDestPicker = false
                                 }, modifier = Modifier.fillMaxWidth()) {
                                     Text("${d.label} — ${d.institution} (${d.currencyCode})")

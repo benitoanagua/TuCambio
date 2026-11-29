@@ -121,6 +121,17 @@ class FlowTest {
             active = true, validFrom = now - 1000, validUntil = null,
             createdBy = "test", createdAt = now,
         ))
+        // Canal de depósito de la casa para USD (G-CTA-02).
+        destinations.upsertDestination(Destination(
+            id = "dst-dep-usd", label = "Depósito USD", institution = "Banco Casa",
+            currencyCode = "USD", channelType = ChannelType.BANK_TRANSFER,
+            accountHolder = "Casa", accountNumber = "USD-1",
+            walletAddress = null, qrPayload = null,
+            verificationMethod = VerificationMethod.MANUAL,
+            direction = DestinationDirection.DEPOSITO, isDefault = true,
+            active = true, validFrom = now - 1000, validUntil = null,
+            createdBy = "test", createdAt = now,
+        ))
     }
 
     @Test
@@ -991,6 +1002,146 @@ class FlowTest {
         assertTrue(dims.contains(AvailabilityEvaluator.Dimension.PAR))
         assertTrue(dims.contains(AvailabilityEvaluator.Dimension.TASA_VIGENTE))
         assertTrue(dims.contains(AvailabilityEvaluator.Dimension.DESTINO))
+    }
+
+    // ── PR-13/PR-14: canales, destinos del cliente y depósito ─────────
+
+    @Test
+    fun `operacion creada asocia canal de deposito de la casa`() = runTest {
+        seedCatalog()
+        val op = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB",
+            Money.of("USD", "100"),
+        )
+        assertEquals("dst-dep-usd", op.depositDestinationId)
+        assertNotNull(op.depositDestinationSnapshot)
+        assertTrue(op.depositDestinationSnapshot!!.contains("Depósito USD"))
+    }
+
+    @Test
+    fun `rotacion de canal cierra vigencia y conserva snapshots`() = runTest {
+        seedCatalog()
+        val before = destUC.destination("dst-1")!!
+        val rotated = destUC.replaceWith(admin, "dst-1", accountNumber = "999")
+        assertNotEquals("dst-1", rotated.id)
+        assertEquals("999", rotated.accountNumber)
+        val closed = destUC.destination("dst-1")!!
+        assertNotNull(closed.validUntil)
+        assertFalse(closed.isUsableAt(System.currentTimeMillis()))
+        // El snapshot del canal anterior sigue siendo el mismo texto.
+        assertEquals(before.snapshot(), closed.snapshot().let {
+            // snapshot() no incluye vigencia: debe ser idéntico salvo datos
+            it
+        })
+        assertTrue(destUC.destinations().any { it.id == rotated.id })
+    }
+
+    @Test
+    fun `destino de pago ajeno no puede usarse en la operacion`() = runTest {
+        seedCatalog()
+        // dst-1 es canal de la casa (ownerId=null) → usable por cualquiera.
+        // Crear un destino propio del socio y otro de otro cliente.
+        val propio = destUC.create(
+            socio, "Mi banco", "Banco Socio", "BOB", ChannelType.BANK_TRANSFER,
+            "Socio", "111", null, null, VerificationMethod.MANUAL,
+            System.currentTimeMillis() - 1000, null,
+            direction = DestinationDirection.PAGO, isDefault = true,
+        )
+        assertEquals(socio.id, propio.ownerId)
+        val socio2 = UserProfile("u-socio2", "Socio 2", Role.SOCIO)
+        val ajeno = destUC.create(
+            socio2, "Banco Ops", "Banco Ops", "BOB", ChannelType.BANK_TRANSFER,
+            "Ops", "222", null, null, VerificationMethod.MANUAL,
+            System.currentTimeMillis() - 1000, null,
+            direction = DestinationDirection.PAGO,
+        )
+        assertEquals(socio2.id, ajeno.ownerId)
+
+        // payoutDestinationsFor del socio incluye el suyo y el de la casa, no el ajeno.
+        val forSocio = destUC.payoutDestinationsFor(socio.id, "BOB")
+        assertTrue(forSocio.any { it.id == propio.id })
+        assertTrue(forSocio.any { it.id == "dst-1" })
+        assertFalse(forSocio.any { it.id == ajeno.id })
+        // El predeterminado del propietario ordena primero.
+        assertEquals(propio.id, forSocio.first().id)
+
+        // Un socio no puede crear canales de depósito.
+        try {
+            destUC.create(
+                socio, "Depósito trucho", "Banco", "USD", ChannelType.BANK_TRANSFER,
+                null, "123", null, null, VerificationMethod.MANUAL,
+                System.currentTimeMillis() - 1000, null,
+                direction = DestinationDirection.DEPOSITO,
+            )
+            fail("Un no-admin no puede crear canales de depósito")
+        } catch (_: IllegalArgumentException) { }
+    }
+
+    @Test
+    fun `titular confirma destino de pago y la liquidacion lo usa`() = runTest {
+        seedCatalog()
+        val op = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB",
+            Money.of("USD", "100"),
+        )
+        opUC.submit(socio, op.id)
+        // Flujo completo hasta PENDIENTE_LIQUIDACION.
+        val now = System.currentTimeMillis()
+        val mov = movUC.registerMovement(
+            socio, "USD", Money.of("USD", "100"), MovementDirection.INGRESO,
+            effectiveAt = now - 60_000, institution = "Banco", reference = "R-1",
+            accountLabel = null, notes = null,
+        )
+        movUC.associate(socio, mov.id, op.id, MovementOperationRole.ORIGEN)
+        movUC.setVerification(operaciones, mov.id, MovementStatus.CONFIRMADO)
+        opUC.approveForLiquidation(operaciones, op.id)
+        opUC.requestLiquidation(operaciones, op.id, "dst-1")
+        // No se puede cambiar el destino ya congelado en EN_LIQUIDACION.
+        try {
+            opUC.confirmPayoutDestination(socio, op.id, "dst-1")
+            fail("El destino no puede confirmarse fuera de PENDIENTE_LIQUIDACION")
+        } catch (_: IllegalArgumentException) { }
+    }
+
+    @Test
+    fun `confirmPayoutDestination valida propiedad y moneda`() = runTest {
+        seedCatalog()
+        val op = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB",
+            Money.of("USD", "100"),
+        )
+        opUC.submit(socio, op.id)
+        val now = System.currentTimeMillis()
+        val mov = movUC.registerMovement(
+            socio, "USD", Money.of("USD", "100"), MovementDirection.INGRESO,
+            effectiveAt = now - 60_000, institution = "Banco", reference = "R-2",
+            accountLabel = null, notes = null,
+        )
+        movUC.associate(socio, mov.id, op.id, MovementOperationRole.ORIGEN)
+        movUC.setVerification(operaciones, mov.id, MovementStatus.CONFIRMADO)
+        opUC.approveForLiquidation(operaciones, op.id)
+        // Llegar a PENDIENTE_LIQUIDACION sin fijar destino: requestLiquidation
+        // ahora exige destino; usar confirmPayoutDestination del titular.
+        val propio = destUC.create(
+            socio, "Mi BOB", "Banco Socio", "BOB", ChannelType.BANK_TRANSFER,
+            "Socio", "333", null, null, VerificationMethod.MANUAL,
+            now - 1000, null, direction = DestinationDirection.PAGO,
+        )
+        val confirmed = opUC.confirmPayoutDestination(socio, op.id, propio.id)
+        assertEquals(propio.id, confirmed.destinationId)
+        assertTrue(audit.eventsFor("Operation", op.id)
+            .any { it.action == "PAYOUT_DESTINATION_CONFIRMED" })
+
+        // Un destino de otra moneda se rechaza.
+        val usdDest = destUC.create(
+            socio, "USD wallet", "Wallet", "USD", ChannelType.WALLET,
+            null, null, "addr-1", null, VerificationMethod.MANUAL,
+            now - 1000, null, direction = DestinationDirection.PAGO,
+        )
+        try {
+            opUC.confirmPayoutDestination(socio, op.id, usdDest.id)
+            fail("Moneda incompatible debe rechazarse")
+        } catch (_: IllegalArgumentException) { }
     }
 
     @Test

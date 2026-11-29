@@ -82,7 +82,15 @@ Este addendum **sustituye el orden y alcance operativo anteriores**. La referenc
 | PR-07 — Liquidación individual | Implementado, pendiente de validación | Exige destino CONFIRMADO con importe/moneda coherentes, captura `destinationConfirmedAt/Amount` (migración 6→7). Evidencia mínima pendiente de D07. |
 | PR-08 — Liquidación por lote | Resuelto y validado | `processBatch` con `BatchPayment` único: total exacto, reparto por ítem con claves derivadas, errores parciales, reintento idempotente; formulario en UI. |
 | PR-09 — Expiración de operaciones | Resuelto y validado | `expireStale` idempotente + `OperationExpirationWorker` (1 h) y ejecución al abrir; `operationExpirationHours` nullable sin valor por defecto (migración 5→6, pendiente D04). |
-| PR-10 a PR-33 | Pendiente | F8 (PR-30 a PR-33) sigue condicionado a D11. |
+| PR-10 — Disponibilidad por dimensiones | Implementado, pendiente de validación | `AvailabilityEvaluator` por dimensión con razones visibles en creación; no bloquea (D05/P19/P20 pendientes). |
+| PR-11 — Notas y ordenante | Implementado, pendiente de validación | `OperationNote` append-only con triggers SQLite, solicitud de información con turno, notas de sistema; `Movement.counterpartyName` (migración 7→8). |
+| PR-12 — Edición de borrador y reapertura | Implementado, pendiente de validación | `updateDraft` solo en BORRADOR con `expected_version` y auditoría (G-OPS-04). Reapertura (G-OPS-05) bloqueada por D06. |
+| PR-13 — Canales comerciales | Implementado, pendiente de validación | `Destination.direction` (DEPOSITO/PAGO), `replaceWith` con cierre de vigencia e historial, `isDefault` (migración 8→9). |
+| PR-14 — Destinos del cliente | Implementado, pendiente de validación | `Destination.ownerId`/`isDefault`, gestión propia del SOCIO (`MyDestinationsScreen`), `confirmPayoutDestination` con auditoría; preferencia depósito/diaria pendiente de D09. |
+| PR-15 — Tarjeta compartible | Implementado, pendiente de validación | La card incluye vigencia del canal y tasa vigente. |
+| PR-16 — Cuentas de terceros | Bloqueado por decisión de negocio | D08 pendiente (fuera de alcance / verificación documental / autorización por operación). |
+| PR-17 a PR-29 | Pendiente | — |
+| PR-30 a PR-33 | Pendiente | F8 sigue condicionado a D11. |
 
 ### Siguiente secuencia
 

@@ -119,8 +119,28 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
     suspend fun evidencesForOperation(id: String) = container.evidenceRepository.evidencesForOperation(id)
     suspend fun evidencesForMovement(id: String) = container.evidenceRepository.evidencesForMovement(id)
     suspend fun itemsForBatch(id: String) = container.settlementRepository.itemsForBatch(id)
-    suspend fun usableDestinations(currency: String) =
-        container.destinationRepository.usableDestinationsFor(currency, System.currentTimeMillis())
+    suspend fun usableDestinations(currency: String, ownerId: String? = null) =
+        container.destinationUseCases.payoutDestinationsFor(
+            ownerId ?: "", currency, System.currentTimeMillis(),
+        ).ifEmpty {
+            // Sin propietario conocido: solo canales de la casa.
+            container.destinationRepository.usableDestinationsFor(
+                currency, System.currentTimeMillis(),
+            ).filter {
+                it.direction == com.tucambio.app.domain.model.DestinationDirection.PAGO &&
+                    it.ownerId == null
+            }
+        }
+
+    /** Resumen de tasa vigente para la tarjeta compartible (G-CTA-04). */
+    suspend fun rateSummaryForCurrency(code: String): String? {
+        val now = System.currentTimeMillis()
+        val pair = container.catalogRepository.pairs()
+            .firstOrNull { it.enabled && it.contains(code) } ?: return null
+        val rate = container.rateRepository.rateAt(pair.id, now) ?: return null
+        return "Tasa ${pair.baseCurrencyCode}/${pair.quoteCurrencyCode}: " +
+            "compra ${rate.buy.toPlainString()} · venta ${rate.sell.toPlainString()}"
+    }
 
     // ── Acciones ───────────────────────────────────────────────────────
     val catalogUC get() = container.catalogUseCases

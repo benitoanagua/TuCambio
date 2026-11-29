@@ -92,6 +92,9 @@ data class OperationEntity(
     val destinationMovementId: String?,
     val destinationId: String?,
     val destinationSnapshot: String?,
+    /** Canal de depósito asociado a la operación (G-CTA-02). */
+    val depositDestinationId: String?,
+    val depositDestinationSnapshot: String?,
     val finalTargetAmount: String?,
     val status: String,
     val ownerId: String,
@@ -179,6 +182,11 @@ data class DestinationEntity(
     val walletAddress: String?,
     val qrPayload: String?,
     val verificationMethod: String?,
+    /** Sentido del canal: DEPOSITO (cliente deposita) o PAGO (se paga al cliente). */
+    val direction: String = "PAGO",
+    /** Propietario del destino; null = canal de la casa. */
+    val ownerId: String?,
+    val isDefault: Boolean = false,
     val active: Boolean,
     val validFrom: Long,
     val validUntil: Long?,

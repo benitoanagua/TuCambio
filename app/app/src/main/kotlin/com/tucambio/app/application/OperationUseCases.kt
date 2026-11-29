@@ -48,6 +48,7 @@ class OperationUseCases(
         targetCurrencyCode: String,
         requestedAmount: Money?,
         now: Long = System.currentTimeMillis(),
+        actorId: String? = null,
     ): List<AvailabilityEvaluator.Issue> {
         val pair = catalog.pair(pairId)
         return AvailabilityEvaluator.evaluate(
@@ -59,7 +60,11 @@ class OperationUseCases(
                 pairConfiguration = pairId.let { catalog.pairConfiguration(it) },
                 rate = pairId.let { rates.rateAt(it, now) },
                 hasCompatibleDestination = destinations
-                    .usableDestinationsFor(targetCurrencyCode, now).isNotEmpty(),
+                    .usableDestinationsFor(targetCurrencyCode, now)
+                    .any {
+                        it.direction == DestinationDirection.PAGO &&
+                            (it.ownerId == null || it.ownerId == actorId)
+                    },
                 requestedAmount = requestedAmount,
                 now = now,
             )
@@ -147,6 +152,17 @@ class OperationUseCases(
         }
 
         val now = System.currentTimeMillis()
+        // Canal de depósito de la casa compatible con la moneda origen
+        // (G-CTA-02): se congela snapshot al crear para que el cliente sepa
+        // dónde depositar aunque el canal rote después.
+        val depositChannel = destinations
+            .usableDestinationsFor(sourceCurrencyCode, now)
+            .filter {
+                it.direction == DestinationDirection.DEPOSITO && it.ownerId == null
+            }
+            .sortedWith(compareByDescending<Destination> { it.isDefault }.thenBy { it.label })
+            .firstOrNull()
+
         val op = Operation(
             id = Ids.newId("op"),
             type = type,
@@ -174,6 +190,8 @@ class OperationUseCases(
             cancelReason = null,
             rejectReason = null,
             idempotencyKey = idempotencyKey?.takeIf { it.isNotBlank() },
+            depositDestinationId = depositChannel?.id,
+            depositDestinationSnapshot = depositChannel?.snapshot(),
         )
         try {
             operations.upsertOperation(op)
@@ -429,19 +447,75 @@ class OperationUseCases(
 
     // ── Liquidación ───────────────────────────────────────────────────
 
-    /** PENDIENTE_LIQUIDACION → EN_LIQUIDACION: congela snapshot del destino. */
-    suspend fun requestLiquidation(
+    /**
+     * El titular (o gestión) confirma o cambia el destino de pago mientras la
+     * operación está PENDIENTE_LIQUIDACION (G-LIQ-03). El destino debe ser de
+     * pago, vigente, de la moneda destino y del propietario o de la casa.
+     * El cambio queda auditado y el snapshot se actualiza.
+     */
+    suspend fun confirmPayoutDestination(
         actor: UserProfile,
         operationId: String,
         destinationId: String,
         expectedVersion: Int? = null,
     ): Operation {
-        actor.require(Capability.LIQUIDAR)
         val op = operations.operation(operationId) ?: error("Operación inexistente")
+        require(op.status == OperationStatus.PENDIENTE_LIQUIDACION) {
+            "El destino de pago solo puede confirmarse en pendiente de liquidación"
+        }
+        requireExpectedVersion(op, expectedVersion)
+        requireOwnership(actor, op)
+        val destination = usablePayoutDestination(destinationId, op)
+        val previous = op.destinationId
+        val updated = op.copy(
+            destinationId = destination.id,
+            destinationSnapshot = destination.snapshot(),
+            updatedAt = System.currentTimeMillis(),
+        )
+        operations.upsertOperation(updated)
+        audit.audit("Operation", op.id,
+            if (previous == null) "PAYOUT_DESTINATION_CONFIRMED" else "PAYOUT_DESTINATION_CHANGED",
+            actor, "dest=${destination.id} prev=${previous ?: "-"}")
+        noteUC.systemNote(operationId,
+            "Destino de pago ${if (previous == null) "confirmado" else "cambiado"}: " +
+                "${destination.label} (${destination.institution})")
+        return operations.operation(op.id) ?: updated
+    }
+
+    private suspend fun usablePayoutDestination(destinationId: String, op: Operation): Destination {
         val destination = destinations.destination(destinationId) ?: error("Destino inexistente")
+        require(destination.direction == DestinationDirection.PAGO) {
+            "El canal ${destination.label} no es un destino de pago"
+        }
         require(destination.isUsableAt(System.currentTimeMillis())) { "El destino no está vigente" }
         require(destination.currencyCode == op.targetCurrencyCode) {
             "El destino ${destination.label} no soporta ${op.targetCurrencyCode}"
+        }
+        require(destination.ownerId == null || destination.ownerId == op.ownerId) {
+            "El destino ${destination.label} pertenece a otro cliente"
+        }
+        return destination
+    }
+
+    /**
+     * PENDIENTE_LIQUIDACION → EN_LIQUIDACION: congela snapshot del destino.
+     * Si el titular ya confirmó un destino (confirmPayoutDestination), se usa
+     * ese; si no, se exige `destinationId` y se valida igual.
+     */
+    suspend fun requestLiquidation(
+        actor: UserProfile,
+        operationId: String,
+        destinationId: String? = null,
+        expectedVersion: Int? = null,
+    ): Operation {
+        actor.require(Capability.LIQUIDAR)
+        val op = operations.operation(operationId) ?: error("Operación inexistente")
+        val confirmedId = op.destinationId
+        val destination = if (confirmedId != null) {
+            usablePayoutDestination(confirmedId, op)
+        } else {
+            val id = destinationId ?: error("Debe indicarse un destino de pago")
+            usablePayoutDestination(id, op)
         }
         val updated = transition(op, OperationStatus.EN_LIQUIDACION, actor, Capability.LIQUIDAR,
             "LIQUIDATION_REQUESTED", expectedVersion = expectedVersion) {

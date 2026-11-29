@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tucambio.app.domain.model.*
 import com.tucambio.app.ui.*
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -395,7 +396,9 @@ private fun DestinationsAdmin(vm: AppViewModel) {
     var wallet by remember { mutableStateOf("") }
     var qr by remember { mutableStateOf("") }
     var verification by remember { mutableStateOf(VerificationMethod.MANUAL) }
+    var direction by remember { mutableStateOf(DestinationDirection.PAGO) }
     var validUntilRaw by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
 
     fun openEditor(destination: Destination?) {
         editing = destination
@@ -408,6 +411,7 @@ private fun DestinationsAdmin(vm: AppViewModel) {
         wallet = destination?.walletAddress.orEmpty()
         qr = destination?.qrPayload.orEmpty()
         verification = destination?.verificationMethod ?: VerificationMethod.MANUAL
+        direction = destination?.direction ?: DestinationDirection.PAGO
         validUntilRaw = destination?.validUntil?.toString().orEmpty()
         showEditor = true
     }
@@ -429,24 +433,31 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                             vm.run { destUC.setActive(me, d.id, it) }
                         })
                     }
-                    Text("${d.institution} · ${d.currencyCode} · ${d.channelType.label}",
+                    Text("${d.direction.label} · ${d.institution} · ${d.currencyCode} · ${d.channelType.label}" +
+                        (d.ownerId?.let { " · cliente" } ?: " · casa"),
                         style = MaterialTheme.typography.bodySmall)
                     d.accountNumber?.let { Text("Cuenta: $it", style = MaterialTheme.typography.bodySmall) }
                     d.walletAddress?.let { Text("Billetera: $it", style = MaterialTheme.typography.bodySmall) }
                     d.qrPayload?.let { Text("QR: $it", style = MaterialTheme.typography.bodySmall) }
                     d.qrPayload?.takeIf { it.isNotBlank() }?.let { DestinationQrPreview(it) }
                     TextButton(onClick = {
-                        runCatching {
-                            val imageUri = createDestinationShareCard(context, d)
-                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "image/png"
-                                putExtra(Intent.EXTRA_STREAM, imageUri)
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
-                            context.startActivity(Intent.createChooser(shareIntent, "Compartir destino"))
-                        }.onFailure { vm.notify("No se pudo compartir: ${it.message}") }
+                        scope.launch {
+                            val rateText = vm.rateSummaryForCurrency(d.currencyCode)
+                            runCatching {
+                                val imageUri = createDestinationShareCard(context, d, rateText)
+                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "image/png"
+                                    putExtra(Intent.EXTRA_STREAM, imageUri)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                context.startActivity(Intent.createChooser(shareIntent, "Compartir destino"))
+                            }.onFailure { vm.notify("No se pudo compartir: ${it.message}") }
+                        }
                     }) { Text("Compartir tarjeta") }
                     TextButton(onClick = { openEditor(d) }) { Text("Editar") }
+                    TextButton(onClick = {
+                        vm.run { destUC.replaceWith(me, d.id) }
+                    }) { Text("Rotar (cierra vigencia y crea sucesor)") }
                 }
             }
         }
@@ -480,6 +491,11 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                         FilterChip(selected = verification == method, onClick = { verification = method },
                             label = { Text(method.label) })
                     }
+                    Text("Sentido del canal")
+                    DestinationDirection.entries.forEach { dir ->
+                        FilterChip(selected = direction == dir, onClick = { direction = dir },
+                            label = { Text(dir.label) })
+                    }
                     OutlinedTextField(validUntilRaw, { validUntilRaw = it.filter(Char::isDigit) },
                         label = { Text("Vence (epoch ms, opcional)") }, singleLine = true)
                 }
@@ -501,6 +517,7 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                                     walletAddress = wallet, qrPayload = qr,
                                     verificationMethod = verification,
                                     validFrom = System.currentTimeMillis(), validUntil = validUntil,
+                                    direction = direction,
                                 )
                             } else {
                                 destUC.update(
@@ -510,6 +527,7 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                                     walletAddress = wallet, qrPayload = qr,
                                     verificationMethod = verification,
                                     validFrom = existing.validFrom, validUntil = validUntil,
+                                    isDefault = null,
                                 )
                             }
                         }
@@ -546,7 +564,11 @@ private fun DestinationQrPreview(payload: String) {
     }
 }
 
-private fun createDestinationShareCard(context: Context, destination: Destination): Uri {
+private fun createDestinationShareCard(
+    context: Context,
+    destination: Destination,
+    rateText: String? = null,
+): Uri {
     val payload = destination.qrPayload?.takeIf { it.isNotBlank() }
         ?: destination.walletAddress?.takeIf { it.isNotBlank() }
         ?: destination.accountNumber?.takeIf { it.isNotBlank() }
@@ -567,8 +589,14 @@ private fun createDestinationShareCard(context: Context, destination: Destinatio
     canvas.drawText(destination.institution.take(34), 48f, 132f, bodyPaint)
     canvas.drawText("Moneda: " + destination.currencyCode, 48f, 180f, bodyPaint)
     destination.accountHolder?.let { canvas.drawText("Titular: " + it.take(28), 48f, 222f, bodyPaint) }
+    // Vigencia del canal y tasa vigente (G-CTA-04).
+    val fmt = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
+    val vigencia = "Vigente desde " + fmt.format(Date(destination.validFrom)) +
+        (destination.validUntil?.let { " hasta " + fmt.format(Date(it)) } ?: " (abierta)")
+    canvas.drawText(vigencia.take(46), 48f, 264f, bodyPaint)
+    rateText?.let { canvas.drawText(it.take(46), 48f, 306f, bodyPaint) }
     val qr = generateQrBitmap(payload, 420)
-    canvas.drawBitmap(qr, 150f, 270f, Paint(Paint.ANTI_ALIAS_FLAG))
+    canvas.drawBitmap(qr, 150f, 340f, Paint(Paint.ANTI_ALIAS_FLAG))
     destination.accountNumber?.let { canvas.drawText("Cuenta: " + it.take(30), 48f, 760f, bodyPaint) }
     destination.walletAddress?.let { canvas.drawText("Billetera: " + it.take(30), 48f, 810f, bodyPaint) }
     canvas.drawText("TuCambio", 48f, 860f, bodyPaint)
@@ -607,5 +635,156 @@ private fun SettingsAdmin(vm: AppViewModel) {
                 }
             }
         }) { Text("Guardar") }
+    }
+}
+
+// ── Mis destinos de pago (cliente) ───────────────────────────────────
+
+/**
+ * Destinos de pago propios del cliente (G-LIQ-03): crea, edita y desactiva
+ * sus cuentas de cobro. Los canales de la casa y de depósito no se tocan.
+ */
+@Composable
+fun MyDestinationsScreen(vm: AppViewModel) {
+    val destinations by vm.destinations.collectAsStateWithLifecycle()
+    val currencies by vm.currencies.collectAsStateWithLifecycle()
+    val me = vm.profile.collectAsStateWithLifecycle().value ?: return
+    val mine = destinations.filter {
+        it.ownerId == me.id && it.direction == DestinationDirection.PAGO
+    }
+
+    var showEditor by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Destination?>(null) }
+    var label by remember { mutableStateOf("") }
+    var institution by remember { mutableStateOf("") }
+    var currency by remember { mutableStateOf("BOB") }
+    var channel by remember { mutableStateOf(ChannelType.BANK_TRANSFER) }
+    var holder by remember { mutableStateOf("") }
+    var account by remember { mutableStateOf("") }
+    var wallet by remember { mutableStateOf("") }
+    var qr by remember { mutableStateOf("") }
+    var isDefault by remember { mutableStateOf(false) }
+
+    fun openEditor(d: Destination?) {
+        editing = d
+        label = d?.label.orEmpty()
+        institution = d?.institution.orEmpty()
+        currency = d?.currencyCode ?: "BOB"
+        channel = d?.channelType ?: ChannelType.BANK_TRANSFER
+        holder = d?.accountHolder.orEmpty()
+        account = d?.accountNumber.orEmpty()
+        wallet = d?.walletAddress.orEmpty()
+        qr = d?.qrPayload.orEmpty()
+        isDefault = d?.isDefault ?: false
+        showEditor = true
+    }
+
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            Text("Mis destinos de pago", style = MaterialTheme.typography.headlineSmall)
+            Text("Cuentas donde la casa te deposita el dinero de tus operaciones.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(4.dp))
+            Button(onClick = { openEditor(null) }) { Text("Agregar destino de pago") }
+        }
+        if (mine.isEmpty()) {
+            item {
+                Text("Aún no tienes destinos propios; puedes usar los de la casa.",
+                    style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        items(mine, key = { it.id }) { d ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(d.label + if (d.isDefault) " ★" else "",
+                            style = MaterialTheme.typography.titleSmall)
+                        StatusChip(if (d.active) "ACTIVO" else "INACTIVO",
+                            if (d.active) "Activo" else "Inactivo")
+                    }
+                    Text("${d.institution} · ${d.currencyCode} · ${d.channelType.label}",
+                        style = MaterialTheme.typography.bodySmall)
+                    d.accountNumber?.let { Text("Cuenta: $it", style = MaterialTheme.typography.bodySmall) }
+                    d.walletAddress?.let { Text("Billetera: $it", style = MaterialTheme.typography.bodySmall) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { openEditor(d) }) { Text("Editar") }
+                        if (d.active) {
+                            TextButton(onClick = {
+                                vm.run { destUC.deactivateOwn(me, d.id) }
+                            }) { Text("Desactivar") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showEditor) {
+        AlertDialog(
+            onDismissRequest = { showEditor = false },
+            title = { Text(if (editing == null) "Nuevo destino de pago" else "Editar destino") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(label, { label = it }, label = { Text("Etiqueta") }, singleLine = true)
+                    OutlinedTextField(institution, { institution = it },
+                        label = { Text("Tu banco o billetera") }, singleLine = true)
+                    Text("Moneda")
+                    currencies.filter { it.enabled }.forEach { c ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = currency == c.code, onClick = { currency = c.code })
+                            Text(c.code)
+                        }
+                    }
+                    Text("Canal")
+                    ChannelType.entries.forEach { t ->
+                        FilterChip(selected = channel == t, onClick = { channel = t },
+                            label = { Text(t.label) })
+                    }
+                    OutlinedTextField(holder, { holder = it }, label = { Text("Titular") }, singleLine = true)
+                    OutlinedTextField(account, { account = it }, label = { Text("Cuenta bancaria") }, singleLine = true)
+                    OutlinedTextField(wallet, { wallet = it }, label = { Text("Dirección de billetera") }, singleLine = true)
+                    OutlinedTextField(qr, { qr = it }, label = { Text("Payload QR") }, singleLine = true)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = isDefault, onCheckedChange = { isDefault = it })
+                        Text("Usar como destino predeterminado")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = label.isNotBlank() && institution.isNotBlank() &&
+                        currencies.any { it.enabled && it.code == currency },
+                    onClick = {
+                        vm.run {
+                            val existing = editing
+                            if (existing == null) {
+                                destUC.create(
+                                    actor = me, label = label, institution = institution,
+                                    currencyCode = currency, channelType = channel,
+                                    accountHolder = holder, accountNumber = account,
+                                    walletAddress = wallet, qrPayload = qr,
+                                    verificationMethod = VerificationMethod.MANUAL,
+                                    validFrom = System.currentTimeMillis(), validUntil = null,
+                                    direction = DestinationDirection.PAGO,
+                                    isDefault = isDefault,
+                                )
+                            } else {
+                                destUC.updateOwn(
+                                    actor = me, id = existing.id, label = label,
+                                    accountHolder = holder, accountNumber = account,
+                                    walletAddress = wallet, qrPayload = qr,
+                                    isDefault = if (isDefault) true else null,
+                                )
+                            }
+                        }
+                        showEditor = false
+                    },
+                ) { Text("Guardar") }
+            },
+            dismissButton = { TextButton(onClick = { showEditor = false }) { Text("Cancelar") } },
+        )
     }
 }

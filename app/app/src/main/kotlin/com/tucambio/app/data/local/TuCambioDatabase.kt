@@ -138,6 +138,17 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
     }
 }
 
+/** Dirección de canal, propiedad/predeterminado de destinos y canal de depósito (PR-13/PR-14). */
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE destinations ADD COLUMN direction TEXT NOT NULL DEFAULT 'PAGO'")
+        db.execSQL("ALTER TABLE destinations ADD COLUMN ownerId TEXT")
+        db.execSQL("ALTER TABLE destinations ADD COLUMN isDefault INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE operations ADD COLUMN depositDestinationId TEXT")
+        db.execSQL("ALTER TABLE operations ADD COLUMN depositDestinationSnapshot TEXT")
+    }
+}
+
 @Database(
     entities = [
         CurrencyEntity::class,
@@ -158,7 +169,7 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
         CajaClosingEntity::class,
         OperationNoteEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 
