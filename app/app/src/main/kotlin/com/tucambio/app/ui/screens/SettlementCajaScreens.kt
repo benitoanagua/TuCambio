@@ -131,7 +131,7 @@ fun LiquidationsScreen(vm: AppViewModel) {
             title = { Text("Crear lote") },
             text = {
                 Column {
-                    operations.filter { it.status == OperationStatus.PENDIENTE_LIQUIDACION || it.status == OperationStatus.EN_LIQUIDACION }
+                    operations.filter { it.status == OperationStatus.EN_LIQUIDACION }
                         .forEach { op ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(

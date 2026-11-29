@@ -193,6 +193,27 @@ class SettlementUseCases(
     ): SettlementBatch {
         actor.require(Capability.LIQUIDAR)
         require(operationIds.isNotEmpty()) { "El lote requiere operaciones" }
+        require(operationIds.distinct().size == operationIds.size) {
+            "El lote no puede contener operaciones duplicadas"
+        }
+        val selectedOperations = operationIds.map { id ->
+            operations.operation(id) ?: error("Operación inexistente: $id")
+        }
+        require(selectedOperations.all { it.status == OperationStatus.EN_LIQUIDACION }) {
+            "Todas las operaciones del lote deben estar EN_LIQUIDACION"
+        }
+        val currencyCode = selectedOperations.first().targetCurrencyCode
+        require(selectedOperations.all { it.targetCurrencyCode == currencyCode }) {
+            "Todas las operaciones del lote deben compartir moneda de destino"
+        }
+        val destinationId = selectedOperations.first().destinationId
+            ?: error("Todas las operaciones deben tener un destino de liquidación")
+        require(selectedOperations.all { it.destinationId == destinationId }) {
+            "Todas las operaciones del lote deben compartir destino de liquidación"
+        }
+        require(selectedOperations.all {
+            it.finalTargetAmount != null && it.finalTargetAmount.currencyCode == currencyCode
+        }) { "Todas las operaciones deben tener un monto final en la moneda de destino" }
         val batch = SettlementBatch(
             id = Ids.newId("batch"),
             operationIds = operationIds.distinct(),
@@ -218,19 +239,13 @@ class SettlementUseCases(
     }
 
     /**
-     * Procesa un lote: para cada operación EN_LIQUIDACION registra el pago
-     * por el monto final. Errores parciales quedan en el ítem; el lote
-     * termina COMPLETADO o COMPLETADO_CON_ERRORES. Reintentar es seguro:
-     * los ítems ya liquidados se omiten por idempotencia.
-     */
-    /**
      * Fail closed: no se registra ningún payout de lote hasta que el operador
      * capture un pago externo único con importe total, fecha, institución y referencia.
      * La versión anterior fabricaba pagos por operación al pulsar "Procesar".
      */
     suspend fun processBatch(actor: UserProfile, batchId: String): SettlementBatch {
         actor.require(Capability.LIQUIDAR)
-        val batch = settlements.batch(batchId) ?: error("Lote inexistente")
+        if (settlements.batch(batchId) == null) error("Lote inexistente")
         throw IllegalStateException(
             "Procesamiento bloqueado: registra primero el pago externo único del lote. " +
                 "No se generarán pagos sintéticos."

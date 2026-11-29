@@ -506,7 +506,20 @@ class FlowTest {
 
     @Test
     fun `lote no genera pagos sinteticos sin pago externo unico`() = runTest {
-        val batch = settleUC.createBatch(operaciones, listOf("operation-not-yet-paid"), null)
+        seedCatalog()
+        val op = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB", Money.of("USD", "10"),
+        )
+        opUC.submit(socio, op.id)
+        val source = movUC.registerMovement(
+            socio, "USD", Money.of("USD", "10"), MovementDirection.INGRESO,
+            System.currentTimeMillis(), "Banco", "REF-LOTE", null, null, "batch-source",
+        )
+        movUC.associate(socio, source.id, op.id, MovementOperationRole.ORIGEN)
+        movUC.setVerification(operaciones, source.id, MovementStatus.CONFIRMADO)
+        opUC.approveForLiquidation(operaciones, op.id)
+        opUC.requestLiquidation(operaciones, op.id, "dst-1")
+        val batch = settleUC.createBatch(operaciones, listOf(op.id), null)
         assertEquals(0, settleUC.payouts().size)
 
         try {
