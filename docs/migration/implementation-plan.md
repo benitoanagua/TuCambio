@@ -102,10 +102,10 @@ Este addendum **sustituye el orden y alcance operativo anteriores**. La referenc
 | PR-27 — Widget | Implementado, pendiente de validación | `QuoteWidgetProvider` + `QuoteWidgetWorker` periódico 30 min con tasas vigentes desde Room (G-AUX-02). |
 | PR-28 — Accesibilidad y log | Implementado, pendiente de validación | `StatusChip` sin acción falsa, headings semánticos, `LocalErrorLog` rotativo enganchado a errores de UI (G-AUX-03/04). |
 | PR-29 — OCR estructurado | Bloqueado por decisión de negocio | G-AUX-06: D12 provisional fija "OCR solo texto"; extracción estructurada pendiente de ratificación. |
-| PR-30 — Puerto PaymentVerifier | Implementado, pendiente de validación | `PaymentVerifier`, `ManualVerifier` y `PaymentVerifierFactory` en dominio; fallback manual para métodos no implementados; nunca confirma automáticamente. Cinco tests unitarios. Commit `6acd140`; CI pendiente tras corregir el alcance de `ReleaseSeedTest`. |
-| PR-31 — Outbox y autoridad de comandos | Bloqueado por decisión | D11 debe definir si existe sync y quién tiene autoridad; no implementar outbox ni sync antes de resolverla. |
-| PR-32 — Adaptador Supabase Auth | Bloqueado por decisión | D01 y D11 pendientes; la identidad local sigue siendo la vía offline. |
-| PR-33 — Integración Supabase local | Opcional y bloqueado por D11 | Solo pruebas de integración opcionales; no debe ser requisito de los flujos offline. |
+| PR-30 — Puerto PaymentVerifier | Validado por CI | `PaymentVerifier`, `ManualVerifier` y `PaymentVerifierFactory`; fallback manual seguro, sin confirmación automática. Cinco tests. Commit `6acd140`; corrección de alcance de `ReleaseSeedTest` en `dcf5d91`; run 75 exitoso: tests debug/release, lintDebug y assembleDebug. |
+| PR-31 — Outbox y autoridad de comandos | ADR-004 aceptado; implementación condicionada | D11 opción B adoptada: outbox durable y sync por comandos; servidor autoritativo sobre hechos compartidos confirmados. No activar despacho hasta resolver D01 (actor autenticado) y D02 (tenant). |
+| PR-32 — Adaptador Supabase Auth | Bloqueado por D01 | D11 ya adoptada; falta definir cómo se vincula la identidad local offline con Supabase Auth. |
+| PR-33 — Integración Supabase local | Opcional | Pruebas de integración opcionales para comandos; requieren fixtures de identidad/tenant (D01/D02). Nunca requisito de los flujos offline. |
 
 ### Siguiente secuencia
 
@@ -116,3 +116,8 @@ Este addendum **sustituye el orden y alcance operativo anteriores**. La referenc
 
 Las pruebas aún no ejecutadas no se describen como aprobadas. Las políticas P01–P22 no se deben inferir ni codificar sin decisión; los cambios provisionales requieren ADR y ratificación pendiente.
 
+
+
+## Decisión D11 — 2026-11-29
+
+El usuario adoptó la opción B y queda registrada en [ADR-004](./ADR-004-sync-por-comandos.md): outbox local durable y sincronización por comandos, con el servidor como autoridad sobre hechos compartidos confirmados. No es una réplica completa. El envío remoto permanece desactivado hasta resolver D01 (identidad autenticada) y D02 (tenant/organización). La cobertura de sincronización se limita a comandos que ya tengan implementación y paridad en backend.

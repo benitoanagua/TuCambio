@@ -63,6 +63,6 @@ Después de la generación, revisar y versionar `app/app/schemas/*.json`. La pru
 - Run 74: [Android CI](https://github.com/benitoanagua/TuCambio/actions/runs/46301033894) falló en `:app:testDebugUnitTest`: `ReleaseSeedTest` esperaba catálogo vacío también en la variante debug. La compilación Kotlin de PR-30 y sus tests compilaron; el test que falló fue `ReleaseSeedTest`. Lint y assembleDebug se omitieron por el fallo previo.
 - Corrección: `ReleaseSeedTest` usa una assumption de JUnit para ejecutar la aserción de seed exclusivamente en release, que es el comportamiento que la prueba pretende garantizar. No se debilitó la aserción release ni se excluyó el test de la variante release.
 - Commit de corrección: `dcf5d911684aedd8575f1fb5dd9c482e06328fe8`.
-- Run 75: [Android CI](https://github.com/benitoanagua/TuCambio/actions/runs/46301941657). Su resultado debe quedar en success antes de marcar PR-30 y el gate como validados.
+- Run 75: [Android CI](https://github.com/benitoanagua/TuCambio/actions/runs/46301941657) terminó en **success** sobre `dcf5d911684aedd8575f1fb5dd9c482e06328fe8`. Los pasos `Run unit tests`, `Run Android lint` y `Assemble debug APK` finalizaron correctamente. PR-30 queda validado.
 
-No declarar el gate completo por los runs anteriores: el último commit debe pasar tests debug y release, lintDebug y assembleDebug.
+El gate correspondiente a PR-30 está completo. Los cambios futuros de esquema o sincronización deberán ejecutar de nuevo los tests debug/release, lintDebug y assembleDebug; no heredan esta validación automáticamente.

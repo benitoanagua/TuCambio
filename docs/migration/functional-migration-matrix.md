@@ -72,3 +72,8 @@ La tabla de inventario anterior conserva la clasificación funcional del anális
 - **Decisiones:** PR-29 permanece bloqueado por D12. PR-31 a PR-33 permanecen bloqueados por D11 (y PR-32 también por D01). No implementar sincronización, outbox ni autenticación remota sin decisión expresa.
 
 Esta nota actualiza la fotografía de implementación; no modifica reglas de negocio ni convierte decisiones pendientes en decisiones adoptadas.
+
+
+## Decisión D11 — sincronización por comandos (2026-11-29)
+
+D11 deja de estar pendiente: se adopta la opción B mediante [ADR-004](./ADR-004-sync-por-comandos.md). La app conserva Room y su operación offline; la sincronización futura será por comandos idempotentes, con el servidor como autoridad sobre hechos compartidos confirmados. No se adopta réplica completa ni last-write-wins. El dispatcher no se activa hasta resolver D01 (identidad Supabase↔perfil local) y D02 (tenant/organización). Solo se sincronizarán comandos con paridad de backend; el resto seguirá local.

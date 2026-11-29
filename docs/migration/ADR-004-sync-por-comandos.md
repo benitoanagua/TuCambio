@@ -1,0 +1,72 @@
+# ADR-004 — Sincronización offline-first por comandos
+
+- **Estado:** Aceptado
+- **Decisión:** D11 — opción B: outbox local y sincronización por comandos
+- **Fecha:** 2026-11-29
+- **Gaps:** G-ARQ-01, G-ARQ-05
+- **Alcance inicial:** PR-31
+- **Dependencias no resueltas:** D01 (identidad) y D02 (tenant/organización)
+
+## Contexto
+
+La aplicación Android opera offline con Room y contiene flujos financieros que no están implementados íntegramente en el backend. El backend Ktor/Supabase ya expone comandos financieros acotados con autorización tenant/capability, clave de idempotencia y hash del request. La sincronización no debe convertir la app en una réplica completa ni permitir que una escritura local se interprete como hecho externo confirmado.
+
+La decisión provisional anterior de D11 ("sin sync; contrato y outbox diseñados") queda sustituida por esta decisión explícita del usuario.
+
+## Decisión
+
+1. **Modo offline preservado.** Room permite continuar las operaciones locales sin red. Ningún flujo offline depende de Ktor, Supabase, PostgreSQL, Realtime ni Docker.
+2. **Sin réplica completa.** Se sincronizan comandos de negocio explícitos y sus resultados; no se replica indiscriminadamente cada tabla ni cada fila.
+3. **Autoridad del servidor sobre hechos compartidos confirmados.** Cuando un comando requiere confirmación remota, el cliente no marca el hecho como confirmado hasta recibir una respuesta válida del backend. El servidor valida autorización, precondiciones, concurrencia e invariantes dentro de una transacción PostgreSQL.
+4. **Outbox durable y entrega al menos una vez.** El cliente conserva el comando hasta recibir un resultado terminal. Reintentos reutilizan exactamente la misma clave de idempotencia y el mismo contenido. Una clave reutilizada con contenido distinto es conflicto, nunca un comando nuevo.
+5. **Comandos inmutables.** Una vez encolado, el tipo, payload, identidad de correlación, hash y clave de idempotencia no se editan. Una corrección produce un comando nuevo, vinculado al anterior cuando corresponda.
+6. **Concurrencia explícita.** Los comandos que modifican agregados llevan `expectedVersion` cuando el contrato del agregado lo soporte. Una versión obsoleta genera conflicto explícito; no se aplica last-write-wins.
+7. **Orden por agregado.** No se despacha un comando posterior de un agregado mientras exista uno anterior sin resultado terminal. Agregados distintos pueden procesarse independientemente.
+8. **Resultados canónicos.** Una respuesta aceptada incluye identificador remoto, resultado del comando y versión/estado autoritativo disponible. El cliente integra esos datos como confirmación del servidor, conservando el rastro local.
+9. **Fallos y conflictos preservados.** Estados locales mínimos: PENDING, IN_FLIGHT, ACKNOWLEDGED, REJECTED y CONFLICT. Un error de red no es rechazo de negocio. Los comandos rechazados o en conflicto permanecen consultables y no se borran automáticamente.
+10. **Canal de escritura único.** Los comandos financieros remotos pasan por Ktor y funciones SQL controladas. No se escriben tablas financieras directamente mediante PostgREST ni Realtime. Realtime puede invalidar/actualizar lecturas después del commit, pero no es fuente de verdad ni canal de comandos.
+
+## Contrato de comando
+
+El envelope lógico tendrá, como mínimo:
+
+- `commandId`: UUID estable generado en el dispositivo.
+- `commandType` y `schemaVersion`: tipo versionado del comando.
+- `tenantId` y `actorId`: identidad remota autenticada y ámbito autorizados; no se derivan de valores enviados libremente por UI.
+- `aggregateType`, `aggregateId` y `expectedVersion` cuando aplique.
+- `idempotencyKey`: estable durante todos los reintentos.
+- `payload`: datos mínimos necesarios para ejecutar el comando.
+- `payloadSha256`: hash del contenido canónico para detectar reutilización inconsistente.
+- `createdAt` y `correlationId`: trazabilidad, no autoridad temporal del dominio.
+
+La serialización será canónica y versionada. Los importes se transportarán como strings decimales, nunca como floating point. Los instantes se transportarán como ISO-8601 con zona/offset explícito.
+
+## Límites de la primera entrega
+
+- PR-31 puede diseñar el envelope y la máquina de estados del outbox.
+- No se despacha ningún comando hasta resolver D01 y D02: el perfil local actual no es un `actorId` Supabase y la app no tiene un `tenantId` operativo.
+- Solo podrán sincronizarse tipos de comando con implementación equivalente y pruebas de paridad en backend. El backend actual cubre catálogo, pares, tasas, creación de operación, creación/asociación/transición de movimientos; otros flujos permanecen locales hasta tener comandos remotos equivalentes.
+- No se sincronizan PIN, hashes de PIN, archivos privados, secretos, selección de perfil ni datos de UI.
+- PR-32 (Supabase Auth cliente) depende de D01. PR-33 sigue siendo integración local opcional, nunca requisito de la app offline.
+
+## Alternativas descartadas
+
+- **Sin sincronización:** no satisface la necesidad de compartir hechos entre dispositivos/servidor que motiva D11.
+- **Réplica completa:** multiplica conflictos, amplía superficie de seguridad y duplica estado sin contratos de dominio completos.
+- **Last-write-wins:** puede sobrescribir movimientos, snapshots o transiciones financieras y queda prohibido.
+
+## Consecuencias
+
+- Room sigue siendo la base local disponible offline; el servidor es autoridad para el resultado de comandos remotos y hechos compartidos confirmados.
+- La sincronización será incremental por comando y por cobertura de backend, no una promesa de paridad total inmediata.
+- D01 y D02 son gates técnicos obligatorios antes de activar el dispatcher.
+- Toda nueva transición sincronizada requiere contrato, autorización, idempotencia, control de versión y pruebas cruzadas app/backend/SQL.
+
+## Criterios de aceptación de PR-31
+
+- Contrato documentado y versionado.
+- Outbox persistente con estados terminales/no terminales, sin pérdida ante cierre/reinicio.
+- Reintento de entrega conserva clave y hash.
+- Pruebas de duplicado idempotente, clave con payload distinto, error de red, conflicto de versión, orden por agregado y no-confirmación antes del ACK.
+- Prueba de round-trip contra backend para al menos un comando soportado, solo cuando exista actor y tenant de prueba válidos.
+- Ninguna sincronización activa en builds hasta resolver D01/D02 y habilitar explícitamente el dispatcher.

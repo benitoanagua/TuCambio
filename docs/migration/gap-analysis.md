@@ -1354,3 +1354,12 @@ El análisis de 87 flujos y su cobertura ponderada conserva el corte de los ZIP 
 - G-LIQ-02 / PR-08 está resuelto en el código actual: un único pago externo por lote, total exacto y distribución idempotente; no se generan payouts sintéticos.
 - G-MON-01 / PR-04 y PR-01 tienen migraciones Room v1–v12 y tests de migración con `MigrationTestHelper`; su evidencia de CI más reciente debe consultarse en `TEST-GATE.md`.
 - PR-31 a PR-33 no se consideran gaps autorizados para implementación hasta resolver D11. PR-29 continúa bloqueado por D12.
+
+
+## Actualización D11 y PR-31 — 2026-11-29
+
+- D11 fue resuelta por el usuario a favor de **outbox + sincronización por comandos**, con autoridad del servidor sobre hechos compartidos confirmados. La decisión y sus límites están en [ADR-004](./ADR-004-sync-por-comandos.md).
+- G-ARQ-05 / PR-31 pasa de bloqueado por D11 a **diseño aceptado, implementación condicionada**. No se debe activar despacho remoto hasta resolver D01 (identidad/actor autenticado) y D02 (tenant/organización).
+- No se adopta réplica completa ni resolución last-write-wins. La entrega será al menos una vez, idempotente, ordenada por agregado y con conflictos explícitos; nunca se marca un hecho confirmado antes del ACK autoritativo.
+- El backend actual solo permite sincronizar los comandos que ya tienen equivalentes Ktor/SQL y paridad suficiente. Los demás flujos permanecen locales hasta implementar sus contratos remotos.
+- PR-30 quedó validado por run 75 (`46301941657`): tests debug y release, lintDebug y assembleDebug en success.
