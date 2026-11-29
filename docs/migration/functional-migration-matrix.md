@@ -55,3 +55,19 @@ existente en `backend/` no fue modificado.
 - Políticas P01–P22 del spec que seguían pendientes en TuCambio no fueron
   inventadas; los flujos que dependían de ellas usan el comportamiento seguro
   documentado en `especificacion/`.
+
+---
+
+## Addendum de estado de implementación — 2026-11-29
+
+La matriz anterior conserva la evidencia funcional del análisis de origen. Para evitar confundir esa fotografía con el estado del código actual, aplicar estas precisiones al leer sus estados:
+
+- **Liquidación por lote (flujo 10):** no está completa en `main`. La creación del lote valida que no haya operaciones duplicadas, que todas estén en `EN_LIQUIDACION`, que compartan moneda y destino, y que tengan importe final compatible. El procesamiento está deshabilitado deliberadamente hasta implementar un único pago externo real para el lote. No se generan payouts sintéticos.
+- **Liquidación individual (flujo 9):** la confirmación exige movimiento de destino confirmado y asociado a la operación, con importe y moneda coincidentes; el pago exige institución y referencia. El snapshot de destino y la política de evidencia configurable todavía están pendientes.
+- **Paridad de cálculo:** se añadieron 31 vectores JSON compartidos entre app y backend; todavía no se consideran validados hasta ejecutar ambas suites.
+- **Esquema Room:** exportación y ubicación KSP configuradas, y el worker reutiliza la base del contenedor. Aún faltan snapshots versionados y validación con `MigrationTestHelper` desde v1 hasta v3.
+- **Seed release:** se añadió una prueba específica, pendiente de ejecución.
+- **CI:** el workflow incluye lint, tests y ensamblado; los runs consultados no expusieron jobs/logs verificables. No declarar CI verde sin un run completo en success.
+
+Los demás gaps permanecen abiertos según `gap-analysis.md` y el plan F0–F8. Esta nota no modifica reglas de negocio ni convierte trabajo pendiente en una diferencia aceptada.
+
