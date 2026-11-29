@@ -18,6 +18,7 @@ import com.tucambio.app.data.local.MIGRATION_10_11
 import com.tucambio.app.data.local.MIGRATION_11_12
 import com.tucambio.app.data.repository.*
 import com.tucambio.app.domain.repository.*
+import com.tucambio.app.domain.service.PaymentVerifierFactory
 
 /** Contenedor de dependencias manual (sin Hilt): offline-first, una sola fuente. */
 class AppContainer(context: Context) {
@@ -63,6 +64,9 @@ class AppContainer(context: Context) {
 
     /** G-AUX-04: registro local rotativo de errores. */
     val errorLog = com.tucambio.app.log.LocalErrorLog.forContext(appContext)
+
+    /** PR-30: selección local de verificador; sin proveedores remotos ni confirmación automática. */
+    val paymentVerifierFactory = PaymentVerifierFactory()
 
     // Use cases
     val catalogUseCases = CatalogUseCases(catalogRepository, destinationRepository)
