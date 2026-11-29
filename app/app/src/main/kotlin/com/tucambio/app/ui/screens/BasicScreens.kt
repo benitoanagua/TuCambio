@@ -182,6 +182,9 @@ fun MoreScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
     var remotePassword by remember { mutableStateOf("") }
     var linkedRemoteId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(me.id) { linkedRemoteId = vm.remoteIdentityForCurrentProfile() }
+    var showRemoteLink by remember { mutableStateOf(false) }
+    var remoteEmail by remember { mutableStateOf("") }
+    var remotePassword by remember { mutableStateOf("") }
     val items = buildList {
         add("notifications" to "Notificaciones")
         add("incidences" to "Incidencias")
@@ -198,8 +201,15 @@ fun MoreScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
         item {
             SectionCard("Identidad y acceso") {
                 Text("PIN local: acceso disponible sin conexión.", style = MaterialTheme.typography.bodySmall)
-                if (linkedRemoteId != null) Text("Identidad Supabase vinculada", style = MaterialTheme.typography.bodyMedium)
-                else Text("La identidad remota se puede vincular cuando el adaptador Supabase esté configurado.", style = MaterialTheme.typography.bodySmall)
+                if (linkedRemoteId != null) {
+                    Text("Identidad Supabase vinculada", style = MaterialTheme.typography.bodyMedium)
+                    Text(linkedRemoteId!!, style = MaterialTheme.typography.labelSmall)
+                } else if (vm.container.authPort.remoteAuthAvailable) {
+                    Text("La cuenta remota no reemplaza el PIN local ni concede permisos de tenant.", style = MaterialTheme.typography.bodySmall)
+                    Button(onClick = { showRemoteLink = true }) { Text("Vincular cuenta Supabase") }
+                } else {
+                    Text("Supabase Auth no está configurado en esta compilación. El acceso local sigue disponible.", style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
         items(items) { (route, label) ->
@@ -207,6 +217,27 @@ fun MoreScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
                 Text(label, Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium)
             }
         }
+    }
+    if (showRemoteLink) {
+        AlertDialog(
+            onDismissRequest = { showRemoteLink = false; remotePassword = "" },
+            title = { Text("Vincular identidad Supabase") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Inicia sesión con tu cuenta remota. Se vinculará solo el UUID autenticado al perfil local actual.", style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(value = remoteEmail, onValueChange = { remoteEmail = it }, label = { Text("Email") }, singleLine = true)
+                    OutlinedTextField(value = remotePassword, onValueChange = { remotePassword = it }, label = { Text("Contraseña Supabase") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.linkRemoteAccount(remoteEmail, remotePassword)
+                    remotePassword = ""
+                    showRemoteLink = false
+                }, enabled = remoteEmail.isNotBlank() && remotePassword.isNotBlank()) { Text("Vincular") }
+            },
+            dismissButton = { TextButton(onClick = { showRemoteLink = false; remotePassword = "" }) { Text("Cancelar") } },
+        )
     }
 }
 

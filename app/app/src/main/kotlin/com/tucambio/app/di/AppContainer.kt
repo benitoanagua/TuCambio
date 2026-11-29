@@ -60,7 +60,12 @@ class AppContainer(context: Context) {
         ProfileRepositoryImpl(context, database.userProfileDao())
     /** D01: acceso local y sesión Supabase separados detrás de AuthPort. */
     val authPort: com.tucambio.app.application.AuthPort =
-        com.tucambio.app.application.OfflineFirstAuthPort(profileRepository, null)
+        com.tucambio.app.application.OfflineFirstAuthPort(
+            profileRepository,
+            if (BuildConfig.SUPABASE_URL.isNotBlank() && BuildConfig.SUPABASE_ANON_KEY.isNotBlank())
+                com.tucambio.app.data.auth.SupabaseAuthHttpProvider(appContext, BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY)
+            else null,
+        )
     val evidenceFileStore: EvidenceFileStore = LocalEvidenceFileStore(context)
     val operationNoteRepository: OperationNoteRepository =
         OperationNoteRepositoryImpl(database.operationNoteDao())
