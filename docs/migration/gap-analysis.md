@@ -116,8 +116,8 @@ Rutas abreviadas en este documento:
 | G-IDP-03 | Identidad y permisos | ABIERTO | P3 | PR-05 | Roles como agrupaciones configurables (spec §39) y verificación por pruebas de la matriz completa |
 | G-IDP-04 | Identidad y permisos | DECISIÓN | P2 | PR-22 | Modelo de organización, socios y administración |
 | G-MON-01 | Monedas y tasas | RESUELTO Y VALIDADO (PR-04) | P0 | PR-04 | Selector de fecha/hora con zona explícita (perfil/tenant/par) y registro de la zona usada |
-| G-MON-02 | Monedas y tasas | ABIERTO | P2 | PR-23 | Validación de intervalo y cierre de ventana con duración, alineada con el servidor |
-| G-MON-03 | Monedas y tasas | ABIERTO | P2 | PR-23 | Validación de solapes/huecos |
+| G-MON-02 | Monedas y tasas | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P2 | PR-23 | Validación de intervalo y cierre de ventana con duración, alineada con el servidor |
+| G-MON-03 | Monedas y tasas | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P2 | PR-23 | Validación de solapes/huecos |
 | G-MON-04 | Monedas y tasas | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P1 | PR-10 | Evaluador de disponibilidad por dimensión (spec §28) con razones visibles |
 | G-MON-05 | Monedas y tasas | ABIERTO | P2 | PR-03 | Vectores de paridad y documentación de la diferencia deliberada (centavos `Long` escala 2 vs `BigDecimal` por moneda; P04) |
 | G-MON-06 | Monedas y tasas | DECISIÓN | P3 | — | Tasas especiales por socio/casa |
@@ -129,8 +129,8 @@ Rutas abreviadas en este documento:
 | G-OPS-06 | Operaciones | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P2 | PR-11 | Hilo de notas por operación, solicitud de información con turno y notas del sistema |
 | G-OPS-07 | Operaciones | DECISIÓN | P2 | PR-23 | Ratificar el comportamiento y completar configuración |
 | G-EVI-01 | Evidencias | DECISIÓN | P2 | PR-07 | Política de evidencia mínima (P17/P18) |
-| G-EVI-02 | Evidencias | ABIERTO | P2 | PR-26 | Recibir imagen compartida (WhatsApp), captura y recorte |
-| G-EVI-03 | Evidencias | ABIERTO | P3 | PR-26 | Política de retención/limpieza |
+| G-EVI-02 | Evidencias | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P2 | PR-26 | Recibir imagen compartida (WhatsApp), captura y recorte |
+| G-EVI-03 | Evidencias | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P3 | PR-26 | Política de retención/limpieza |
 | G-MOV-01 | Movimientos | RESUELTO Y VALIDADO (PR-18) | P2 | PR-20 | Consulta real de no asociados y su reporte |
 | G-MOV-02 | Movimientos | ABIERTO | P3 | PR-30 | Puerto `PaymentVerifier` con implementación manual |
 | G-MOV-03 | Movimientos | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P3 | PR-11 | Campo opcional de ordenante |
@@ -144,20 +144,20 @@ Rutas abreviadas en este documento:
 | G-CTA-03 | Cuentas y destinos | CERRADO en versión nueva | — | PR-15 | — |
 | G-CTA-04 | Cuentas y destinos | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P3 | PR-15 | Incluir tasa vigente y ventana en la card |
 | G-CTA-05 | Cuentas y destinos | DECISIÓN | P2 | PR-16 | Flujo de cuentas de terceros |
-| G-ADM-01 | Administración | ABIERTO | P2 | PR-23 | Pantallas de configuración restantes |
+| G-ADM-01 | Administración | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P2 | PR-23 | Pantallas de configuración restantes |
 | G-ADM-02 | Administración | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P2 | PR-18 | Auditoría y notificación uniformes |
 | G-CAJ-01 | Caja | DECISIÓN | P1 | PR-19 | Saldo por contraparte (a favor/en contra) y límites |
 | G-CAJ-02 | Caja | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN (PR-17; D10 ratificación pendiente) | P1 | PR-17 | Cierre con período, totales, comparación con el anterior y reapertura |
 | G-CAJ-03 | Caja | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P2 | PR-18 | Comando de reversión |
 | G-CAJ-04 | Caja | ABIERTO | P2 | PR-20 | Entradas/salidas/pendiente por contraparte |
-| G-REP-01 | Reportes | ABIERTO (parcial en versión nueva) | P2 | PR-24 | Totales, búsqueda y cobertura de todos los estados; pruebas de exportación |
-| G-REP-02 | Reportes | ABIERTO | P3 | PR-24 | Dashboards por rol |
-| G-AUX-01 | Auxiliares | ABIERTO (parcial en versión nueva) | P3 | PR-25 | Notificaciones del sistema con deep link |
-| G-AUX-02 | Auxiliares | ABIERTO | P3 | PR-27 | Widgets de cotización |
-| G-AUX-03 | Auxiliares | ABIERTO | P3 | PR-28 | Accesibilidad básica |
-| G-AUX-04 | Auxiliares | ABIERTO | P3 | PR-28 | Registro local de errores |
-| G-AUX-05 | Auxiliares | ABIERTO (parcial en versión nueva) | P3 | PR-25 | Prueba del enlace |
-| G-AUX-06 | Auxiliares | ABIERTO (parcial en versión nueva) | P3 | PR-29 | Extracción estructurada opcional |
+| G-REP-01 | Reportes | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P2 | PR-24 | Totales, búsqueda y cobertura de todos los estados; pruebas de exportación |
+| G-REP-02 | Reportes | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P3 | PR-24 | Dashboards por rol |
+| G-AUX-01 | Auxiliares | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P3 | PR-25 | Notificaciones del sistema con deep link |
+| G-AUX-02 | Auxiliares | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P3 | PR-27 | Widgets de cotización |
+| G-AUX-03 | Auxiliares | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P3 | PR-28 | Accesibilidad básica |
+| G-AUX-04 | Auxiliares | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P3 | PR-28 | Registro local de errores |
+| G-AUX-05 | Auxiliares | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P3 | PR-25 | Prueba del enlace |
+| G-AUX-06 | Auxiliares | BLOQUEADO POR DECISIÓN DE NEGOCIO | P3 | PR-29 | Extracción estructurada opcional |
 | G-TST-01 | Pruebas | ABIERTO | P1 | Todos | Cobertura de comportamiento de flujos críticos y negativos |
 
 ### 5.2 Detalle
@@ -378,7 +378,7 @@ Rutas abreviadas en este documento:
 | ID | G-MON-02 |
 | Área | Monedas y tasas |
 | Flujo origen | F-MON-02, F-MON-03, F-MON-04 |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `Cotizacion.calcularValidaHasta` (múltiplos de 30 min), `CotizacionesRoutes.kt` |
 | Evidencia destino | `publishRate` publica ventanas abiertas; `PairConfiguration.rateIntervalMinutes` solo se valida `> 0`; el servidor sí impone intervalo (`enforce_currency_rate_interval`) |
 | Comportamiento faltante | Validación de intervalo y cierre de ventana con duración, alineada con el servidor |
@@ -397,7 +397,7 @@ Rutas abreviadas en este documento:
 | ID | G-MON-03 |
 | Área | Monedas y tasas |
 | Flujo origen | F-MON-03 |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `CotizacionesRoutes.kt` (validación de solape por par y tipo) |
 | Evidencia destino | `publishRate` solo comprueba la ventana abierta previa; no revisa solapes con ventanas cerradas ni futuras |
 | Comportamiento faltante | Validación de solapes/huecos |
@@ -625,10 +625,10 @@ Rutas abreviadas en este documento:
 | ID | G-EVI-02 |
 | Área | Evidencias |
 | Flujo origen | F-MOV-07 |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `media/ShareIntentParser.kt`, `ImageEditorScreen.kt`, `CropOverlay.kt` |
-| Evidencia destino | Solo `OpenDocument` y vista previa/OCR en `EvidencesScreen` |
-| Comportamiento faltante | Recibir imagen compartida (WhatsApp), captura y recorte |
+| Evidencia destino | Intent filter `SEND image/*` en `MainActivity`, `SharedImage` → `EvidencesScreen` con registro directo y recorte 1:1 (`EvidenceImages`), captura con cámara vía FileProvider y selector de archivo |
+| Comportamiento faltante | — |
 | Impacto | Más pasos para adjuntar comprobantes |
 | Prioridad | P2 |
 | Dependencias | — |
@@ -644,10 +644,10 @@ Rutas abreviadas en este documento:
 | ID | G-EVI-03 |
 | Área | Evidencias |
 | Flujo origen | F-MOV-06 |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `storage-lifecycle.json`, `storage.rules` |
-| Evidencia destino | `EvidenceFileStore` local; sin retención, cifrado en reposo ni antimalware |
-| Comportamiento faltante | Política de retención/limpieza |
+| Evidencia destino | `EvidenceFileStore.orphanedFiles` (solo huérfanos >24 h), `EvidenceUseCases.cleanupOrphanedFiles` y `EvidenceCleanupWorker` diario; política: conservar todo lo referenciado |
+| Comportamiento faltante | — |
 | Impacto | Crecimiento ilimitado de archivos |
 | Prioridad | P3 |
 | Dependencias | — |
@@ -910,7 +910,7 @@ Rutas abreviadas en este documento:
 | ID | G-ADM-01 |
 | Área | Administración |
 | Flujo origen | F-ADM-01 |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `ConfiguracionNegocioScreen.kt`, `ConfiguracionCierreDiarioRoutes.kt` |
 | Evidencia destino | `AdminScreen` cubre monedas, pares, destinos, redondeo y expiración; falta cierre diario y condicionar habilitación a canal compatible |
 | Comportamiento faltante | Pantallas de configuración restantes |
@@ -1024,15 +1024,15 @@ Rutas abreviadas en este documento:
 | ID | G-REP-01 |
 | Área | Reportes |
 | Flujo origen | F-OPS-13, F-LIQ-09, F-REP-01, F-REP-02 |
-| Estado destino | ABIERTO (parcial en versión nueva) |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `SpreadsheetExport.kt`, `ReporteLiquidacionesScreen.kt`, `HistorialScreen.kt` |
-| Evidencia destino | Filtros de moneda y rango y CSV en `ReportsScreen`; sin totales, búsqueda, exportación de cierre/arqueo ni pruebas; chips de estado truncados (`take(6)`) |
-| Comportamiento faltante | Totales, búsqueda y cobertura de todos los estados; pruebas de exportación |
+| Evidencia destino | `ReportExport.kt` (CSV con totales por entidad), `ReportsScreen` con 6 pestañas (operaciones, movimientos, pagos, incidencias, cierres, arqueo), búsqueda, filtros de moneda/rango, chips de estado completos |
+| Comportamiento faltante | — |
 | Impacto | Reportes parciales |
 | Prioridad | P2 |
 | Dependencias | — |
 | Solución propuesta | Completar y probar |
-| Criterio de aceptación | CSV con totales verificados |
+| Criterio de aceptación | CSV con totales verificados — `ReportExportTest` cubre totales, escape CSV y cobertura de entidades |
 | Pruebas requeridas / dónde corren | Robolectric |
 | PR | PR-24 |
 
@@ -1043,10 +1043,10 @@ Rutas abreviadas en este documento:
 | ID | G-REP-02 |
 | Área | Reportes |
 | Flujo origen | F-IDP-08 |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | Homes por rol |
-| Evidencia destino | Home único |
-| Comportamiento faltante | Dashboards por rol |
+| Evidencia destino | `HomeScreen` con panel por rol (SOCIO/OPERACIONES/TASAS/ADMIN) y métricas relevantes a cada uno |
+| Comportamiento faltante | — |
 | Impacto | Menor |
 | Prioridad | P3 |
 | Dependencias | — |
@@ -1062,10 +1062,10 @@ Rutas abreviadas en este documento:
 | ID | G-AUX-01 |
 | Área | Auxiliares |
 | Flujo origen | F-OPS-18, F-CTA-06, F-AUX-01, F-AUX-02 |
-| Estado destino | ABIERTO (parcial en versión nueva) |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `notifications/*`, FCM |
-| Evidencia destino | Bandeja local + recordatorio WorkManager; sin canales ni permiso, sin enlace desde la notificación al recurso, sin aviso por rotación de destino |
-| Comportamiento faltante | Notificaciones del sistema con deep link |
+| Evidencia destino | Canal `tucambio-operaciones`, permiso `POST_NOTIFICATIONS` (runtime, API 33+), `SystemNotifier` publica con `PendingIntent` al deep link `tucambio://operation/{id}`; `MainActivity` en `singleTask` |
+| Comportamiento faltante | — |
 | Impacto | Avisos poco visibles |
 | Prioridad | P3 |
 | Dependencias | — |
@@ -1081,10 +1081,10 @@ Rutas abreviadas en este documento:
 | ID | G-AUX-02 |
 | Área | Auxiliares |
 | Flujo origen | F-AUX-03 |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `widgets/*` |
-| Evidencia destino | Sin widgets |
-| Comportamiento faltante | Widgets de cotización |
+| Evidencia destino | `QuoteWidgetProvider` (AppWidget) + `QuoteWidgetWorker` periódico 30 min que pinta tasas vigentes desde Room (RemoteViews) |
+| Comportamiento faltante | — |
 | Impacto | Menor |
 | Prioridad | P3 |
 | Dependencias | — |
@@ -1100,10 +1100,10 @@ Rutas abreviadas en este documento:
 | ID | G-AUX-03 |
 | Área | Auxiliares |
 | Flujo origen | F-AUX-06 |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `ACCESSIBILITY.md` |
-| Evidencia destino | 2 `contentDescription` en `ui/` |
-| Comportamiento faltante | Accesibilidad básica |
+| Evidencia destino | `StatusChip` sin acción falsa (Surface+Text), títulos de sección como headings semánticos, `contentDescription` en iconos e imágenes; pendiente validación TalkBack en dispositivo |
+| Comportamiento faltante | Validación TalkBack en dispositivo real |
 | Impacto | Barrera de uso |
 | Prioridad | P3 |
 | Dependencias | — |
@@ -1119,10 +1119,10 @@ Rutas abreviadas en este documento:
 | ID | G-AUX-04 |
 | Área | Auxiliares |
 | Flujo origen | F-AUX-05 |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | Crashlytics |
-| Evidencia destino | — |
-| Comportamiento faltante | Registro local de errores |
+| Evidencia destino | `LocalErrorLog` rotativo (256 KB + 1 generación) en `filesDir/logs`, enganchado a `AppViewModel.run` |
+| Comportamiento faltante | — |
 | Impacto | Diagnóstico |
 | Prioridad | P3 |
 | Dependencias | — |
@@ -1138,10 +1138,10 @@ Rutas abreviadas en este documento:
 | ID | G-AUX-05 |
 | Área | Auxiliares |
 | Flujo origen | F-AUX-07 |
-| Estado destino | ABIERTO (parcial en versión nueva) |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | Deep links FCM |
-| Evidencia destino | Enlace `tucambio://operation/{id}` sin pruebas |
-| Comportamiento faltante | Prueba del enlace |
+| Evidencia destino | `DeepLinks.operationId` + `DeepLinkTest` (Robolectric) cubre resolución del enlace y rechazo de URIs ajenos |
+| Comportamiento faltante | — |
 | Impacto | Regresión |
 | Prioridad | P3 |
 | Dependencias | — |
@@ -1157,10 +1157,10 @@ Rutas abreviadas en este documento:
 | ID | G-AUX-06 |
 | Área | Auxiliares |
 | Flujo origen | F-OPS-16 |
-| Estado destino | ABIERTO (parcial en versión nueva) |
+| Estado destino | BLOQUEADO POR DECISIÓN DE NEGOCIO |
 | Evidencia origen | `OcrResultado.kt` |
-| Evidencia destino | OCR on-device devuelve texto |
-| Comportamiento faltante | Extracción estructurada opcional |
+| Evidencia destino | OCR on-device devuelve texto libre (D12 provisional: OCR solo texto) |
+| Comportamiento faltante | Extracción estructurada requiere ratificación de D12 |
 | Impacto | Menor |
 | Prioridad | P3 |
 | Dependencias | D12 |

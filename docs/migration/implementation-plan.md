@@ -95,8 +95,13 @@ Este addendum **sustituye el orden y alcance operativo anteriores**. La referenc
 | PR-20 — Conciliación por contraparte | Bloqueado por decisión de negocio | G-CAJ-04 depende de D02; G-MOV-01 quedó resuelto en PR-18. |
 | PR-21 — Identidad local | Implementado, pendiente de validación | `user_profiles` persistida (migración 10→11), PIN local con hash salted (`PinHash`), `authenticate` con perfil activo, selección libre solo en debug, `UserUseCases` (CRUD, desactivación, borrado bloqueado con historial, cambio de PIN). D01 provisional: PIN local; biometría/JWT pendientes de ratificación. |
 | PR-22 — Organización y aislamiento | Bloqueado por decisión de negocio | D02 pendiente (modelo de organización y contraparte). |
-| PR-23 — Tasas, ventanas y permisos | Pendiente | G-MON-02/03, G-OPS-07, G-ADM-01, G-IDP-03. |
-| PR-24 a PR-29 | Pendiente | — |
+| PR-23 — Tasas, ventanas y permisos | Implementado, pendiente de validación | Ventanas de tasa semiabiertas `[from, until)` con solape prohibido y huecos válidos (paridad SQL servidor), `validUntil` opcional, tasa vigente aplicada a operaciones inmutable; hora de cierre de caja configurable (migración 11→12) y habilitación de par condicionada a canal de depósito compatible; test exhaustivo de la matriz de capacidades. G-OPS-07 sigue DECISIÓN (D05) y roles configurables persisten como pendiente en G-IDP-03. |
+| PR-24 — Informes | Implementado, pendiente de validación | `ReportExport.kt` con CSV por entidad (operaciones, movimientos, pagos, incidencias, cierres, arqueo) con filas de totales derivadas del dominio; `ReportsScreen` con búsqueda, filtros y 6 pestañas; panel por rol en `HomeScreen`; `ReportExportTest` cubre totales, escape y cobertura. |
+| PR-25 — Notificaciones y enlace | Implementado, pendiente de validación | Canal del sistema + permiso `POST_NOTIFICATIONS`, `SystemNotifier` con `PendingIntent` al deep link `tucambio://operation/{id}`, worker de recordatorios vía repositorio; `DeepLinks` + `DeepLinkTest` (G-AUX-01/05). |
+| PR-26 — Evidencias | Implementado, pendiente de validación | `SEND image/*` → `EvidencesScreen` (registrar, recorte 1:1, captura con cámara, selector); retención: `orphanedFiles` + `cleanupOrphanedFiles` + `EvidenceCleanupWorker` diario (G-EVI-02/03). |
+| PR-27 — Widget | Implementado, pendiente de validación | `QuoteWidgetProvider` + `QuoteWidgetWorker` periódico 30 min con tasas vigentes desde Room (G-AUX-02). |
+| PR-28 — Accesibilidad y log | Implementado, pendiente de validación | `StatusChip` sin acción falsa, headings semánticos, `LocalErrorLog` rotativo enganchado a errores de UI (G-AUX-03/04). |
+| PR-29 — OCR estructurado | Bloqueado por decisión de negocio | G-AUX-06: D12 provisional fija "OCR solo texto"; extracción estructurada pendiente de ratificación. |
 | PR-30 a PR-33 | Pendiente | F8 sigue condicionado a D11. |
 
 ### Siguiente secuencia

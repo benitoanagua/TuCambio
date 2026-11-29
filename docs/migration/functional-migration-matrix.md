@@ -1,6 +1,6 @@
 # Matriz de migración funcional — Tu-Pago-App → TuCambio
 
-Estado al cierre de la rama `migration/full-local-offline-flows`.
+Estado tras la ejecución del plan de migración en `main` (PR-00 a PR-29; F8 pendiente de D11).
 
 La app Android nueva vive en `app/` (proyecto Gradle independiente,
 paquete `com.tucambio.app`, offline-first con Room). El backend Ktor
@@ -23,19 +23,19 @@ existente en `backend/` no fue modificado.
 | 3 | Tasas compra/venta | `ExchangeRate`, vigencia `[válidaDesde, válidaHasta)`, histórico | Completo | Resolución por instante efectivo del movimiento origen (regla M13 adaptada). INV12: no se inventan tasas. |
 | 4 | Cotización previa | Cálculo en `ExchangeCalculator` + pantalla de operación | Completo | BigDecimal, escala por moneda, RoundingMode explícito (HALF_EVEN). |
 | 5 | Operaciones compra/venta | `Operation` con FSM §29–32 del spec | Diferencia | El spec TuCambio §40 retira la FSM de 14 estados del origen. Transiciones explícitas en `OperationStatus.allowedTransitions()`. |
-| 6 | Depósitos y comprobantes | `Movement` (INGRESO/EGRESO) + `Evidence` + `EvidenceFileStore` local | Completo | Archivos locales con vista previa; OCR on-device produce texto editable como sugerencia. Monto/fecha del movimiento se pueden corregir mientras está DECLARADO; al verificar queda inmutable. |
+| 6 | Depósitos y comprobantes | `Movement` (INGRESO/EGRESO) + `Evidence` + `EvidenceFileStore` local | Completo | Archivos locales con vista previa; OCR on-device produce texto editable como sugerencia. Adjuntar por selector, cámara (`TakePicture`+FileProvider) o imagen compartida (`ACTION_SEND image/*`) con recorte 1:1; retención: limpieza diaria de huérfanos >24 h. Monto/fecha corregibles en DECLARADO; al verificar inmutable. |
 | 7 | Movimientos y conciliación | Registro, asociación/desasociación con operación, verificación | Completo | Un movimiento no puede asociarse a dos operaciones (restricción + validación). |
 | 8 | Revisión/aprobación | `setVerification`, `approveForLiquidation`, rechazo con motivo, incidencias | Completo | Roles verificados en casos de uso; historial en `AuditEvent`. |
 | 9 | Liquidación individual | `Settlement` (solicitud → pago → comprobante → confirmación recepción) | Completo | Destino de pago validado; pago usa moneda de recepción de la operación. |
 | 10 | Liquidación por lote | `SettlementBatch` con procesamiento por operación | Completo | Error parcial no pierde operaciones; reintento idempotente. |
-| 11 | Cuentas / destinos de pago / QR | `Destination` (banco/billetera/datos libres) | Parcial | CRUD y moneda de liquidación validados; selector de destino; QR textual convertido a bitmap con ZXing. Image cards/compartir aún opcional. |
-| 12 | Administración de usuarios/perfiles | Perfiles locales con matriz de permisos | Parcial | Cuatro roles offline (ADMIN/OPERACIONES/TASAS/SOCIO) y tests negativos; no hay CRUD de usuarios, invitaciones ni auth real. |
+| 11 | Cuentas / destinos de pago / QR | `Destination` por canal comercial (dirección INGRESO/EGRESO) | Parcial | CRUD, predeterminado por usuario, snapshot en operación y tarjeta compartible con tasa vigente (PR-13/14/15). Cuentas de terceros pendientes de D08. |
+| 12 | Administración de usuarios/perfiles | `user_profiles` persistida + PIN local (`PinHash`) | Parcial | CRUD, activar/desactivar, cambio de PIN, borrado bloqueado con historial (PR-21); PIN exigido en release. Identidad real/Supabase Auth pendiente (D01/D11). |
 | 13 | Caja, cuentas corrientes y ajustes | `CajaUseCases` (apertura/cierre, ajustes con movimiento de contrapartida, arqueo) | Completo | Todo ajuste registra su movimiento; saldos no se modifican sin traza. |
-| 14 | Reportes e historial | Listas filtradas de operaciones, movimientos, liquidaciones, incidencias, auditoría | Completo | Filtros locales por moneda/rango temporal y exportación CSV offline para operaciones, movimientos, pagos e incidencias. PDF no incluido. |
-| 15 | Notificaciones | Registro local de notificaciones en Room | Parcial | Feed local y WorkManager periódico: crea un recordatorio único por operación que lleva ≥24 h en liquidación. Sin push/FCM ni notificación del sistema. |
-| 16 | Widgets | — | N/A | Widgets de Android no migrados; la app funciona sin ellos. |
+| 14 | Reportes e historial | `ReportExport` CSV con totales + `ReportsScreen` | Completo | 6 pestañas (operaciones, movimientos, pagos, incidencias, cierres, arqueo), búsqueda, filtros moneda/rango, totales por entidad, panel por rol en Home (PR-24). PDF no incluido. |
+| 15 | Notificaciones | Bandeja Room + notificaciones del sistema | Completo | Canal `tucambio-operaciones`, permiso runtime, `PendingIntent` al deep link de la operación; recordatorio WorkManager ≥24 h (PR-25). Push/FCM fuera del alcance offline. |
+| 16 | Widgets | `QuoteWidgetProvider` + `QuoteWidgetWorker` | Completo | Widget de cotización (RemoteViews) actualizado cada 30 min y al instalarse, leyendo tasas vigentes desde Room (PR-27). |
 | 17 | Sincronización Firebase/Supabase | — | N/A | El modo local no sincroniza; arquitectura de repositorios permite añadir sincronización futura sin tocar dominio. |
-| 18 | Deep link a operación | `tucambio://operation/{id}` | Completo | Ruta Navigation Compose y filtro de intent; se conserva el destino tras seleccionar perfil local. |
+| 18 | Deep link a operación | `tucambio://operation/{id}` | Completo | Ruta Navigation Compose, `singleTask`/`onNewIntent`, `DeepLinks.operationId` cubierto por `DeepLinkTest` (PR-25). |
 
 ## Reglas de negocio preservadas
 
