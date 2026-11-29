@@ -71,7 +71,7 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         CajaClosingEntity::class,
     ],
     version = 3,
-    exportSchema = false,
+    exportSchema = true,
 )
 
 
