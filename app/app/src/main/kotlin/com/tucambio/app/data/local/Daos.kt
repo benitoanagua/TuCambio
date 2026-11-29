@@ -69,6 +69,8 @@ interface OperationDao {
     @Query("SELECT * FROM operations WHERE id = :id") suspend fun byId(id: String): OperationEntity?
     @Query("SELECT * FROM operations WHERE status IN (:statuses)") suspend fun byStatuses(statuses: List<String>): List<OperationEntity>
     @Query("SELECT * FROM operations WHERE ownerId = :ownerId") suspend fun forOwner(ownerId: String): List<OperationEntity>
+    @Query("SELECT * FROM operations WHERE idempotencyKey = :key LIMIT 1") suspend fun byIdempotencyKey(key: String): OperationEntity?
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(entity: OperationEntity)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(entity: OperationEntity)
 }
 

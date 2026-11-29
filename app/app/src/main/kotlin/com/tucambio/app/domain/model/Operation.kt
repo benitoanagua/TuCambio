@@ -43,6 +43,10 @@ data class Operation(
     val expiresAt: Long?,
     val cancelReason: String?,
     val rejectReason: String?,
+    /** Versión optimista persistida: detecta contexto obsoleto (expected_version). */
+    val version: Int = 1,
+    /** Clave de idempotencia de la creación; única cuando no es nula. */
+    val idempotencyKey: String? = null,
 ) {
     init {
         require(sourceCurrencyCode != targetCurrencyCode) { "Origen y destino deben ser distintos" }

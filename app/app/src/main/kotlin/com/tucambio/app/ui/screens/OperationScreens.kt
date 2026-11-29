@@ -93,6 +93,10 @@ fun OperationCreateScreen(vm: AppViewModel, onDone: () -> Unit) {
     var pairId by remember { mutableStateOf<String?>(null) }
     var amount by remember { mutableStateOf("") }
     var estimate by remember { mutableStateOf<Money?>(null) }
+    var submitting by remember { mutableStateOf(false) }
+    // Una clave por entrada al formulario: los reintentos del mismo envío
+    // devuelven la misma operación en lugar de duplicarla (G-OPS-03).
+    val creationKey = remember { java.util.UUID.randomUUID().toString() }
     val scope = rememberCoroutineScope()
 
     val selectedPair = pairs.firstOrNull { it.id == pairId }
@@ -151,18 +155,23 @@ fun OperationCreateScreen(vm: AppViewModel, onDone: () -> Unit) {
         }
         item {
             Button(
-                enabled = pairId != null && Money.parseOrNull(expectedSource ?: "", amount) != null,
+                enabled = pairId != null && !submitting &&
+                    Money.parseOrNull(expectedSource ?: "", amount) != null,
                 onClick = {
                     val p = selectedPair ?: return@Button
                     val src = expectedSource ?: return@Button
                     val m = Money.parseOrNull(src, amount) ?: return@Button
+                    submitting = true
                     vm.run {
-                        opUC.createOperation(me, type, p.id, src, p.other(src), m)
+                        opUC.createOperation(
+                            me, type, p.id, src, p.other(src), m,
+                            idempotencyKey = creationKey,
+                        )
                     }
                     onDone()
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Crear operación") }
+            ) { Text(if (submitting) "Creando…" else "Crear operación") }
         }
     }
 }
@@ -245,7 +254,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                 when (op.status) {
                     OperationStatus.BORRADOR -> {
                         if (me.can(Capability.OPERAR)) {
-                            Button(onClick = { vm.run { opUC.submit(me, op.id) } }) { Text("Enviar a pendiente") }
+                            Button(onClick = { vm.run { opUC.submit(me, op.id, op.version) } }) { Text("Enviar a pendiente") }
                         }
                     }
                     OperationStatus.PENDIENTE -> {
@@ -253,11 +262,11 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                     }
                     OperationStatus.EN_VERIFICACION -> {
                         if (me.can(Capability.VERIFICAR)) {
-                            Button(onClick = { vm.run { opUC.approveForLiquidation(me, op.id) } }) { Text("Aprobar para liquidación") }
+                            Button(onClick = { vm.run { opUC.approveForLiquidation(me, op.id, op.version) } }) { Text("Aprobar para liquidación") }
                             OutlinedTextField(value = reason, onValueChange = { reason = it },
                                 label = { Text("Motivo (para rechazar)") }, modifier = Modifier.fillMaxWidth())
                             OutlinedButton(onClick = {
-                                vm.run { opUC.reject(me, op.id, reason.ifBlank { "Rechazado en revisión" }) }
+                                vm.run { opUC.reject(me, op.id, reason.ifBlank { "Rechazado en revisión" }, op.version) }
                             }) { Text("Rechazar") }
                         }
                     }
@@ -268,7 +277,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                     }
                     OperationStatus.EN_LIQUIDACION -> {
                         if (me.can(Capability.OPERAR) && op.ownerId == me.id) {
-                            Button(onClick = { vm.run { opUC.confirmReceipt(me, op.id) } }) {
+                            Button(onClick = { vm.run { opUC.confirmReceipt(me, op.id, op.version) } }) {
                                 Text("Confirmar recepción")
                             }
                         }
@@ -277,7 +286,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                 }
                 if (op.status !in OperationStatus.TERMINAL && me.can(Capability.OPERAR)) {
                     OutlinedButton(onClick = {
-                        vm.run { opUC.cancel(me, op.id, "Cancelada por el usuario") }
+                        vm.run { opUC.cancel(me, op.id, "Cancelada por el usuario", op.version) }
                     }) { Text("Cancelar operación") }
                 }
             }
@@ -292,7 +301,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                         Column {
                             destinations.forEach { d ->
                                 TextButton(onClick = {
-                                    vm.run { opUC.requestLiquidation(me, op.id, d.id) }
+                                    vm.run { opUC.requestLiquidation(me, op.id, d.id, op.version) }
                                     showDestPicker = false
                                 }, modifier = Modifier.fillMaxWidth()) {
                                     Text("${d.label} — ${d.institution} (${d.currencyCode})")

@@ -98,6 +98,8 @@ fun OperationEntity.toDomain() = Operation(
     expiresAt = expiresAt,
     cancelReason = cancelReason,
     rejectReason = rejectReason,
+    version = version,
+    idempotencyKey = idempotencyKey,
 )
 
 fun Operation.toEntity() = OperationEntity(
@@ -125,6 +127,8 @@ fun Operation.toEntity() = OperationEntity(
     expiresAt = expiresAt,
     cancelReason = cancelReason,
     rejectReason = rejectReason,
+    version = version,
+    idempotencyKey = idempotencyKey,
 )
 
 // ── Movimientos ──────────────────────────────────────────────────────

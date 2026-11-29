@@ -58,6 +58,18 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
+/** Versión optimista e idempotencia de creación en operaciones (PR-05/PR-06). */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE operations ADD COLUMN version INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE operations ADD COLUMN idempotencyKey TEXT")
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS index_operations_idempotencyKey " +
+                "ON operations(idempotencyKey)"
+        )
+    }
+}
+
 @Database(
     entities = [
         CurrencyEntity::class,
@@ -77,7 +89,7 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
         NotificationEntity::class,
         CajaClosingEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 

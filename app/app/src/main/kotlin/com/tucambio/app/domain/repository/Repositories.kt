@@ -45,6 +45,7 @@ interface OperationRepository {
     suspend fun upsertOperation(operation: Operation)
     suspend fun operationsByStatus(statuses: Set<OperationStatus>): List<Operation>
     suspend fun operationsForOwner(ownerId: String): List<Operation>
+    suspend fun findByIdempotencyKey(key: String): Operation?
     /** Conteo de operaciones con idempotency key (operaciones usan id propio UUID). */
     suspend fun countOperations(): Long
 }

@@ -5,6 +5,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.tucambio.app.data.local.MIGRATION_1_2
 import com.tucambio.app.data.local.MIGRATION_2_3
 import com.tucambio.app.data.local.MIGRATION_3_4
+import com.tucambio.app.data.local.MIGRATION_4_5
 import com.tucambio.app.data.local.TuCambioDatabase
 import org.junit.Assert.*
 import org.junit.Rule
@@ -15,7 +16,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Gate PR-01: valida las migraciones Room reales desde los esquemas
- * versionados (v1→v4 completa y v3→v4 puntual) usando
+ * versionados (v1→v5 completa y v3→v5 y v4→v5 puntuales) usando
  * `MigrationTestHelper` sobre los esquemas JSON exportados en
  * `app/schemas/` (expuestos como assets). A diferencia de MigrationTest,
  * que ejercita el SQL de cada migración de forma aislada, aquí Room crea
@@ -74,13 +75,13 @@ class RoomSchemaMigrationTest {
     }
 
     @Test
-    fun `migracion real v1 a v4 conserva datos y valida esquema`() {
+    fun `migracion real v1 a v5 conserva datos y valida esquema`() {
         val oldDb = migrationHelper.createDatabase("schema-v1.db", 1)
         seedV1Data(oldDb)
         migrationHelper.closeWhenFinished(oldDb)
 
         val migrated = migrationHelper.runMigrationsAndValidate(
-            "schema-v1.db", 4, true, MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
+            "schema-v1.db", 5, true, MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
         )
         try {
             assertMigratedState(migrated)
@@ -102,7 +103,7 @@ class RoomSchemaMigrationTest {
         migrationHelper.closeWhenFinished(oldDb)
 
         val migrated = migrationHelper.runMigrationsAndValidate(
-            "schema-v3.db", 4, true, MIGRATION_3_4,
+            "schema-v3.db", 5, true, MIGRATION_3_4, MIGRATION_4_5,
         )
         try {
             migrated.query(
@@ -113,6 +114,55 @@ class RoomSchemaMigrationTest {
                 assertEquals(1700000000000L, c.getLong(1))
                 assertTrue(c.isNull(2))
             }
+        } finally {
+            migrated.close()
+        }
+    }
+
+    @Test
+    fun `migracion real v4 a v5 anade version e idempotencia de operaciones`() {
+        val oldDb = migrationHelper.createDatabase("schema-v4.db", 4)
+        oldDb.execSQL(
+            "INSERT INTO operations (id, type, pairId, sourceCurrencyCode, " +
+                "targetCurrencyCode, requestedAmount, status, ownerId, createdBy, " +
+                "createdAt, updatedAt) " +
+                "VALUES ('op-1', 'COMPRA', 'pair-usd-bob', 'USD', 'BOB', " +
+                "'USD=100.00', 'BORRADOR', 'usr', 'usr', 1700000000000, 1700000000000)"
+        )
+        migrationHelper.closeWhenFinished(oldDb)
+
+        val migrated = migrationHelper.runMigrationsAndValidate(
+            "schema-v4.db", 5, true, MIGRATION_4_5,
+        )
+        try {
+            migrated.query(
+                "SELECT id, version, idempotencyKey FROM operations WHERE id = 'op-1'"
+            ).use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("op-1", c.getString(0))
+                assertEquals(1, c.getInt(1))
+                assertTrue(c.isNull(2))
+            }
+            // El índice único de idempotencyKey rechaza duplicados.
+            migrated.execSQL(
+                "INSERT INTO operations (id, type, pairId, sourceCurrencyCode, " +
+                    "targetCurrencyCode, requestedAmount, status, ownerId, createdBy, " +
+                    "createdAt, updatedAt, version, idempotencyKey) " +
+                    "VALUES ('op-key', 'COMPRA', 'pair-usd-bob', 'USD', 'BOB', " +
+                    "'USD=100.00', 'BORRADOR', 'usr', 'usr', 1700000000000, 1700000000000, " +
+                    "1, 'dup-key')"
+            )
+            try {
+                migrated.execSQL(
+                    "INSERT INTO operations (id, type, pairId, sourceCurrencyCode, " +
+                        "targetCurrencyCode, requestedAmount, status, ownerId, createdBy, " +
+                        "createdAt, updatedAt, version, idempotencyKey) " +
+                        "VALUES ('op-2', 'COMPRA', 'pair-usd-bob', 'USD', 'BOB', " +
+                        "'USD=50.00', 'BORRADOR', 'usr', 'usr', 1700000000000, " +
+                        "1700000000000, 1, 'dup-key')"
+                )
+                fail("idempotencyKey duplicado debe violar el índice único")
+            } catch (_: android.database.sqlite.SQLiteConstraintException) { }
         } finally {
             migrated.close()
         }

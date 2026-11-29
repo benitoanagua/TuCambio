@@ -70,7 +70,10 @@ data class ExchangeRateEntity(
 
 @Entity(
     tableName = "operations",
-    indices = [Index("status"), Index("ownerId"), Index("pairId")],
+    indices = [
+        Index("status"), Index("ownerId"), Index("pairId"),
+        Index(value = ["idempotencyKey"], unique = true),
+    ],
 )
 data class OperationEntity(
     @PrimaryKey val id: String,
@@ -97,6 +100,10 @@ data class OperationEntity(
     val expiresAt: Long?,
     val cancelReason: String?,
     val rejectReason: String?,
+    /** Versión optimista: se incrementa en cada escritura persistida. */
+    val version: Int = 1,
+    /** Clave de idempotencia de la creación; única cuando no es nula. */
+    val idempotencyKey: String? = null,
 )
 
 // ── Movimientos ──────────────────────────────────────────────────────

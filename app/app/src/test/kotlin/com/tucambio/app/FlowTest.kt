@@ -564,6 +564,74 @@ class FlowTest {
     }
 
     @Test
+    fun `idempotencia de creacion de operacion devuelve la misma y rechaza payload distinto`() = runTest {
+        seedCatalog()
+        val first = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB",
+            Money.of("USD", "100"), idempotencyKey = "op-create-1",
+        )
+        val second = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB",
+            Money.of("USD", "100"), idempotencyKey = "op-create-1",
+        )
+        assertEquals(first.id, second.id)
+        assertEquals(1, operations.operations().size)
+
+        try {
+            opUC.createOperation(
+                socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB",
+                Money.of("USD", "200"), idempotencyKey = "op-create-1",
+            )
+            fail("una clave repetida con otro contenido debe rechazarse")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("otro contenido"))
+        }
+        assertEquals(1, operations.operations().size)
+    }
+
+    @Test
+    fun `socio no puede operar sobre operacion de otro titular`() = runTest {
+        seedCatalog()
+        val otro = UserProfile("u-socio-2", "Socio 2", Role.SOCIO)
+        val op = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB", Money.of("USD", "10"))
+        try {
+            opUC.submit(otro, op.id)
+            fail("un socio no puede enviar la operación de otro titular")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("propias operaciones"))
+        }
+        // El titular sí puede operarla.
+        opUC.submit(socio, op.id)
+        assertEquals(OperationStatus.PENDIENTE, operations.operation(op.id)!!.status)
+    }
+
+    @Test
+    fun `expectedVersion obsoleto rechaza la transicion y cada escritura incrementa version`() = runTest {
+        seedCatalog()
+        val op = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB", Money.of("USD", "10"))
+        assertEquals(1, operations.operation(op.id)!!.version)
+
+        opUC.submit(socio, op.id)
+        val afterSubmit = operations.operation(op.id)!!
+        assertEquals(2, afterSubmit.version)
+        assertEquals(OperationStatus.PENDIENTE, afterSubmit.status)
+
+        try {
+            opUC.submit(socio, op.id, expectedVersion = 1)
+            fail("un expectedVersion obsoleto debe rechazarse")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("cambió desde que se cargó"))
+        }
+        assertEquals(OperationStatus.PENDIENTE, operations.operation(op.id)!!.status)
+
+        opUC.cancel(socio, op.id, "desistimiento", afterSubmit.version)
+        assertEquals(OperationStatus.CANCELADA, operations.operation(op.id)!!.status)
+        assertEquals(3, operations.operation(op.id)!!.version)
+    }
+
+    @Test
     fun `lote no genera pagos sinteticos sin pago externo unico`() = runTest {
         seedCatalog()
         val op = opUC.createOperation(

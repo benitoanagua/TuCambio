@@ -44,9 +44,28 @@ class OperationUseCases(
         sourceCurrencyCode: String,
         targetCurrencyCode: String,
         requestedAmount: Money,
+        idempotencyKey: String? = null,
     ): Operation {
         actor.require(Capability.OPERAR)
         require(requestedAmount.isPositive()) { "El monto debe ser positivo" }
+
+        // Idempotencia de creación (G-OPS-03): misma clave + mismo contenido
+        // devuelve la operación existente; contenido distinto se rechaza.
+        idempotencyKey?.takeIf { it.isNotBlank() }?.let { key ->
+            operations.findByIdempotencyKey(key)?.let { existing ->
+                require(
+                    existing.type == type &&
+                        existing.pairId == pairId &&
+                        existing.sourceCurrencyCode == sourceCurrencyCode &&
+                        existing.targetCurrencyCode == targetCurrencyCode &&
+                        existing.requestedAmount == requestedAmount &&
+                        existing.ownerId == actor.id
+                ) {
+                    "La clave de idempotencia ya fue utilizada con otro contenido"
+                }
+                return existing
+            }
+        }
 
         val pair = catalog.pair(pairId) ?: error("Par inexistente: $pairId")
         require(pair.enabled) { "El par ${pair.canonicalKey} está deshabilitado" }
@@ -122,8 +141,18 @@ class OperationUseCases(
             expiresAt = now + appSettings.operationExpirationHours * 3_600_000L,
             cancelReason = null,
             rejectReason = null,
+            idempotencyKey = idempotencyKey?.takeIf { it.isNotBlank() },
         )
-        operations.upsertOperation(op)
+        try {
+            operations.upsertOperation(op)
+        } catch (e: android.database.sqlite.SQLiteConstraintException) {
+            // Carrera improbable: otro hilo insertó la misma clave entre la
+            // comprobación y el alta. Se devuelve la operación ganadora.
+            idempotencyKey?.let { key ->
+                operations.findByIdempotencyKey(key)?.let { return it }
+            }
+            throw e
+        }
         audit.audit("Operation", op.id, "OPERATION_CREATED", actor,
             "${type.label} ${requestedAmount.toPlainString()} ${sourceCurrencyCode}→$targetCurrencyCode")
         notifications.notify("Operación creada",
@@ -141,9 +170,12 @@ class OperationUseCases(
         capability: Capability,
         action: String,
         detail: String? = null,
+        expectedVersion: Int? = null,
         mutate: (Operation) -> Operation = { it },
     ): Operation {
         actor.require(capability)
+        requireExpectedVersion(op, expectedVersion)
+        requireOwnership(actor, op)
         require(op.canTransitionTo(target)) {
             "Transición inválida: ${op.status.label} → ${target.label}"
         }
@@ -152,38 +184,67 @@ class OperationUseCases(
         audit.audit("Operation", op.id, action, actor, detail ?: "${op.status.label} → ${target.label}")
         notifications.notify("Operación ${target.label.lowercase()}",
             "${op.id}: ${op.status.label} → ${target.label}", "Operation", op.id)
-        return updated
+        // Devuelve el estado persistido (la versión optimista la incrementa el repositorio).
+        return operations.operation(op.id) ?: updated
+    }
+
+    /**
+     * Un SOCIO solo puede operar sobre sus propias operaciones (G-OPS-01).
+     * Los roles de gestión (OPERACIONES/TASAS/ADMIN) operan sobre cualquiera.
+     */
+    private fun requireOwnership(actor: UserProfile, op: Operation) {
+        if (actor.role == Role.SOCIO) {
+            require(op.ownerId == actor.id) {
+                "Un socio solo puede operar sobre sus propias operaciones"
+            }
+        }
+    }
+
+    /** Rechaza escrituras sobre un contexto obsoleto (expected_version). */
+    private fun requireExpectedVersion(op: Operation, expectedVersion: Int?) {
+        if (expectedVersion != null) {
+            require(op.version == expectedVersion) {
+                "La operación cambió desde que se cargó (versión ${op.version}); recarga e inténtalo de nuevo"
+            }
+        }
     }
 
     /** BORRADOR → PENDIENTE. */
-    suspend fun submit(actor: UserProfile, operationId: String): Operation {
+    suspend fun submit(actor: UserProfile, operationId: String, expectedVersion: Int? = null): Operation {
         val op = operations.operation(operationId) ?: error("Operación inexistente")
-        return transition(op, OperationStatus.PENDIENTE, actor, Capability.OPERAR, "OPERATION_SUBMITTED")
+        return transition(op, OperationStatus.PENDIENTE, actor, Capability.OPERAR,
+            "OPERATION_SUBMITTED", expectedVersion = expectedVersion)
     }
 
-    suspend fun cancel(actor: UserProfile, operationId: String, reason: String): Operation {
+    suspend fun cancel(
+        actor: UserProfile, operationId: String, reason: String, expectedVersion: Int? = null,
+    ): Operation {
         val op = operations.operation(operationId) ?: error("Operación inexistente")
         require(reason.isNotBlank()) { "La cancelación requiere motivo" }
         return transition(op, OperationStatus.CANCELADA, actor, Capability.OPERAR,
-            "OPERATION_CANCELLED", reason) { it.copy(cancelReason = reason) }
+            "OPERATION_CANCELLED", reason, expectedVersion) { it.copy(cancelReason = reason) }
     }
 
     /** EN_VERIFICACION → PENDIENTE_LIQUIDACION (aprueba el verificador). */
-    suspend fun approveForLiquidation(actor: UserProfile, operationId: String): Operation {
+    suspend fun approveForLiquidation(
+        actor: UserProfile, operationId: String, expectedVersion: Int? = null,
+    ): Operation {
         val op = operations.operation(operationId) ?: error("Operación inexistente")
         require(op.appliedRateId != null) {
             "No se puede liquidar sin tasa aplicada al movimiento de origen verificado"
         }
         return transition(op, OperationStatus.PENDIENTE_LIQUIDACION, actor,
-            Capability.VERIFICAR, "OPERATION_APPROVED")
+            Capability.VERIFICAR, "OPERATION_APPROVED", expectedVersion = expectedVersion)
     }
 
     /** EN_VERIFICACION → RECHAZADA (requiere motivo). */
-    suspend fun reject(actor: UserProfile, operationId: String, reason: String): Operation {
+    suspend fun reject(
+        actor: UserProfile, operationId: String, reason: String, expectedVersion: Int? = null,
+    ): Operation {
         val op = operations.operation(operationId) ?: error("Operación inexistente")
         require(reason.isNotBlank()) { "El rechazo requiere motivo" }
         return transition(op, OperationStatus.RECHAZADA, actor, Capability.VERIFICAR,
-            "OPERATION_REJECTED", reason) { it.copy(rejectReason = reason) }
+            "OPERATION_REJECTED", reason, expectedVersion) { it.copy(rejectReason = reason) }
     }
 
     // ── Efectos de la verificación de movimientos ─────────────────────
@@ -286,6 +347,7 @@ class OperationUseCases(
         actor: UserProfile,
         operationId: String,
         destinationId: String,
+        expectedVersion: Int? = null,
     ): Operation {
         actor.require(Capability.LIQUIDAR)
         val op = operations.operation(operationId) ?: error("Operación inexistente")
@@ -295,14 +357,17 @@ class OperationUseCases(
             "El destino ${destination.label} no soporta ${op.targetCurrencyCode}"
         }
         return transition(op, OperationStatus.EN_LIQUIDACION, actor, Capability.LIQUIDAR,
-            "LIQUIDATION_REQUESTED") {
+            "LIQUIDATION_REQUESTED", expectedVersion = expectedVersion) {
             it.copy(destinationId = destination.id, destinationSnapshot = destination.snapshot())
         }
     }
 
     /** Owner confirma recepción → FINALIZADA. Requiere un payout registrado. */
-    suspend fun confirmReceipt(actor: UserProfile, operationId: String): Operation {
+    suspend fun confirmReceipt(
+        actor: UserProfile, operationId: String, expectedVersion: Int? = null,
+    ): Operation {
         val op = operations.operation(operationId) ?: error("Operación inexistente")
+        requireExpectedVersion(op, expectedVersion)
         require(op.ownerId == actor.id || actor.can(Capability.ADMINISTRAR)) {
             "Solo el titular de la operación puede confirmar la recepción"
         }
@@ -335,7 +400,7 @@ class OperationUseCases(
                 payout.amount.currencyCode == op.targetCurrencyCode
         ) { "El importe confirmado del destino no coincide con el pago de la operación" }
         return transition(op, OperationStatus.FINALIZADA, actor, Capability.OPERAR,
-            "OPERATION_FINALIZED")
+            "OPERATION_FINALIZED", expectedVersion = expectedVersion)
     }
 
     private fun systemActor() = UserProfile("system", "Sistema", Role.OPERACIONES)

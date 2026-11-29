@@ -57,11 +57,25 @@ class OperationRepositoryImpl(private val dao: OperationDao) : OperationReposito
     override fun observeOperation(id: String) = dao.observeById(id).map { it?.toDomain() }
     override suspend fun operations() = dao.all().map { it.toDomain() }
     override suspend fun operation(id: String) = dao.byId(id)?.toDomain()
-    override suspend fun upsertOperation(operation: Operation) = dao.upsert(operation.toEntity())
+    override suspend fun upsertOperation(operation: Operation) {
+        // La versión optimista la gestiona la persistencia: cada escritura
+        // incrementa el contador para detectar contexto obsoleto.
+        val current = dao.byId(operation.id)
+        val next = if (current == null) {
+            operation.copy(version = 1)
+        } else {
+            operation.copy(version = current.version + 1)
+        }
+        // Las altas nuevas usan ABORT: un idempotencyKey duplicado nunca debe
+        // reemplazar (borrar) la operación original.
+        if (current == null) dao.insert(next.toEntity()) else dao.upsert(next.toEntity())
+    }
     override suspend fun operationsByStatus(statuses: Set<OperationStatus>) =
         dao.byStatuses(statuses.map { it.name }).map { it.toDomain() }
     override suspend fun operationsForOwner(ownerId: String) =
         dao.forOwner(ownerId).map { it.toDomain() }
+    override suspend fun findByIdempotencyKey(key: String) =
+        dao.byIdempotencyKey(key)?.toDomain()
     override suspend fun countOperations() = dao.all().size.toLong()
 }
 
