@@ -15,8 +15,8 @@ private val Context.profileDataStore by preferencesDataStore(name = "profiles")
 
 /**
  * Perfiles de usuario persistidos en Room (G-IDP-02) con PIN local
- * hasheado (G-IDP-01, provisional pendiente de D01: biometría/JWT).
- * La selección libre sin PIN solo se permite en builds debug.
+ * hasheado. La identidad remota Supabase se vincula por separado y nunca
+ * sustituye al PIN para operar offline. La selección libre solo se permite en debug.
  */
 class ProfileRepositoryImpl(
     context: Context,
@@ -73,7 +73,26 @@ class ProfileRepositoryImpl(
         return PinHash.matches(pin, p.pinHash)
     }
 
-    /** Siembra los 4 perfiles de desarrollo con PIN provisional "1234" (D01 pendiente). */
+    /** Vincula un subject Auth canónico a un perfil local activo. */
+    override suspend fun linkRemoteIdentity(profileId: String, remoteUserId: String) {
+        val canonicalId = java.util.UUID.fromString(remoteUserId).toString()
+        require(canonicalId == remoteUserId.lowercase()) { "El subject remoto debe ser un UUID canónico" }
+        val local = dao.byId(profileId)?.toDomain() ?: error("Perfil local inexistente")
+        require(local.active) { "No se puede vincular un perfil local inactivo" }
+        val key = stringPreferencesKey(REMOTE_ID_PREFIX + profileId)
+        store.edit { prefs ->
+            val duplicate = prefs.asMap().entries.firstOrNull { entry ->
+                entry.key.name.startsWith(REMOTE_ID_PREFIX) && entry.key.name != key.name && entry.value == canonicalId
+            }
+            require(duplicate == null) { "La identidad Supabase ya está vinculada a otro perfil local" }
+            prefs[key] = canonicalId
+        }
+    }
+
+    override suspend fun remoteIdentityFor(profileId: String): String? =
+        store.data.first()[stringPreferencesKey(REMOTE_ID_PREFIX + profileId)]
+
+    /** Siembra los 4 perfiles de desarrollo con PIN provisional "1234". */
     private suspend fun ensureDefaults() {
         if (dao.count() > 0) return
         val now = System.currentTimeMillis()
@@ -87,7 +106,8 @@ class ProfileRepositoryImpl(
     }
 
     companion object {
-        /** PIN provisional de los perfiles semilla; cambiar por usuario (pendiente D01). */
+        private const val REMOTE_ID_PREFIX = "remote_auth_user_id:"
+        /** PIN provisional de los perfiles semilla; cambiar por usuario. */
         const val DEFAULT_PIN = "1234"
         val DEFAULTS = listOf(
             Triple("usr-admin", "Administrador local", Role.ADMIN),

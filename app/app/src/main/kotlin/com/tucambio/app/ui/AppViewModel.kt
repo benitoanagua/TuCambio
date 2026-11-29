@@ -53,7 +53,7 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
             val ok = if (com.tucambio.app.BuildConfig.DEBUG && pin.isNullOrBlank()) {
                 true
             } else {
-                container.profileRepository.authenticate(profile.id, pin)
+                container.authPort.authenticateOffline(profile.id, pin)
             }
             if (ok) {
                 container.profileRepository.selectProfile(profile.id)
@@ -64,6 +64,23 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
             }
         }
     }
+
+    fun linkRemoteAccount(email: String, password: String) {
+        val localProfile = _profile.value ?: return
+        viewModelScope.launch {
+            try {
+                val remote = container.authPort.signInRemote(email, password)
+                container.authPort.linkRemoteIdentity(localProfile.id, remote.userId)
+                _message.tryEmit("Cuenta Supabase vinculada al perfil local")
+            } catch (e: Exception) {
+                container.errorLog.record(e, "auth.remote-link")
+                _message.tryEmit(e.message ?: "No se pudo vincular la cuenta remota")
+            }
+        }
+    }
+
+    suspend fun remoteIdentityForCurrentProfile(): String? =
+        _profile.value?.let { container.authPort.remoteIdentityFor(it.id) }
 
     fun logout() {
         viewModelScope.launch {

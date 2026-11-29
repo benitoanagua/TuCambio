@@ -177,6 +177,11 @@ fun HomeScreen(vm: AppViewModel) {
 fun MoreScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
     val profile by vm.profile.collectAsStateWithLifecycle()
     val me = profile ?: return
+    var showRemoteLink by remember { mutableStateOf(false) }
+    var remoteEmail by remember { mutableStateOf("") }
+    var remotePassword by remember { mutableStateOf("") }
+    var linkedRemoteId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(me.id) { linkedRemoteId = vm.remoteIdentityForCurrentProfile() }
     val items = buildList {
         add("notifications" to "Notificaciones")
         add("incidences" to "Incidencias")
@@ -190,6 +195,13 @@ fun MoreScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
         }
     }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            SectionCard("Identidad y acceso") {
+                Text("PIN local: acceso disponible sin conexión.", style = MaterialTheme.typography.bodySmall)
+                if (linkedRemoteId != null) Text("Identidad Supabase vinculada", style = MaterialTheme.typography.bodyMedium)
+                else Text("La identidad remota se puede vincular cuando el adaptador Supabase esté configurado.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
         items(items) { (route, label) ->
             Card(onClick = { onNavigate(route) }, modifier = Modifier.fillMaxWidth()) {
                 Text(label, Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium)

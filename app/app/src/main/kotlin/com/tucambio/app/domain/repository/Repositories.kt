@@ -177,4 +177,7 @@ interface ProfileRepository {
     suspend fun deleteProfile(id: String)
     /** PIN local: perfil activo + PIN configurado y coincidente. */
     suspend fun authenticate(profileId: String, pin: String?): Boolean
+    /** Vínculo explícito de identidad Auth; no concede permisos de tenant. */
+    suspend fun linkRemoteIdentity(profileId: String, remoteUserId: String)
+    suspend fun remoteIdentityFor(profileId: String): String?
 }
