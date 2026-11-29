@@ -8,6 +8,7 @@ import com.tucambio.app.data.local.*
 import com.tucambio.app.data.repository.*
 import com.tucambio.app.domain.model.*
 import com.tucambio.app.domain.repository.*
+import com.tucambio.app.domain.service.EffectiveInstant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -469,6 +470,64 @@ class FlowTest {
 
         assertEquals(first.id, movements.findByIdempotencyKey("same-key")?.id)
         assertEquals(1, movements.movements().count { it.idempotencyKey == "same-key" })
+    }
+
+    @Test
+    fun `movimiento persiste zona IANA del instante efectivo`() = runTest {
+        seedCatalog()
+        // 23:30 local en America/La_Paz (UTC-4) = 03:30 UTC del día siguiente.
+        val resolved = EffectiveInstant.resolveOrThrow(
+            java.time.LocalDateTime.of(2025, 6, 15, 23, 30),
+            java.time.ZoneId.of("America/La_Paz"),
+        )
+        val mov = movUC.registerMovement(
+            socio, "USD", Money.of("USD", "10"), MovementDirection.INGRESO,
+            resolved.epochMillis, null, null, null, null, "zone-key",
+            effectiveZoneId = resolved.zoneId,
+        )
+        assertEquals(resolved.epochMillis, mov.effectiveAt)
+        assertEquals("America/La_Paz", mov.effectiveZone)
+        // La lectura desde Room conserva la zona.
+        assertEquals("America/La_Paz", movements.movement(mov.id)!!.effectiveZone)
+    }
+
+    @Test
+    fun `movimiento rechaza zona horaria invalida`() = runTest {
+        seedCatalog()
+        try {
+            movUC.registerMovement(
+                socio, "USD", Money.of("USD", "10"), MovementDirection.INGRESO,
+                System.currentTimeMillis(), null, null, null, null, "bad-zone",
+                effectiveZoneId = "Marte/Olympus_Mons",
+            )
+            fail("una zona IANA inexistente debe rechazarse")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("Zona horaria"))
+        }
+    }
+
+    @Test
+    fun `idempotencia de movimiento incluye la zona efectiva`() = runTest {
+        seedCatalog()
+        val now = System.currentTimeMillis()
+        val m1 = movUC.registerMovement(
+            socio, "USD", Money.of("USD", "10"), MovementDirection.INGRESO,
+            now, null, null, null, null, "zone-idem", effectiveZoneId = "UTC",
+        )
+        val m2 = movUC.registerMovement(
+            socio, "USD", Money.of("USD", "10"), MovementDirection.INGRESO,
+            now, null, null, null, null, "zone-idem", effectiveZoneId = "UTC",
+        )
+        assertEquals(m1.id, m2.id)
+        try {
+            movUC.registerMovement(
+                socio, "USD", Money.of("USD", "10"), MovementDirection.INGRESO,
+                now, null, null, null, null, "zone-idem", effectiveZoneId = "America/La_Paz",
+            )
+            fail("misma clave con otra zona debe rechazarse")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("otro contenido"))
+        }
     }
 
     @Test

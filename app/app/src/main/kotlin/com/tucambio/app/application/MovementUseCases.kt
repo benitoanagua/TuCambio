@@ -2,6 +2,7 @@ package com.tucambio.app.application
 
 import com.tucambio.app.domain.model.*
 import com.tucambio.app.domain.repository.*
+import com.tucambio.app.domain.service.EffectiveInstant
 import kotlinx.coroutines.flow.Flow
 import java.math.BigDecimal
 
@@ -46,6 +47,7 @@ class MovementUseCases(
         accountLabel: String?,
         notes: String?,
         idempotencyKey: String? = null,
+        effectiveZoneId: String? = null,
     ): Movement {
         actor.require(Capability.OPERAR)
         require(amount.isPositive()) { "El monto debe ser positivo" }
@@ -56,6 +58,10 @@ class MovementUseCases(
         require(effectiveAt <= System.currentTimeMillis() + 60_000) {
             "El instante efectivo no puede ser futuro"
         }
+        val effectiveZone = effectiveZoneId?.let { id ->
+            EffectiveInstant.zoneOrNull(id)?.id
+                ?: throw IllegalArgumentException("Zona horaria IANA inválida: $id")
+        }
 
         idempotencyKey?.let { key ->
             movements.findByIdempotencyKey(key)?.let { existing ->
@@ -64,6 +70,7 @@ class MovementUseCases(
                         existing.amount == amount &&
                         existing.direction == direction &&
                         existing.effectiveAt == effectiveAt &&
+                        existing.effectiveZone == effectiveZone &&
                         existing.institution == institution?.takeIf { it.isNotBlank() } &&
                         existing.reference == reference?.takeIf { it.isNotBlank() } &&
                         existing.accountLabel == accountLabel?.takeIf { it.isNotBlank() } &&
@@ -82,6 +89,7 @@ class MovementUseCases(
             amount = amount,
             direction = direction,
             effectiveAt = effectiveAt,
+            effectiveZone = effectiveZone,
             institution = institution?.takeIf { it.isNotBlank() },
             reference = reference?.takeIf { it.isNotBlank() },
             accountLabel = accountLabel?.takeIf { it.isNotBlank() },
@@ -111,6 +119,7 @@ class MovementUseCases(
         movementId: String,
         amount: Money,
         effectiveAt: Long,
+        effectiveZoneId: String? = null,
     ): Movement {
         actor.require(Capability.OPERAR)
         val movement = movements.movement(movementId) ?: error("Movimiento inexistente")
@@ -122,10 +131,14 @@ class MovementUseCases(
         require(effectiveAt > 0 && effectiveAt <= System.currentTimeMillis() + 60_000) {
             "La fecha efectiva es inválida o futura"
         }
-        val updated = movement.copy(amount = amount, effectiveAt = effectiveAt)
+        val effectiveZone = effectiveZoneId?.let { id ->
+            EffectiveInstant.zoneOrNull(id)?.id
+                ?: throw IllegalArgumentException("Zona horaria IANA inválida: $id")
+        }
+        val updated = movement.copy(amount = amount, effectiveAt = effectiveAt, effectiveZone = effectiveZone)
         movements.upsertMovement(updated)
         audit.audit("Movement", movementId, "MOVEMENT_DECLARATION_EDITED", actor,
-            "amount=${amount.toPlainString()} ${amount.currencyCode} effectiveAt=${effectiveAt}")
+            "amount=${amount.toPlainString()} ${amount.currencyCode} effectiveAt=${effectiveAt} zone=${effectiveZone ?: "-"}")
         return updated
     }
 

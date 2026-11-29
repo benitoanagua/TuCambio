@@ -51,6 +51,13 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
+/** Registra la zona IANA usada para interpretar el instante efectivo del movimiento. */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE movements ADD COLUMN effectiveZone TEXT")
+    }
+}
+
 @Database(
     entities = [
         CurrencyEntity::class,
@@ -70,7 +77,7 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         NotificationEntity::class,
         CajaClosingEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 

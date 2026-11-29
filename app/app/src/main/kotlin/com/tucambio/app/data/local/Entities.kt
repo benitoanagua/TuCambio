@@ -111,6 +111,7 @@ data class MovementEntity(
     val amount: String,
     val direction: String,
     val effectiveAt: Long,
+    val effectiveZone: String? = null,
     val institution: String?,
     val reference: String?,
     val accountLabel: String?,

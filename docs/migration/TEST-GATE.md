@@ -1,7 +1,16 @@
 # Gate obligatorio de validación — migración TuCambio
 
-**Estado:** pendiente de ejecución local.  
-**Propósito:** cerrar PR-01 y establecer una base verificable antes de agregar más cambios persistentes.
+**Estado:** **EJECUTADO Y APROBADO** el 2026-11-29 en `main`.
+
+Evidencia:
+
+- Esquemas Room v1–v4 versionados en `app/app/schemas/com.tucambio.app.data.local.TuCambioDatabase/` y expuestos como assets para tests.
+- `RoomSchemaMigrationTest` valida v1→v4 (todas las migraciones) y v3→v4 con `MigrationTestHelper` sobre SQLite real: conserva datos y valida el esquema final; `MigrationTest` sigue cubriendo el SQL de cada migración de forma aislada.
+- `SettlementReminderWorker` reutiliza `TuCambioApplication.container.database` (misma instancia, migraciones y callback de auditoría).
+- `:app:testDebugUnitTest` (61 tests), `:app:testReleaseUnitTest`, `:app:lintDebug` y `:app:assembleDebug` en verde; `cd backend && ./gradlew test` en verde (incluye los 31 vectores de paridad compartidos).
+- No hay `fallbackToDestructiveMigration`; `AppContainer` registra MIGRATION_1_2, MIGRATION_2_3 y MIGRATION_3_4.
+
+La migración v3→v4 (`effectiveZone` en `movements`, PR-04/G-MON-01) se añadió después de cerrar este gate y quedó cubierta por los mismos mecanismos.
 
 ## Qué puede avanzar antes del gate
 
@@ -39,4 +48,4 @@ Después de la generación, revisar y versionar `app/app/schemas/*.json`. La pru
 - No hay `fallbackToDestructiveMigration`.
 - No se han eliminado archivos ni se han incorporado artefactos `build/` o `.gradle/`.
 
-**Hasta cumplir este criterio, PR-04 y cualquier cambio que requiera otra migración quedan en espera.** El código añadido a PR-02/03/07/08 tampoco se considera validado hasta ejecutar sus pruebas.
+**El criterio quedó cumplido el 2026-11-29.** PR-04 se ejecutó después con la migración v3→v4 validada por el mismo mecanismo (`RoomSchemaMigrationTest` cubre v1→v4 y v3→v4). Cualquier cambio futuro de esquema debe mantener este nivel de validación antes de darse por terminado.

@@ -16,6 +16,8 @@ data class Movement(
     val direction: MovementDirection,
     /** Instante efectivo del hecho externo (no el de registro). */
     val effectiveAt: Long,
+    /** Zona IANA en la que se interpretó el instante efectivo, si se conoce. */
+    val effectiveZone: String? = null,
     val institution: String?,
     val reference: String?,
     val accountLabel: String?,

@@ -4,6 +4,7 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tucambio.app.data.local.MIGRATION_1_2
 import com.tucambio.app.data.local.MIGRATION_2_3
+import com.tucambio.app.data.local.MIGRATION_3_4
 import com.tucambio.app.data.local.TuCambioDatabase
 import org.junit.Assert.*
 import org.junit.Rule
@@ -13,7 +14,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Gate PR-01: valida las migraciones Room reales v1→v3 y v2→v3 usando
+ * Gate PR-01: valida las migraciones Room reales desde los esquemas
+ * versionados (v1→v4 completa y v3→v4 puntual) usando
  * `MigrationTestHelper` sobre los esquemas JSON exportados en
  * `app/schemas/` (expuestos como assets). A diferencia de MigrationTest,
  * que ejercita el SQL de cada migración de forma aislada, aquí Room crea
@@ -43,7 +45,7 @@ class RoomSchemaMigrationTest {
         )
     }
 
-    private fun assertV3State(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+    private fun assertMigratedState(db: androidx.sqlite.db.SupportSQLiteDatabase) {
         // La fila anterior a la migración se conserva y la ventana quedó disponible.
         db.query(
             "SELECT pairId, enabled, minAmount, depositWindowTimeZone FROM pair_configurations"
@@ -72,32 +74,45 @@ class RoomSchemaMigrationTest {
     }
 
     @Test
-    fun `migracion real v1 a v3 conserva datos y valida esquema`() {
+    fun `migracion real v1 a v4 conserva datos y valida esquema`() {
         val oldDb = migrationHelper.createDatabase("schema-v1.db", 1)
         seedV1Data(oldDb)
         migrationHelper.closeWhenFinished(oldDb)
 
         val migrated = migrationHelper.runMigrationsAndValidate(
-            "schema-v1.db", 3, true, MIGRATION_1_2, MIGRATION_2_3,
+            "schema-v1.db", 4, true, MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
         )
         try {
-            assertV3State(migrated)
+            assertMigratedState(migrated)
         } finally {
             migrated.close()
         }
     }
 
     @Test
-    fun `migracion real v2 a v3 instala triggers append only`() {
-        val oldDb = migrationHelper.createDatabase("schema-v2.db", 2)
-        seedV1Data(oldDb)
+    fun `migracion real v3 a v4 anade zona efectiva conservando movimientos`() {
+        val oldDb = migrationHelper.createDatabase("schema-v3.db", 3)
+        oldDb.execSQL(
+            "INSERT INTO movements (id, currencyCode, amount, direction, effectiveAt, institution, " +
+                "reference, accountLabel, operationId, operationRole, status, verifiedAt, verifiedBy, " +
+                "notes, createdBy, createdAt, idempotencyKey, kind) " +
+                "VALUES ('mov-1', 'USD', '100.00', 'INGRESO', 1700000000000, 'Banco', 'REF-1', NULL, " +
+                "NULL, NULL, 'DECLARADO', NULL, NULL, NULL, 'usr', 1700000000000, 'key-1', 'EXTERNO')"
+        )
         migrationHelper.closeWhenFinished(oldDb)
 
         val migrated = migrationHelper.runMigrationsAndValidate(
-            "schema-v2.db", 3, true, MIGRATION_2_3,
+            "schema-v3.db", 4, true, MIGRATION_3_4,
         )
         try {
-            assertV3State(migrated)
+            migrated.query(
+                "SELECT id, effectiveAt, effectiveZone FROM movements WHERE id = 'mov-1'"
+            ).use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("mov-1", c.getString(0))
+                assertEquals(1700000000000L, c.getLong(1))
+                assertTrue(c.isNull(2))
+            }
         } finally {
             migrated.close()
         }

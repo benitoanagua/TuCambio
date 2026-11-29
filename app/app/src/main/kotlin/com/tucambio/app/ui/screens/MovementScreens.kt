@@ -13,8 +13,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tucambio.app.domain.model.*
+import com.tucambio.app.domain.service.EffectiveInstant
 import com.tucambio.app.ui.*
 import java.text.SimpleDateFormat
+import java.time.*
 import java.util.*
 
 // ── Lista de movimientos ─────────────────────────────────────────────
@@ -76,6 +78,135 @@ fun MovementRow(m: Movement, onClick: () -> Unit) {
     }
 }
 
+// ── Fecha/hora efectiva con zona IANA (G-MON-01) ─────────────────────
+
+/**
+ * Selector de fecha/hora local + zona horaria IANA que resuelve el instante
+ * efectivo real. Nunca acepta epoch crudo: el usuario expresa una hora local
+ * en una zona explícita y [EffectiveInstant] valida huecos y ambigüedades DST.
+ */
+@Composable
+fun EffectiveDateTimeField(
+    epochMillis: Long,
+    zoneId: String,
+    onResolved: (epochMillis: Long, zoneId: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var zone by remember(zoneId) { mutableStateOf(zoneId) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var showPicker by remember { mutableStateOf(false) }
+    // Zona vacía = zona del dispositivo; cualquier otro valor debe ser IANA válido.
+    val zoneCandidate = zone.ifBlank { ZoneId.systemDefault().id }
+    val zoneValid = EffectiveInstant.isValidZone(zoneCandidate)
+
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            "Fecha/hora efectiva: ${EffectiveInstant.format(epochMillis, zoneId)}",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(
+                enabled = zoneValid,
+                onClick = { onResolved(System.currentTimeMillis(), zoneCandidate) },
+            ) { Text("Ahora") }
+            TextButton(enabled = zoneValid, onClick = { showPicker = true }) { Text("Elegir fecha/hora") }
+        }
+        OutlinedTextField(
+            value = zone,
+            onValueChange = { zone = it.trim(); error = null },
+            label = { Text("Zona horaria (IANA)") },
+            singleLine = true,
+            isError = zone.isNotBlank() && !zoneValid,
+            supportingText = {
+                if (zone.isNotBlank() && !zoneValid) {
+                    Text("Zona desconocida. Ej.: America/La_Paz, Europe/Madrid")
+                } else if (zone.isBlank()) {
+                    Text("Vacío = zona del dispositivo (${ZoneId.systemDefault().id})")
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        ErrorText(error)
+    }
+
+    if (showPicker) {
+        EffectiveDateTimePickerDialog(
+            epochMillis = epochMillis,
+            zoneId = zoneCandidate,
+            onDismiss = { showPicker = false },
+            onConfirm = { resolvedEpoch, resolvedZone ->
+                onResolved(resolvedEpoch, resolvedZone)
+                showPicker = false
+            },
+            onError = { message ->
+                error = message
+                showPicker = false
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EffectiveDateTimePickerDialog(
+    epochMillis: Long,
+    zoneId: String,
+    onDismiss: () -> Unit,
+    onConfirm: (Long, String) -> Unit,
+    onError: (String) -> Unit,
+) {
+    val zone = EffectiveInstant.zoneOrNull(zoneId) ?: ZoneId.systemDefault()
+    val zonedNow = ZonedDateTime.ofInstant(Instant.ofEpochMilli(epochMillis), zone)
+    val dateState = rememberDatePickerState(
+        initialSelectedDateMillis = zonedNow.toLocalDate()
+            .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+    )
+    val timeState = rememberTimePickerState(
+        initialHour = zonedNow.hour,
+        initialMinute = zonedNow.minute,
+        is24Hour = true,
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Fecha/hora efectiva") },
+        text = {
+            Column {
+                DatePicker(state = dateState, modifier = Modifier.height(340.dp))
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    TimePicker(state = timeState)
+                }
+                Text(
+                    "Zona: ${zone.id}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val dateMillis = dateState.selectedDateMillis
+                        ?: return@TextButton onError("Selecciona una fecha")
+                    val date = Instant.ofEpochMilli(dateMillis)
+                        .atZone(ZoneOffset.UTC).toLocalDate()
+                    val local = LocalDateTime.of(date, LocalTime.of(timeState.hour, timeState.minute))
+                    when (val r = EffectiveInstant.resolve(local, zone)) {
+                        is EffectiveInstant.Resolution.Resolved ->
+                            onConfirm(r.epochMillis, r.zoneId)
+                        EffectiveInstant.Resolution.NonExistent ->
+                            onError("Esa hora no existe en ${zone.id} por el cambio de hora; ajusta la hora")
+                        is EffectiveInstant.Resolution.Ambiguous ->
+                            onError("Esa hora es ambigua en ${zone.id} por el cambio de hora; ajusta la hora")
+                    }
+                },
+            ) { Text("Aceptar") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}
+
 // ── Registrar movimiento ─────────────────────────────────────────────
 
 @Composable
@@ -90,6 +221,7 @@ fun RegisterMovementScreen(vm: AppViewModel, onDone: () -> Unit) {
     var institution by remember { mutableStateOf("") }
     var reference by remember { mutableStateOf("") }
     var effectiveAt by remember { mutableStateOf(System.currentTimeMillis()) }
+    var effectiveZone by remember { mutableStateOf(ZoneId.systemDefault().id) }
     var notes by remember { mutableStateOf("") }
 
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -118,12 +250,11 @@ fun RegisterMovementScreen(vm: AppViewModel, onDone: () -> Unit) {
                     singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(reference, { reference = it }, label = { Text("Referencia") },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
-                Text("Fecha/hora efectiva: ${formatInstant(effectiveAt)}",
-                    style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { effectiveAt -= 3_600_000L }) { Text("-1h") }
-                    TextButton(onClick = { effectiveAt = System.currentTimeMillis() }) { Text("Ahora") }
-                }
+                EffectiveDateTimeField(
+                    epochMillis = effectiveAt,
+                    zoneId = effectiveZone,
+                    onResolved = { epoch, zone -> effectiveAt = epoch; effectiveZone = zone },
+                )
                 OutlinedTextField(notes, { notes = it }, label = { Text("Observaciones") },
                     modifier = Modifier.fillMaxWidth())
             }
@@ -137,6 +268,7 @@ fun RegisterMovementScreen(vm: AppViewModel, onDone: () -> Unit) {
                         movUC.registerMovement(
                             actor = me, currencyCode = currency, amount = m,
                             direction = direction, effectiveAt = effectiveAt,
+                            effectiveZoneId = effectiveZone,
                             institution = institution, reference = reference,
                             accountLabel = null, notes = notes,
                         )
@@ -166,7 +298,8 @@ fun MovementDetailScreen(vm: AppViewModel, movementId: String, onOpenOperation: 
     var selectedRole by remember { mutableStateOf(MovementOperationRole.ORIGEN) }
     var showEditDeclared by remember { mutableStateOf(false) }
     var editAmount by remember(m.id) { mutableStateOf(m.amount.toPlainString()) }
-    var editEffectiveAt by remember(m.id) { mutableStateOf(m.effectiveAt.toString()) }
+    var editEffectiveAt by remember(m.id) { mutableStateOf(m.effectiveAt) }
+    var editEffectiveZone by remember(m.id) { mutableStateOf(m.effectiveZone ?: ZoneId.systemDefault().id) }
 
     val candidates = operations.filter { op ->
         !op.isTerminal && when (selectedRole) {
@@ -186,7 +319,7 @@ fun MovementDetailScreen(vm: AppViewModel, movementId: String, onOpenOperation: 
             SectionCard("Detalle") {
                 KvRow("Dirección", m.direction.label)
                 KvRow("Tipo", m.kind.label)
-                KvRow("Fecha efectiva", formatInstant(m.effectiveAt))
+                KvRow("Fecha efectiva", EffectiveInstant.format(m.effectiveAt, m.effectiveZone))
                 m.institution?.let { KvRow("Institución", it) }
                 m.reference?.let { KvRow("Referencia", it) }
                 m.accountLabel?.let { KvRow("Cuenta", it) }
@@ -241,20 +374,25 @@ fun MovementDetailScreen(vm: AppViewModel, movementId: String, onOpenOperation: 
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(editAmount, { editAmount = it },
                                 label = { Text("Monto en ${m.currencyCode}") }, singleLine = true)
-                            OutlinedTextField(editEffectiveAt, { editEffectiveAt = it.filter(Char::isDigit) },
-                                label = { Text("Fecha efectiva (epoch ms)") }, singleLine = true)
+                            EffectiveDateTimeField(
+                                epochMillis = editEffectiveAt,
+                                zoneId = editEffectiveZone,
+                                onResolved = { epoch, zone -> editEffectiveAt = epoch; editEffectiveZone = zone },
+                            )
                             Text("Solo se permite antes de confirmar el movimiento.",
                                 style = MaterialTheme.typography.bodySmall)
                         }
                     },
                     confirmButton = {
                         TextButton(
-                            enabled = Money.parseOrNull(m.currencyCode, editAmount) != null &&
-                                editEffectiveAt.toLongOrNull() != null,
+                            enabled = Money.parseOrNull(m.currencyCode, editAmount) != null,
                             onClick = {
                                 val amount = Money.parseOrNull(m.currencyCode, editAmount) ?: return@TextButton
-                                val effectiveAt = editEffectiveAt.toLongOrNull() ?: return@TextButton
-                                vm.run { movUC.editDeclaredMovement(me, m.id, amount, effectiveAt) }
+                                vm.run {
+                                    movUC.editDeclaredMovement(
+                                        me, m.id, amount, editEffectiveAt, editEffectiveZone,
+                                    )
+                                }
                                 showEditDeclared = false
                             },
                         ) { Text("Guardar") }
