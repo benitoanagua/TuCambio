@@ -49,7 +49,12 @@ data class PairConfiguration(
 /** Configuración global de la aplicación local. */
 data class AppSettings(
     val roundingModeName: String = "HALF_EVEN",
-    val operationExpirationHours: Long = 48,
+    /**
+     * Horas hasta expirar una operación pendiente. null = sin expiración:
+     * la duración es política de negocio pendiente (D04/P09), no se fija
+     * ningún valor por defecto.
+     */
+    val operationExpirationHours: Long? = null,
     val seedCompleted: Boolean = false,
 )
 

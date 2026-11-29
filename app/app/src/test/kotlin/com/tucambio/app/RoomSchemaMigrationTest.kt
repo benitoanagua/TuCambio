@@ -6,6 +6,7 @@ import com.tucambio.app.data.local.MIGRATION_1_2
 import com.tucambio.app.data.local.MIGRATION_2_3
 import com.tucambio.app.data.local.MIGRATION_3_4
 import com.tucambio.app.data.local.MIGRATION_4_5
+import com.tucambio.app.data.local.MIGRATION_5_6
 import com.tucambio.app.data.local.TuCambioDatabase
 import org.junit.Assert.*
 import org.junit.Rule
@@ -16,7 +17,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Gate PR-01: valida las migraciones Room reales desde los esquemas
- * versionados (v1→v5 completa y v3→v5 y v4→v5 puntuales) usando
+ * versionados (v1→v6 completa y v3→v6, v4→v6 y v5→v6 puntuales) usando
  * `MigrationTestHelper` sobre los esquemas JSON exportados en
  * `app/schemas/` (expuestos como assets). A diferencia de MigrationTest,
  * que ejercita el SQL de cada migración de forma aislada, aquí Room crea
@@ -75,13 +76,14 @@ class RoomSchemaMigrationTest {
     }
 
     @Test
-    fun `migracion real v1 a v5 conserva datos y valida esquema`() {
+    fun `migracion real v1 a v6 conserva datos y valida esquema`() {
         val oldDb = migrationHelper.createDatabase("schema-v1.db", 1)
         seedV1Data(oldDb)
         migrationHelper.closeWhenFinished(oldDb)
 
         val migrated = migrationHelper.runMigrationsAndValidate(
-            "schema-v1.db", 5, true, MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
+            "schema-v1.db", 6, true,
+            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
         )
         try {
             assertMigratedState(migrated)
@@ -103,7 +105,7 @@ class RoomSchemaMigrationTest {
         migrationHelper.closeWhenFinished(oldDb)
 
         val migrated = migrationHelper.runMigrationsAndValidate(
-            "schema-v3.db", 5, true, MIGRATION_3_4, MIGRATION_4_5,
+            "schema-v3.db", 6, true, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
         )
         try {
             migrated.query(
@@ -132,7 +134,7 @@ class RoomSchemaMigrationTest {
         migrationHelper.closeWhenFinished(oldDb)
 
         val migrated = migrationHelper.runMigrationsAndValidate(
-            "schema-v4.db", 5, true, MIGRATION_4_5,
+            "schema-v4.db", 6, true, MIGRATION_4_5, MIGRATION_5_6,
         )
         try {
             migrated.query(
@@ -163,6 +165,44 @@ class RoomSchemaMigrationTest {
                 )
                 fail("idempotencyKey duplicado debe violar el índice único")
             } catch (_: android.database.sqlite.SQLiteConstraintException) { }
+        } finally {
+            migrated.close()
+        }
+    }
+
+    @Test
+    fun `migracion real v5 a v6 hace nullable la expiracion conservando ajustes`() {
+        val oldDb = migrationHelper.createDatabase("schema-v5.db", 5)
+        oldDb.execSQL(
+            "INSERT INTO app_settings (`key`, roundingModeName, " +
+                "operationExpirationHours, seedCompleted) " +
+                "VALUES ('app', 'HALF_EVEN', 48, 1)"
+        )
+        migrationHelper.closeWhenFinished(oldDb)
+
+        val migrated = migrationHelper.runMigrationsAndValidate(
+            "schema-v5.db", 6, true, MIGRATION_5_6,
+        )
+        try {
+            migrated.query(
+                "SELECT roundingModeName, operationExpirationHours, seedCompleted " +
+                    "FROM app_settings WHERE `key` = 'app'"
+            ).use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("HALF_EVEN", c.getString(0))
+                assertEquals(48L, c.getLong(1))
+                assertEquals(1, c.getInt(2))
+            }
+            // La columna admite NULL tras la migración.
+            migrated.execSQL(
+                "UPDATE app_settings SET operationExpirationHours = NULL WHERE `key` = 'app'"
+            )
+            migrated.query(
+                "SELECT operationExpirationHours FROM app_settings WHERE `key` = 'app'"
+            ).use { c ->
+                assertTrue(c.moveToFirst())
+                assertTrue(c.isNull(0))
+            }
         } finally {
             migrated.close()
         }

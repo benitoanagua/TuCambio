@@ -157,6 +157,7 @@ class MovementUseCases(
             "El movimiento ya está asociado o confirmado y no puede modificarse"
         }
         require(!operation.isTerminal) { "La operación está cerrada" }
+        actor.requireOperationOwnership(operation)
         require(movement.currencyCode == operation.sourceCurrencyCode && role == MovementOperationRole.ORIGEN ||
             movement.currencyCode == operation.targetCurrencyCode && role == MovementOperationRole.DESTINO) {
             "La moneda del movimiento no corresponde al rol ${role.label} de la operación"
@@ -183,6 +184,9 @@ class MovementUseCases(
         actor.require(Capability.OPERAR)
         val movement = movements.movement(movementId) ?: error("Movimiento inexistente")
         require(movement.canBeModified) { "Un movimiento confirmado no puede desasociarse" }
+        movement.operationId?.let { opId ->
+            operations.operation(opId)?.let { actor.requireOperationOwnership(it) }
+        }
         val updated = movement.copy(operationId = null, operationRole = null)
         movements.upsertMovement(updated)
         audit.audit("Movement", movementId, "MOVEMENT_UNASSOCIATED", actor)

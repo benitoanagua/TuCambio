@@ -632,6 +632,60 @@ class FlowTest {
     }
 
     @Test
+    fun `expireStale expira pendientes vencidas de forma idempotente`() = runTest {
+        seedCatalog()
+        catalog.updateSettings { it.copy(operationExpirationHours = 1) }
+        val op = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB", Money.of("USD", "10"))
+        opUC.submit(socio, op.id)
+        // Forzar vencimiento: expiresAt en el pasado.
+        val stale = operations.operation(op.id)!!.copy(expiresAt = System.currentTimeMillis() - 1_000)
+        operations.upsertOperation(stale)
+
+        assertEquals(1, opUC.expireStale())
+        val expired = operations.operation(op.id)!!
+        assertEquals(OperationStatus.EXPIRADA, expired.status)
+        assertTrue(audit.eventsFor("Operation", op.id).any { it.action == "OPERATION_EXPIRED" })
+        // Segunda pasada: idempotente, no vuelve a expirar ni falla.
+        assertEquals(0, opUC.expireStale())
+    }
+
+    @Test
+    fun `expireStale no expira operacion con origen confirmado ni sin expiracion configurada`() = runTest {
+        // Catálogo sin tasas publicadas: el origen confirmado deja la op en
+        // PENDIENTE (con incidencia), que es justamente el caso protegido.
+        catalog.upsertCurrency(Currency("USD", "Dólar", "$", 2))
+        catalog.upsertCurrency(Currency("BOB", "Boliviano", "Bs", 2))
+        catalog.upsertPair(CurrencyPair.directed("pair-usd-bob", "USD", "BOB"))
+        catalog.upsertPairConfiguration(PairConfiguration(pairId = "pair-usd-bob"))
+        catalog.updateSettings { it.copy(operationExpirationHours = 1) }
+
+        val op = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB", Money.of("USD", "10"))
+        opUC.submit(socio, op.id)
+        val mov = movUC.registerMovement(
+            socio, "USD", Money.of("USD", "10"), MovementDirection.INGRESO,
+            System.currentTimeMillis(), null, null, null, null, "confirmed-source")
+        movUC.associate(socio, mov.id, op.id, MovementOperationRole.ORIGEN)
+        movUC.setVerification(operaciones, mov.id, MovementStatus.CONFIRMADO)
+        assertEquals(OperationStatus.PENDIENTE, operations.operation(op.id)!!.status)
+
+        operations.upsertOperation(
+            operations.operation(op.id)!!.copy(expiresAt = System.currentTimeMillis() - 1_000))
+        assertEquals(0, opUC.expireStale())
+        assertNotEquals(OperationStatus.EXPIRADA, operations.operation(op.id)!!.status)
+
+        // Sin horas configuradas (null) la operación nunca vence.
+        catalog.updateSettings { it.copy(operationExpirationHours = null) }
+        val op2 = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB", Money.of("USD", "5"))
+        opUC.submit(socio, op2.id)
+        assertNull(operations.operation(op2.id)!!.expiresAt)
+        assertEquals(0, opUC.expireStale(System.currentTimeMillis() + 10L * 365 * 24 * 3_600_000))
+        assertEquals(OperationStatus.PENDIENTE, operations.operation(op2.id)!!.status)
+    }
+
+    @Test
     fun `lote no genera pagos sinteticos sin pago externo unico`() = runTest {
         seedCatalog()
         val op = opUC.createOperation(

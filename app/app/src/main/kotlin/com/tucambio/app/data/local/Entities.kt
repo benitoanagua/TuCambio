@@ -45,7 +45,8 @@ data class PairConfigurationEntity(
 data class AppSettingsEntity(
     @PrimaryKey val key: String = "app",
     val roundingModeName: String,
-    val operationExpirationHours: Long,
+    /** null = sin expiración configurada (política pendiente D04/P09). */
+    val operationExpirationHours: Long?,
     val seedCompleted: Boolean,
 )
 

@@ -46,7 +46,8 @@ class EvidenceUseCases(
             "Tipo de archivo no admitido: $mimeType"
         }
         if (operationId != null) {
-            operations.operation(operationId) ?: error("Operación inexistente")
+            val op = operations.operation(operationId) ?: error("Operación inexistente")
+            actor.requireOperationOwnership(op)
         }
         if (movementId != null) {
             movements.movement(movementId) ?: error("Movimiento inexistente")
@@ -115,7 +116,10 @@ class EvidenceUseCases(
     ): Evidence {
         actor.require(Capability.OPERAR)
         val evidence = evidences.evidence(evidenceId) ?: error("Evidencia inexistente")
-        if (operationId != null) operations.operation(operationId) ?: error("Operación inexistente")
+        if (operationId != null) {
+            val op = operations.operation(operationId) ?: error("Operación inexistente")
+            actor.requireOperationOwnership(op)
+        }
         if (movementId != null) movements.movement(movementId) ?: error("Movimiento inexistente")
         val updated = evidence.copy(operationId = operationId, movementId = movementId)
         evidences.upsertEvidence(updated)

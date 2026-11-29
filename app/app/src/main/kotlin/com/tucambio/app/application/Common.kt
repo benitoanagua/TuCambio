@@ -13,6 +13,18 @@ fun UserProfile.require(capability: Capability) {
     require(can(capability)) { "El perfil ${role.label} no tiene capacidad: ${capability.label}" }
 }
 
+/**
+ * G-OPS-01: un SOCIO solo opera sobre operaciones de las que es titular.
+ * Los roles de gestión (OPERACIONES/TASAS/ADMIN) no están restringidos.
+ */
+fun UserProfile.requireOperationOwnership(operation: Operation) {
+    if (role == Role.SOCIO) {
+        require(operation.ownerId == id) {
+            "Un socio solo puede operar sobre sus propias operaciones"
+        }
+    }
+}
+
 /** Redondeo según la política configurada en ajustes. */
 fun AppSettings.rounding(): java.math.RoundingMode =
     runCatching { java.math.RoundingMode.valueOf(roundingModeName) }

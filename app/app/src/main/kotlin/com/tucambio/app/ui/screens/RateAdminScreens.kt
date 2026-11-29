@@ -583,13 +583,13 @@ private fun createDestinationShareCard(context: Context, destination: Destinatio
 private fun SettingsAdmin(vm: AppViewModel) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val me = vm.profile.collectAsStateWithLifecycle().value ?: return
-    var hours by remember { mutableStateOf(settings.operationExpirationHours.toString()) }
+    var hours by remember { mutableStateOf(settings.operationExpirationHours?.toString() ?: "") }
     var rounding by remember { mutableStateOf(settings.roundingModeName) }
 
     SectionCard("Parámetros") {
         OutlinedTextField(hours, { hours = it.filter { c -> c.isDigit() } },
-            label = { Text("Expiración de operación (horas)") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth())
+            label = { Text("Expiración de operación (horas, vacío = sin expiración)") },
+            singleLine = true, modifier = Modifier.fillMaxWidth())
         Text("Modo de redondeo:", style = MaterialTheme.typography.bodySmall)
         listOf("HALF_EVEN", "HALF_UP", "DOWN").forEach { mode ->
             Row {
@@ -601,7 +601,7 @@ private fun SettingsAdmin(vm: AppViewModel) {
             vm.run {
                 catalogUC.updateSettings(me) {
                     it.copy(
-                        operationExpirationHours = hours.toLongOrNull() ?: it.operationExpirationHours,
+                        operationExpirationHours = hours.trim().toLongOrNull(),
                         roundingModeName = rounding,
                     )
                 }

@@ -138,7 +138,8 @@ class OperationUseCases(
             createdBy = actor.id,
             createdAt = now,
             updatedAt = now,
-            expiresAt = now + appSettings.operationExpirationHours * 3_600_000L,
+            // null = sin expiración: la duración es política pendiente (D04/P09).
+            expiresAt = appSettings.operationExpirationHours?.let { now + it * 3_600_000L },
             cancelReason = null,
             rejectReason = null,
             idempotencyKey = idempotencyKey?.takeIf { it.isNotBlank() },
@@ -193,11 +194,7 @@ class OperationUseCases(
      * Los roles de gestión (OPERACIONES/TASAS/ADMIN) operan sobre cualquiera.
      */
     private fun requireOwnership(actor: UserProfile, op: Operation) {
-        if (actor.role == Role.SOCIO) {
-            require(op.ownerId == actor.id) {
-                "Un socio solo puede operar sobre sus propias operaciones"
-            }
-        }
+        actor.requireOperationOwnership(op)
     }
 
     /** Rechaza escrituras sobre un contexto obsoleto (expected_version). */
@@ -401,6 +398,38 @@ class OperationUseCases(
         ) { "El importe confirmado del destino no coincide con el pago de la operación" }
         return transition(op, OperationStatus.FINALIZADA, actor, Capability.OPERAR,
             "OPERATION_FINALIZED", expectedVersion = expectedVersion)
+    }
+
+    /**
+     * Expira operaciones pendientes vencidas (G-OPS-02). Idempotente: los
+     * estados terminales no admiten nuevas transiciones. No expira una
+     * operación cuyo movimiento de origen ya está CONFIRMADO (validada en
+     * curso). Devuelve cuántas operaciones expiraron en esta pasada.
+     */
+    suspend fun expireStale(now: Long = System.currentTimeMillis()): Int {
+        val candidates = operations.operationsByStatus(
+            setOf(OperationStatus.PENDIENTE, OperationStatus.PENDIENTE_LIQUIDACION)
+        ).filter { it.expiresAt != null && it.expiresAt!! <= now }
+
+        var expired = 0
+        for (op in candidates) {
+            // Una operación con origen confirmado ya está validada en curso:
+            // no se expira aunque expiresAt haya vencido (pendiente de tasa
+            // o de paso a liquidación).
+            val hasConfirmedSource = movements.movementsForOperation(op.id).any {
+                it.operationRole == MovementOperationRole.ORIGEN &&
+                    it.status == MovementStatus.CONFIRMADO
+            }
+            if (hasConfirmedSource) continue
+            try {
+                transition(op, OperationStatus.EXPIRADA, systemActor(), Capability.OPERAR,
+                    "OPERATION_EXPIRED", "Expirada por vencimiento de expiresAt")
+                expired++
+            } catch (_: IllegalArgumentException) {
+                // Carrera: la operación ya transicionó a un estado terminal.
+            }
+        }
+        return expired
     }
 
     private fun systemActor() = UserProfile("system", "Sistema", Role.OPERACIONES)

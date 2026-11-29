@@ -9,8 +9,11 @@ import androidx.compose.runtime.setValue
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.lifecycleScope
 import com.tucambio.app.ui.TuCambioApp
+import com.tucambio.app.work.OperationExpirationScheduler
 import com.tucambio.app.work.SettlementReminderScheduler
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private var deepLinkUri by mutableStateOf<Uri?>(null)
@@ -27,6 +30,10 @@ class MainActivity : ComponentActivity() {
         deepLinkUri = intent.data
         val container = (application as TuCambioApplication).container
         SettlementReminderScheduler.schedule(this)
+        OperationExpirationScheduler.schedule(this)
+        // La expiración también corre al abrir la app (G-OPS-02), sin esperar
+        // al siguiente tick del trabajo periódico.
+        lifecycleScope.launch { container.operationUseCases.expireStale() }
         setContent {
             TuCambioApp(container = container, initialDeepLink = deepLinkUri)
         }

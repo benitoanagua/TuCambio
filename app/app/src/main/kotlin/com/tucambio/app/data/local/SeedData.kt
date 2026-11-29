@@ -247,7 +247,7 @@ object DatabaseSeeder {
 
         // ── Ajustes ──
         catalog.updateSettings {
-            it.copy(seedCompleted = true, operationExpirationHours = 48)
+            it.copy(seedCompleted = true)
         }
     }
 

@@ -70,6 +70,31 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
     }
 }
 
+/**
+ * Expiración configurable sin valor por defecto (PR-09 / D04 pendiente):
+ * `operationExpirationHours` pasa a nullable; null = sin expiración.
+ * Se reconstruye la tabla de un solo registro conservando los valores
+ * ya configurados (no se puede alterar el NOT NULL en SQLite).
+ */
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE app_settings_new (" +
+                "`key` TEXT NOT NULL, roundingModeName TEXT NOT NULL, " +
+                "operationExpirationHours INTEGER, seedCompleted INTEGER NOT NULL, " +
+                "PRIMARY KEY(`key`))"
+        )
+        db.execSQL(
+            "INSERT INTO app_settings_new (`key`, roundingModeName, " +
+                "operationExpirationHours, seedCompleted) " +
+                "SELECT `key`, roundingModeName, operationExpirationHours, seedCompleted " +
+                "FROM app_settings"
+        )
+        db.execSQL("DROP TABLE app_settings")
+        db.execSQL("ALTER TABLE app_settings_new RENAME TO app_settings")
+    }
+}
+
 @Database(
     entities = [
         CurrencyEntity::class,
@@ -89,7 +114,7 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
         NotificationEntity::class,
         CajaClosingEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 
