@@ -1363,3 +1363,12 @@ El análisis de 87 flujos y su cobertura ponderada conserva el corte de los ZIP 
 - No se adopta réplica completa ni resolución last-write-wins. La entrega será al menos una vez, idempotente, ordenada por agregado y con conflictos explícitos; nunca se marca un hecho confirmado antes del ACK autoritativo.
 - El backend actual solo permite sincronizar los comandos que ya tienen equivalentes Ktor/SQL y paridad suficiente. Los demás flujos permanecen locales hasta implementar sus contratos remotos.
 - PR-30 quedó validado por run 75 (`46301941657`): tests debug y release, lintDebug y assembleDebug en success.
+
+
+## Actualización D01 / PR-32 — 2026-11-29
+
+- D01 queda resuelta por el usuario: identidad dual local + Supabase Auth, documentada en [ADR-005](./ADR-005-identidad-dual.md).
+- Se agrega AuthPort para mantener separado el PIN local offline de la identidad remota autenticada; el vínculo profileId → authUserId se persiste localmente y exige una sesión Supabase vigente.
+- SupabaseAuthHttpProvider implementa login, refresh y logout Auth REST; los tokens se cifran con Android Keystore. La app usa solo SUPABASE_URL y SUPABASE_ANON_KEY, nunca service_role.
+- La autenticación remota no concede acceso a un tenant. D02 y la resolución de membresía/capacidades en Ktor siguen siendo obligatorios antes de sincronizar comandos financieros.
+- PR-32 queda implementado inicialmente, pendiente de CI y prueba contra un proyecto Supabase configurado; no se afirma validación remota en producción.

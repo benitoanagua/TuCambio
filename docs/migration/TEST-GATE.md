@@ -66,3 +66,8 @@ Después de la generación, revisar y versionar `app/app/schemas/*.json`. La pru
 - Run 75: [Android CI](https://github.com/benitoanagua/TuCambio/actions/runs/46301941657) terminó en **success** sobre `dcf5d911684aedd8575f1fb5dd9c482e06328fe8`. Los pasos `Run unit tests`, `Run Android lint` y `Assemble debug APK` finalizaron correctamente. PR-30 queda validado.
 
 El gate correspondiente a PR-30 está completo. Los cambios futuros de esquema o sincronización deberán ejecutar de nuevo los tests debug/release, lintDebug y assembleDebug; no heredan esta validación automáticamente.
+
+
+## D01 / PR-32 — pendiente de validación
+
+Se añadió AuthPort, vínculo de identidad remota en DataStore, proveedor Supabase Auth REST con sesión cifrada mediante Android Keystore y configuración por SUPABASE_URL + SUPABASE_ANON_KEY. La autenticación local por PIN permanece disponible si Supabase no está configurado o no hay red. Ejecutar tests debug/release, lint y assemble antes de declarar PR-32 validado. La prueba contra Supabase real requiere un proyecto y credenciales de prueba configurados; no se simula como aprobada.

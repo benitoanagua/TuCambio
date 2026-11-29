@@ -5,7 +5,7 @@
 - **Fecha:** 2026-11-29
 - **Gaps:** G-ARQ-01, G-ARQ-05
 - **Alcance inicial:** PR-31
-- **Dependencias no resueltas:** D01 (identidad) y D02 (tenant/organización)
+- **Dependencias no resueltas:** D02 (tenant/organización); D01 se resolvió mediante ADR-005
 
 ## Contexto
 
@@ -44,10 +44,10 @@ La serialización será canónica y versionada. Los importes se transportarán c
 ## Límites de la primera entrega
 
 - PR-31 puede diseñar el envelope y la máquina de estados del outbox.
-- No se despacha ningún comando hasta resolver D01 y D02: el perfil local actual no es un `actorId` Supabase y la app no tiene un `tenantId` operativo.
+- No se despacha ningún comando hasta resolver D02: AuthPort ya vincula la identidad remota autenticada, pero la app todavía no tiene un `tenantId` operativo.
 - Solo podrán sincronizarse tipos de comando con implementación equivalente y pruebas de paridad en backend. El backend actual cubre catálogo, pares, tasas, creación de operación, creación/asociación/transición de movimientos; otros flujos permanecen locales hasta tener comandos remotos equivalentes.
 - No se sincronizan PIN, hashes de PIN, archivos privados, secretos, selección de perfil ni datos de UI.
-- PR-32 (Supabase Auth cliente) depende de D01. PR-33 sigue siendo integración local opcional, nunca requisito de la app offline.
+- PR-32 incorpora el adaptador cliente conforme a ADR-005. PR-33 sigue siendo integración local opcional, nunca requisito de la app offline.
 
 ## Alternativas descartadas
 
@@ -59,7 +59,7 @@ La serialización será canónica y versionada. Los importes se transportarán c
 
 - Room sigue siendo la base local disponible offline; el servidor es autoridad para el resultado de comandos remotos y hechos compartidos confirmados.
 - La sincronización será incremental por comando y por cobertura de backend, no una promesa de paridad total inmediata.
-- D01 y D02 son gates técnicos obligatorios antes de activar el dispatcher.
+- D02 es gate técnico obligatorio antes de activar el dispatcher.
 - Toda nueva transición sincronizada requiere contrato, autorización, idempotencia, control de versión y pruebas cruzadas app/backend/SQL.
 
 ## Criterios de aceptación de PR-31

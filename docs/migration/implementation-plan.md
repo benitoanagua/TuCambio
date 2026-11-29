@@ -93,7 +93,7 @@ Este addendum **sustituye el orden y alcance operativo anteriores**. La referenc
 | PR-18 — Reversión y auditoría uniforme | Implementado, pendiente de validación | `reverseAdjustment` crea contra-ajuste AJUSTE enlazado e idempotente; auditoría+notificación uniforme en incidencias de sistema (COMPROBANTE_DUPLICADO, DIFERENCIA_MONTO_*, SIN_TASA_APLICABLE, FUERA_VENTANA_DEPOSITO); consulta de movimientos sin operación (`observeUnassociatedMovements`) visible en Caja. |
 | PR-19 — Saldos por contraparte | Bloqueado por decisión de negocio | D02/D03 pendientes (modelo de organización y custodia). |
 | PR-20 — Conciliación por contraparte | Bloqueado por decisión de negocio | G-CAJ-04 depende de D02; G-MOV-01 quedó resuelto en PR-18. |
-| PR-21 — Identidad local | Implementado, pendiente de validación | `user_profiles` persistida (migración 10→11), PIN local con hash salted (`PinHash`), `authenticate` con perfil activo, selección libre solo en debug, `UserUseCases` (CRUD, desactivación, borrado bloqueado con historial, cambio de PIN). D01 provisional: PIN local; biometría/JWT pendientes de ratificación. |
+| PR-21 — Identidad local | Implementado; AuthPort dual agregado | `user_profiles` persistida (migración 10→11), PIN local con hash salted, `authenticate` con perfil activo, selección libre solo en debug, `UserUseCases` y vínculo local→Supabase Auth separado. D01 aceptada mediante ADR-005; el PIN conserva el acceso offline. |
 | PR-22 — Organización y aislamiento | Bloqueado por decisión de negocio | D02 pendiente (modelo de organización y contraparte). |
 | PR-23 — Tasas, ventanas y permisos | Implementado, pendiente de validación | Ventanas de tasa semiabiertas `[from, until)` con solape prohibido y huecos válidos (paridad SQL servidor), `validUntil` opcional, tasa vigente aplicada a operaciones inmutable; hora de cierre de caja configurable (migración 11→12) y habilitación de par condicionada a canal de depósito compatible; test exhaustivo de la matriz de capacidades. G-OPS-07 sigue DECISIÓN (D05) y roles configurables persisten como pendiente en G-IDP-03. |
 | PR-24 — Informes | Implementado, pendiente de validación | `ReportExport.kt` con CSV por entidad (operaciones, movimientos, pagos, incidencias, cierres, arqueo) con filas de totales derivadas del dominio; `ReportsScreen` con búsqueda, filtros y 6 pestañas; panel por rol en `HomeScreen`; `ReportExportTest` cubre totales, escape y cobertura. |
@@ -103,8 +103,8 @@ Este addendum **sustituye el orden y alcance operativo anteriores**. La referenc
 | PR-28 — Accesibilidad y log | Implementado, pendiente de validación | `StatusChip` sin acción falsa, headings semánticos, `LocalErrorLog` rotativo enganchado a errores de UI (G-AUX-03/04). |
 | PR-29 — OCR estructurado | Bloqueado por decisión de negocio | G-AUX-06: D12 provisional fija "OCR solo texto"; extracción estructurada pendiente de ratificación. |
 | PR-30 — Puerto PaymentVerifier | Validado por CI | `PaymentVerifier`, `ManualVerifier` y `PaymentVerifierFactory`; fallback manual seguro, sin confirmación automática. Cinco tests. Commit `6acd140`; corrección de alcance de `ReleaseSeedTest` en `dcf5d91`; run 75 exitoso: tests debug/release, lintDebug y assembleDebug. |
-| PR-31 — Outbox y autoridad de comandos | ADR-004 aceptado; implementación condicionada | D11 opción B adoptada: outbox durable y sync por comandos; servidor autoritativo sobre hechos compartidos confirmados. No activar despacho hasta resolver D01 (actor autenticado) y D02 (tenant). |
-| PR-32 — Adaptador Supabase Auth | Bloqueado por D01 | D11 ya adoptada; falta definir cómo se vincula la identidad local offline con Supabase Auth. |
+| PR-31 — Outbox y autoridad de comandos | ADR-004 aceptado; implementación condicionada por D02 | D11 opción B adoptada: outbox durable y sync por comandos; servidor autoritativo sobre hechos compartidos confirmados. D01 resuelta mediante AuthPort; no activar despacho hasta definir tenant/organización (D02). |
+| PR-32 — Adaptador Supabase Auth | Implementado inicialmente; pendiente de CI/configuración | `AuthPort`, proveedor Supabase Auth REST (password/refresh/logout), sesión cifrada con Android Keystore y vínculo explícito a perfil local. Requiere `SUPABASE_URL` y `SUPABASE_ANON_KEY`; D02 sigue bloqueando comandos financieros remotos. |
 | PR-33 — Integración Supabase local | Opcional | Pruebas de integración opcionales para comandos; requieren fixtures de identidad/tenant (D01/D02). Nunca requisito de los flujos offline. |
 
 ### Siguiente secuencia
@@ -121,3 +121,8 @@ Las pruebas aún no ejecutadas no se describen como aprobadas. Las políticas P0
 ## Decisión D11 — 2026-11-29
 
 El usuario adoptó la opción B y queda registrada en [ADR-004](./ADR-004-sync-por-comandos.md): outbox local durable y sincronización por comandos, con el servidor como autoridad sobre hechos compartidos confirmados. No es una réplica completa. El envío remoto permanece desactivado hasta resolver D01 (identidad autenticada) y D02 (tenant/organización). La cobertura de sincronización se limita a comandos que ya tengan implementación y paridad en backend.
+
+
+## Decisión D01 — 2026-11-29
+
+D01 queda aceptada mediante [ADR-005](./ADR-005-identidad-dual.md): PIN local para acceso offline y Supabase Auth para identidad remota cuando haya conexión. AuthPort mantiene separadas ambas autenticaciones; el vínculo profileId → authUserId no concede membresía ni capacidades. D02 permanece pendiente y bloquea el despacho financiero.

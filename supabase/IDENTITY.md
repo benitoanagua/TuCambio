@@ -67,4 +67,4 @@ Los roles son agrupaciones configurables por tenant; los códigos de capacidad s
 
 El workflow valida migraciones en PostgreSQL 17, pruebas SQL de privilegios/aislamiento, pruebas Kotlin y construcción Docker. Esto no sustituye una validación en proyecto Supabase administrado.
 
-No se han aplicado migraciones a Supabase remoto ni desplegado infraestructura. El ciclo de registro/login/logout/refresh/verificación/recuperación del cliente (M1.3) continúa pendiente.
+El cliente Android implementa login/refresh/logout mediante SupabaseAuthHttpProvider y AuthPort; la vinculación a perfil local es explícita y no concede membresía. No se han aplicado migraciones a Supabase remoto ni desplegado infraestructura. Ver ADR-005. La verificación de email, recuperación de contraseña y gestión de invitaciones desde UI siguen pendientes.
