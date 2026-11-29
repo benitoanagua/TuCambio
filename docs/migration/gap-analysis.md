@@ -105,21 +105,21 @@ Rutas abreviadas en este documento:
 
 | ID | Área | Estado | Prioridad | PR | Falta |
 |---|---|---|---|---|---|
-| G-ARQ-01 | Arquitectura | ABIERTO | P0 | PR-03 | No hay fuente de verdad única ni verificación de que `ExchangeCalculator` (app) y `CurrencyAmount.kt`/SQL (servidor) produzcan lo mismo; el  |
+| G-ARQ-01 | Arquitectura | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P0 | PR-03 | No hay fuente de verdad única ni verificación de que `ExchangeCalculator` (app) y `CurrencyAmount.kt`/SQL (servidor) produzcan lo mismo; el  |
 | G-ARQ-02 | Arquitectura | PARCIAL (mitigado en versión nueva) | P1 | PR-01 | Esquemas Room no exportados ni verificados; migraciones no probadas contra el esquema real; segunda instancia de base en el worker |
 | G-ARQ-03 | Arquitectura | CERRADO en versión nueva | — | PR-02 | — |
 | G-ARQ-04 | Arquitectura | PARCIAL (mitigado en versión nueva) | P2 | PR-00 | Lint, verificación de esquema Room y política de caché offline para Robolectric |
 | G-ARQ-05 | Arquitectura | ABIERTO | P2 | PR-31 | Outbox local, resolución de conflictos y reglas de autoridad |
-| G-ARQ-06 | Arquitectura | ABIERTO | P2 | PR-01 | Instancia de base independiente sin migraciones ni callback de auditoría; invalidación de Flow no compartida |
+| G-ARQ-06 | Arquitectura | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P2 | PR-01 | Instancia de base independiente sin migraciones ni callback de auditoría; invalidación de Flow no compartida |
 | G-IDP-01 | Identidad y permisos | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN (PR-21; D01 ratificación pendiente) | P1 | PR-21 | Sesión autenticada y vínculo usuario↔rol en modo offline; adaptador futuro de Supabase Auth |
 | G-IDP-02 | Identidad y permisos | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P2 | PR-21 | CRUD de perfiles, desactivación, bloqueo de eliminación con historial, perfil propio |
-| G-IDP-03 | Identidad y permisos | ABIERTO | P3 | PR-05 | Roles como agrupaciones configurables (spec §39) y verificación por pruebas de la matriz completa |
+| G-IDP-03 | Identidad y permisos | PARCIAL (matriz probada; roles configurables pendientes) | P3 | PR-05/PR-23 | Roles como agrupaciones configurables (spec §39) y verificación por pruebas de la matriz completa |
 | G-IDP-04 | Identidad y permisos | DECISIÓN | P2 | PR-22 | Modelo de organización, socios y administración |
 | G-MON-01 | Monedas y tasas | RESUELTO Y VALIDADO (PR-04) | P0 | PR-04 | Selector de fecha/hora con zona explícita (perfil/tenant/par) y registro de la zona usada |
 | G-MON-02 | Monedas y tasas | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P2 | PR-23 | Validación de intervalo y cierre de ventana con duración, alineada con el servidor |
 | G-MON-03 | Monedas y tasas | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P2 | PR-23 | Validación de solapes/huecos |
 | G-MON-04 | Monedas y tasas | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P1 | PR-10 | Evaluador de disponibilidad por dimensión (spec §28) con razones visibles |
-| G-MON-05 | Monedas y tasas | ABIERTO | P2 | PR-03 | Vectores de paridad y documentación de la diferencia deliberada (centavos `Long` escala 2 vs `BigDecimal` por moneda; P04) |
+| G-MON-05 | Monedas y tasas | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P2 | PR-03 | Vectores de paridad y documentación de la diferencia deliberada (centavos `Long` escala 2 vs `BigDecimal` por moneda; P04) |
 | G-MON-06 | Monedas y tasas | DECISIÓN | P3 | — | Tasas especiales por socio/casa |
 | G-OPS-01 | Operaciones | RESUELTO Y VALIDADO (PR-05) | P1 | PR-05 | Propiedad aplicada en la capa de casos de uso (lectura y escritura) |
 | G-OPS-02 | Operaciones | RESUELTO Y VALIDADO (PR-09); duración pendiente D04 | P1 | PR-09 | Caso de uso de expiración, job local (WorkManager) y política configurable |
@@ -158,7 +158,7 @@ Rutas abreviadas en este documento:
 | G-AUX-04 | Auxiliares | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P3 | PR-28 | Registro local de errores |
 | G-AUX-05 | Auxiliares | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P3 | PR-25 | Prueba del enlace |
 | G-AUX-06 | Auxiliares | BLOQUEADO POR DECISIÓN DE NEGOCIO | P3 | PR-29 | Extracción estructurada opcional |
-| G-TST-01 | Pruebas | ABIERTO | P1 | Todos | Cobertura de comportamiento de flujos críticos y negativos |
+| G-TST-01 | Pruebas | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P1 | Todos | Cobertura de comportamiento de flujos críticos y negativos |
 
 ### 5.2 Detalle
 
@@ -169,10 +169,10 @@ Rutas abreviadas en este documento:
 | ID | G-ARQ-01 |
 | Área | Arquitectura |
 | Flujo origen | (transversal) |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `docs/architecture/overview.md`, `ADR-009-offline-first.md` (un solo dominio compartido por app y backend) |
-| Evidencia destino | `app/` (Room, dominio propio `TC-APP/domain`) y `backend/`+`supabase/` (PostgreSQL, comandos SQL) son dos implementaciones sin contrato compartido; `app/gradle/libs.versions.toml` no incluye cliente HTTP/Supabase; el backend no expone transiciones de operación, liquidación, pagos, destinos, incidencias ni caja (`TC-BE/Application.kt`, lista de rutas) |
-| Comportamiento faltante | No hay fuente de verdad única ni verificación de que `ExchangeCalculator` (app) y `CurrencyAmount.kt`/SQL (servidor) produzcan lo mismo; el ciclo operativo completo existe solo en Room |
+| Evidencia destino | `docs/migration/vectors/exchange-calculation.json` (31 vectores) compartido app/backend; `ExchangeParityVectorTest` en `:app:testDebugUnitTest` y suite del backend en verde; la app Room queda como fuente de verdad offline |
+| Comportamiento faltante | Marcar explícitamente los comandos 'solo local' en la matriz de paridad para F8 |
 | Impacto | Divergencia silenciosa de reglas financieras al introducir sincronización o un segundo cliente |
 | Prioridad | P0 — Bloquea integridad financiera futura: dos implementaciones de la misma regla sin pruebas cruzadas. |
 | Dependencias | D11 |
@@ -264,10 +264,10 @@ Rutas abreviadas en este documento:
 | ID | G-ARQ-06 |
 | Área | Arquitectura |
 | Flujo origen | (transversal) |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | — |
-| Evidencia destino | `SettlementReminderWorker.doWork` abre `Room.databaseBuilder(..., "tucambio.db").build()` propio y lo cierra; duplica el nombre del archivo |
-| Comportamiento faltante | Instancia de base independiente sin migraciones ni callback de auditoría; invalidación de Flow no compartida |
+| Evidencia destino | `SettlementReminderWorker` y `EvidenceCleanupWorker`/`QuoteWidgetWorker` usan `TuCambioApplication.container.database` (misma instancia, migraciones y callback de auditoría) |
+| Comportamiento faltante | Prueba explícita del worker con base compartida |
 | Impacto | Con una migración pendiente el worker falla; escrituras del worker no notifican a la UI |
 | Prioridad | P2 |
 | Dependencias | G-ARQ-02 |
@@ -321,10 +321,10 @@ Rutas abreviadas en este documento:
 | ID | G-IDP-03 |
 | Área | Identidad y permisos |
 | Flujo origen | F-IDP-02 |
-| Estado destino | ABIERTO |
+| Estado destino | PARCIAL (matriz probada; roles configurables pendientes) |
 | Evidencia origen | `RolPermisos.kt` (25 permisos) + chequeos de propiedad por ruta |
-| Evidencia destino | Matriz de 6 capacidades fija en código (`RoleCapabilities`); el servidor ya modela `tenant_role_capabilities` |
-| Comportamiento faltante | Roles como agrupaciones configurables (spec §39) y verificación por pruebas de la matriz completa |
+| Evidencia destino | Matriz de capacidades fija en código verificada exhaustivamente por test rol×capacidad (PR-23); `RoleCapabilities` sin agrupaciones configurables persistidas |
+| Comportamiento faltante | Roles como agrupaciones configurables (spec §39) |
 | Impacto | Permisos no auditables ni configurables |
 | Prioridad | P3 |
 | Dependencias | G-IDP-01 |
@@ -435,10 +435,10 @@ Rutas abreviadas en este documento:
 | ID | G-MON-05 |
 | Área | Monedas y tasas |
 | Flujo origen | F-MON-05, F-MON-10 |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `ExchangeCalculatorTest` (273 líneas), `MoneyPrecisionTest` (306), `ExchangeRateConverterTest` (153) |
-| Evidencia destino | `DomainTest` cubre pocos casos de cálculo (sin pares invertidos exhaustivos ni escalas 0–18); sin vectores de paridad con el origen ni con el servidor |
-| Comportamiento faltante | Vectores de paridad y documentación de la diferencia deliberada (centavos `Long` escala 2 vs `BigDecimal` por moneda; P04) |
+| Evidencia destino | Vectores JSON compartidos (31 casos: compra ×, venta ÷, pares invertidos, escalas) ejecutados en app y backend; diferencia `Long`/`BigDecimal` documentada (P04 pendiente) |
+| Comportamiento faltante | Ratificación de P04 (modo de redondeo por defecto) |
 | Impacto | Riesgo de diferencias de redondeo no detectadas |
 | Prioridad | P2 |
 | Dependencias | G-ARQ-01 |
@@ -1176,10 +1176,10 @@ Rutas abreviadas en este documento:
 | ID | G-TST-01 |
 | Área | Pruebas |
 | Flujo origen | (transversal) |
-| Estado destino | ABIERTO |
+| Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | ≈1.093 anotaciones `@Test` en 164 archivos (conteo por grep, no ejecutado) |
-| Evidencia destino | 47 pruebas en `app/` (DomainTest, FlowTest, MigrationTest) + 52 en `backend/` + 11 scripts SQL; sin pruebas de UI, de worker, de CSV, de OCR ni de permisos por caso de uso |
-| Comportamiento faltante | Cobertura de comportamiento de flujos críticos y negativos |
+| Evidencia destino | ~130 tests unitarios en `app/` (dominio, casos de uso vía FlowTest/Room, migraciones v1→v12 con MigrationTestHelper, paridad de vectores, CSV, deep links, evidencias, log, matriz de capacidades) + suite backend en verde |
+| Comportamiento faltante | Pruebas de UI (Compose) y de instrumentación en dispositivo |
 | Impacto | Regresiones sin detectar |
 | Prioridad | P1 — Sin pruebas negativas no se puede afirmar integridad financiera. |
 | Dependencias | — |

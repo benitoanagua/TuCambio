@@ -49,3 +49,9 @@ Después de la generación, revisar y versionar `app/app/schemas/*.json`. La pru
 - No se han eliminado archivos ni se han incorporado artefactos `build/` o `.gradle/`.
 
 **El criterio quedó cumplido el 2026-11-29.** PR-04 se ejecutó después con la migración v3→v4 validada por el mismo mecanismo (`RoomSchemaMigrationTest` cubre v1→v4 y v3→v4). Cualquier cambio futuro de esquema debe mantener este nivel de validación antes de darse por terminado.
+
+## Reejecución tras PR-23 a PR-28 (2026-11-29, `main`)
+
+- Esquemas Room v1–v12 versionados; `RoomSchemaMigrationTest` valida la cadena completa de migraciones hasta v12 con `MigrationTestHelper`.
+- `:app:testDebugUnitTest` (~130 tests), `:app:testReleaseUnitTest`, `:app:lintDebug` y `:app:assembleDebug` en verde tras los cambios de PR-21 a PR-28.
+- Cobertura añadida: `ReportExportTest`, `DeepLinkTest`, `EvidenceImagesTest`, `LocalErrorLogTest`, tests de ventanas de tasa y matriz de capacidades en `FlowTest`, limpieza de huérfanos de evidencias.
