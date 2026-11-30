@@ -5,13 +5,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tucambio.app.domain.model.Capability
 import com.tucambio.app.domain.model.OutboxEntry
 import com.tucambio.app.domain.model.OutboxStatus
 import com.tucambio.app.ui.*
+import com.tucambio.app.ui.components.*
+import com.tucambio.app.ui.layout.*
+import com.tucambio.app.ui.theme.*
+import androidx.compose.ui.res.stringResource
+import com.tucambio.app.R
 
 /**
  * Pantalla "Sincronización" (PR-31 UI / ADR-018).
@@ -33,36 +38,41 @@ fun SyncStatusScreen(vm: AppViewModel) {
     var restoreReason by remember { mutableStateOf("") }
 
     LazyColumn(
-        Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()),
+        contentPadding = PaddingValues(vertical = TcSpacing.Space06),
+        verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
     ) {
+        item { TcPageHeader(stringResource(R.string.sincronizacion)) }
         item {
-            SectionCard("Estado de sincronización") {
-                Text(
-                    "Pendientes ${counts[OutboxStatus.PENDING] ?: 0} · " +
-                        "Enviados ${counts[OutboxStatus.SENT] ?: 0} · " +
-                        "Fallidos ${counts[OutboxStatus.FAILED] ?: 0} · " +
-                        "Bloqueados ${counts[OutboxStatus.BLOCKED] ?: 0} · " +
-                        "Descartados ${counts[OutboxStatus.DISCARDED] ?: 0}",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                val reason = vm.syncUnavailableReason
-                if (reason != null) {
-                    Text("Inactiva: $reason", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (report != null) {
+            TcSection(title = stringResource(R.string.estado_de_sincronizacion)) {
+                TcCard {
                     Text(
-                        "Último intento ${formatInstant(report!!.at)}: " +
-                            "${report!!.dispatched} enviados, ${report!!.failed} fallidos, " +
-                            "${report!!.retried} reintentos, ${report!!.blocked} bloqueados",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        "Pendientes ${counts[OutboxStatus.PENDING] ?: 0} · " +
+                            "Enviados ${counts[OutboxStatus.SENT] ?: 0} · " +
+                            "Fallidos ${counts[OutboxStatus.FAILED] ?: 0} · " +
+                            "Bloqueados ${counts[OutboxStatus.BLOCKED] ?: 0} · " +
+                            "Descartados ${counts[OutboxStatus.DISCARDED] ?: 0}",
+                        style = TcType.Body01,
+                        color = TcColor.TextPrimary,
                     )
-                    if (!report!!.skippedReason.isNullOrBlank()) {
-                        Text("Motivo: ${report!!.skippedReason}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val reason = vm.syncUnavailableReason
+                    if (reason != null) {
+                        Text("Inactiva: $reason", style = TcType.Label01,
+                            color = TcColor.TextSecondary)
+                    }
+                    if (report != null) {
+                        Text(
+                            "Último intento ${formatInstant(report!!.at)}: " +
+                                "${report!!.dispatched} enviados, ${report!!.failed} fallidos, " +
+                                "${report!!.retried} reintentos, ${report!!.blocked} bloqueados",
+                            style = TcType.Label01,
+                            color = TcColor.TextSecondary,
+                        )
+                        if (!report!!.skippedReason.isNullOrBlank()) {
+                            Text("Motivo: ${report!!.skippedReason}",
+                                style = TcType.Label01,
+                                color = TcColor.TextSecondary)
+                        }
                     }
                 }
             }
@@ -70,14 +80,14 @@ fun SyncStatusScreen(vm: AppViewModel) {
 
         if (canAct) {
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { vm.syncNow() }) { Text("Sincronizar ahora") }
-                    OutlinedButton(onClick = { vm.rescanSyncData() }) {
-                        Text("Re-escanear datos locales")
+                Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                    TcPrimaryButton(onClick = { vm.syncNow() }) { Text(stringResource(R.string.sincronizar_ahora)) }
+                    TcSecondaryButton(onClick = { vm.rescanSyncData() }) {
+                        Text(stringResource(R.string.re_escanear_datos_locales))
                     }
                     val failed = counts[OutboxStatus.FAILED] ?: 0
                     if (failed > 0) {
-                        OutlinedButton(onClick = { vm.retryAllSyncFailed() }) {
+                        TcSecondaryButton(onClick = { vm.retryAllSyncFailed() }) {
                             Text("Reintentar fallidos ($failed)")
                         }
                     }
@@ -85,19 +95,24 @@ fun SyncStatusScreen(vm: AppViewModel) {
             }
         }
 
-        item { SectionCard("Comandos") {
-            if (entries.isEmpty()) {
-                Text("No hay comandos registrados.", style = MaterialTheme.typography.bodyMedium)
-            } else {
-                Text(
-                    "Se muestran los ${entries.size} comandos. Los bloqueados esperan a sus dependencias.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        item {
+            TcSection(title = stringResource(R.string.comandos)) {
+                TcCard {
+                    if (entries.isEmpty()) {
+                        Text(stringResource(R.string.no_hay_comandos_registrados), style = TcType.Body01,
+                            color = TcColor.TextPrimary)
+                    } else {
+                        Text(
+                            "Se muestran los ${entries.size} comandos. Los bloqueados esperan a sus dependencias.",
+                            style = TcType.Label01,
+                            color = TcColor.TextSecondary,
+                        )
+                    }
+                }
             }
-        } }
+        }
 
-        items(entries.sortedByDescending { it.createdAt }) { entry ->
+        items(entries.sortedByDescending { it.createdAt }, key = { it.idempotencyKey }) { entry ->
             SyncEntryCard(
                 entry = entry,
                 canAct = canAct,
@@ -112,42 +127,44 @@ fun SyncStatusScreen(vm: AppViewModel) {
     discardTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { discardTarget = null },
-            title = { Text("Descartar comando") },
+            containerColor = TcColor.SuperficiePrimaria,
+            title = { Text(stringResource(R.string.descartar_comando), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                     Text(
                         "El comando ${target.commandType} quedará como descartado. " +
                             "El cambio local no se borra; el motivo queda auditado.",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = TcType.Label01,
+                        color = TcColor.TextPrimary,
                     )
                     val cascade = cascadeDescendantsCount(entries, target.idempotencyKey)
                     if (cascade > 0) {
                         Text(
                             "También se descartarán en cascada $cascade comando(s) dependiente(s).",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
+                            style = TcType.Label01,
+                            color = TcColor.Error,
                         )
                     }
-                    OutlinedTextField(
+                    TcTextField(
                         value = discardReason,
                         onValueChange = { discardReason = it },
-                        label = { Text("Motivo") },
+                        label = stringResource(R.string.motivo),
                         modifier = Modifier.fillMaxWidth(),
-                        minLines = 2,
+                        singleLine = false,
                     )
                 }
             },
             confirmButton = {
-                TextButton(
+                TcDangerButton(
                     onClick = {
                         vm.discardSyncEntry(target.id, discardReason)
                         discardTarget = null
                     },
                     enabled = discardReason.isNotBlank(),
-                ) { Text("Descartar") }
+                ) { Text(stringResource(R.string.descartar)) }
             },
             dismissButton = {
-                TextButton(onClick = { discardTarget = null }) { Text("Cancelar") }
+                TcTextButton(onClick = { discardTarget = null }) { Text(stringResource(R.string.cancelar)) }
             },
         )
     }
@@ -155,35 +172,37 @@ fun SyncStatusScreen(vm: AppViewModel) {
     restoreTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { restoreTarget = null },
-            title = { Text("Restaurar comando") },
+            containerColor = TcColor.SuperficiePrimaria,
+            title = { Text(stringResource(R.string.restaurar_comando), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                     Text(
                         "El comando ${target.commandType} volverá a pendiente con " +
                             "intentos reiniciados; si fue descartado en cascada, " +
                             "también se restauran sus dependientes.",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = TcType.Label01,
+                        color = TcColor.TextPrimary,
                     )
-                    OutlinedTextField(
+                    TcTextField(
                         value = restoreReason,
                         onValueChange = { restoreReason = it },
-                        label = { Text("Motivo") },
+                        label = stringResource(R.string.motivo),
                         modifier = Modifier.fillMaxWidth(),
-                        minLines = 2,
+                        singleLine = false,
                     )
                 }
             },
             confirmButton = {
-                TextButton(
+                TcPrimaryButton(
                     onClick = {
                         vm.restoreSyncEntry(target.id, restoreReason)
                         restoreTarget = null
                     },
                     enabled = restoreReason.isNotBlank(),
-                ) { Text("Restaurar") }
+                ) { Text(stringResource(R.string.restaurar)) }
             },
             dismissButton = {
-                TextButton(onClick = { restoreTarget = null }) { Text("Cancelar") }
+                TcTextButton(onClick = { restoreTarget = null }) { Text(stringResource(R.string.cancelar)) }
             },
         )
     }
@@ -223,50 +242,42 @@ private fun SyncEntryCard(
     onDiscard: () -> Unit,
     onRestore: () -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    TcCard(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(entry.commandType, style = MaterialTheme.typography.titleSmall)
-                StatusChip(
-                    when (entry.status) {
-                        OutboxStatus.SENT -> "VALIDA"
-                        OutboxStatus.FAILED -> "ERROR"
-                        OutboxStatus.DISCARDED -> "DESCARTADA"
-                        OutboxStatus.BLOCKED -> "EXPIRADA"
-                        OutboxStatus.PENDING -> "PENDIENTE"
-                    },
-                    entry.status.label,
-                )
+                Text(entry.commandType, style = TcType.Heading01, color = TcColor.TextPrimary)
+                TcSyncChip(status = entry.status)
             }
             Text(
                 entry.resourceLocalId ?: entry.idempotencyKey,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = TcType.Label01,
+                color = TcColor.TextSecondary,
             )
             Text(
                 "Intentos: ${entry.attempts} · ${formatInstant(entry.createdAt)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = TcType.Label01,
+                color = TcColor.TextSecondary,
             )
             if (!entry.lastError.isNullOrBlank()) {
-                Text(entry.lastError!!, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error)
+                Text(entry.lastError!!, style = TcType.Label01,
+                    color = TcColor.Error)
             }
             if (canAct && (entry.status == OutboxStatus.FAILED || entry.status == OutboxStatus.BLOCKED)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = onRetry) { Text("Reintentar") }
-                    TextButton(onClick = onDiscard) {
-                        Text(if (cascadeCount > 0) "Descartar (+$cascadeCount)" else "Descartar")
+                Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                    TcTextButton(onClick = onRetry) { Text(stringResource(R.string.reintentar)) }
+                    TcDangerButton(onClick = onDiscard) {
+                        Text(if (cascadeCount > 0) "Descartar (+$cascadeCount)" else stringResource(R.string.descartar))
                     }
                 }
             }
             if (canAct && entry.status == OutboxStatus.DISCARDED) {
-                TextButton(onClick = onRestore) { Text("Restaurar") }
+                TcTextButton(onClick = onRestore) { Text(stringResource(R.string.restaurar)) }
             }
         }
     }
 }
+

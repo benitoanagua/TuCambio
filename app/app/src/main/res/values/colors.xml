@@ -3,4 +3,14 @@
     <!-- Fondo de ventana previo a Compose: equivale a TcColor.FondoBase
          (TcColor.kt, LightColorScheme.background). -->
     <color name="tc_window_background">#FFFFFF</color>
+
+    <!-- Widget de cotización (RemoteViews): no puede consumir TcTheme.
+         Excepción documentada en ADOPCION.md Fase 6: los valores replican
+         DarkColorScheme/DarkTcPalette de ui/theme/TcColor.kt
+         (background #161616, onSurface #F4F4F4, onSurfaceVariant #C6C6C6,
+         textMuted #8D8D8D). Si el widget migra a Glance podrá leer el tema. -->
+    <color name="widget_bg">#FF161616</color>
+    <color name="widget_title">#FFF4F4F4</color>
+    <color name="widget_text">#FFC6C6C6</color>
+    <color name="widget_muted">#FF8D8D8D</color>
 </resources>
