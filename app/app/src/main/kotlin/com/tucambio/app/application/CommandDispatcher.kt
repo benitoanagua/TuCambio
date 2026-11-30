@@ -3,6 +3,8 @@ package com.tucambio.app.application
 import com.tucambio.app.domain.model.OutboxEntry
 import com.tucambio.app.domain.model.OutboxStatus
 import com.tucambio.app.domain.model.RemoteIdMapping
+import com.tucambio.app.domain.model.UserProfile
+import com.tucambio.app.domain.repository.AuditRepository
 import com.tucambio.app.domain.repository.OutboxRepository
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -74,13 +76,19 @@ class CommandDispatcher(
     private val sender: RemoteCommandSender,
     private val accessToken: suspend () -> String?,
     private val enabled: () -> Boolean,
+    /** Auditoría de la adopción de entradas sin organización (ADR-020). */
+    private val audit: AuditRepository? = null,
+    /**
+     * Hook tras verificar la organización (ADR-019): el contenedor decide
+     * si ejecuta el backfill inicial (una vez por org, marca en
+     * SyncStatusStore) antes del despacho.
+     */
+    private val beforeDispatch: (suspend (organizationId: String, profile: UserProfile) -> Unit)? = null,
 ) {
     suspend fun dispatchPending(): DispatchReport {
         if (!enabled()) return DispatchReport(0, 0, 0, skippedReason = "sync_not_configured")
         val profile = organizationUseCases.currentProfile()
             ?: return DispatchReport(0, 0, 0, skippedReason = "no_local_profile")
-        val pending = outbox.pending()
-        if (pending.isEmpty()) return DispatchReport(0, 0, 0, skippedReason = "outbox_empty")
 
         val org = try {
             organizationUseCases.requireSharedContext(profile)
@@ -90,55 +98,101 @@ class CommandDispatcher(
         val token = accessToken()
             ?: return DispatchReport(0, 0, 0, skippedReason = "no_remote_session")
 
+        // ADR-020: las entradas encoladas sin organización se adoptan para
+        // la organización verificada de su perfil (o del perfil legado);
+        // nunca se reasignan entradas con otra organización.
+        val adopted = outbox.adoptUnassigned(profile.id, org.id)
+        if (adopted > 0) {
+            audit?.audit("Outbox", org.id, "OUTBOX_ADOPT", profile,
+                "entradas adoptadas=$adopted")
+        }
+
+        // ADR-019: backfill inicial una sola vez por organización verificada.
+        beforeDispatch?.invoke(org.id, profile)
+
+        // ADR-017/orden: pases múltiples acotados — un hijo evaluado antes
+        // que su padre en el mismo pase se reevalúa en el siguiente.
+        // El chequeo de vacío va aquí: el backfill (ADR-019) puede haber
+        // encolado entradas aunque el outbox empezara vacío.
+        val candidates = outbox.pending().filter { it.organizationId == org.id }
+        if (candidates.isEmpty()) {
+            return DispatchReport(0, 0, 0, skippedReason = "outbox_empty")
+        }
+        val attempted = mutableSetOf<String>()
+        val blockedIds = mutableSetOf<String>()
         var sent = 0
         var failed = 0
         var retried = 0
-        var blocked = 0
-        for (entry in pending.filter { it.organizationId == org.id }) {
-            // 1) Dependencias declaradas al encolar (ADR-017).
-            val unmet = entry.dependsOnKeys.firstNotNullOfOrNull { key ->
-                outbox.findByIdempotencyKey(key)
-                    ?.takeIf { it.status != OutboxStatus.SENT }
-                    ?.let { key }
-            }
-            if (unmet != null) {
-                markBlockedOnce(entry.id, "dependencia pendiente: $unmet")
-                blocked++
-                continue
-            }
+        passes@ for (pass in 0 until MAX_DISPATCH_PASSES) {
+            var progress = false
+            for (entry in candidates) {
+                if (entry.id in attempted) continue
 
-            // 2) Resolución de referencias locales → remotas.
-            val resolved = resolveReferences(entry, org.id)
-            if (resolved == null) {
-                markBlockedOnce(entry.id, "dependencia pendiente: referencia sin id remoto")
-                blocked++
-                continue
-            }
-
-            // 3) Entrega.
-            when (val outcome = sender.send(resolved, org.id, token)) {
-                is SendOutcome.Accepted -> {
-                    val mapping = outcome.resourceId?.let { remote ->
-                        val type = entry.resourceEntityType
-                        val local = entry.resourceLocalId
-                        if (type != null && local != null && entry.organizationId != null) {
-                            RemoteIdMapping(type, local, entry.organizationId, remote)
-                        } else null
+                // 1) Dependencias declaradas al encolar (ADR-017).
+                //    Un padre DISCARDED es dependencia irresoluble (ADR-021):
+                //    el hijo no se envía; la cascada de descarte lo retira.
+                val unmet = entry.dependsOnKeys.firstNotNullOfOrNull { key ->
+                    outbox.findByIdempotencyKey(key)
+                        ?.takeIf { it.status != OutboxStatus.SENT }
+                        ?.let { key }
+                }
+                if (unmet != null) {
+                    val parent = outbox.findByIdempotencyKey(unmet)
+                    val reason = if (parent?.status == OutboxStatus.DISCARDED) {
+                        "dependencia descartada: $unmet"
+                    } else {
+                        "dependencia pendiente: $unmet"
                     }
-                    outbox.markSent(entry.id, mapping)
-                    sent++
+                    markBlockedOnce(entry.id, reason)
+                    blockedIds += entry.id
+                    continue
                 }
-                is SendOutcome.Permanent -> {
-                    outbox.markFailed(entry.id, outcome.detail)
-                    failed++
+
+                // 2) Resolución de referencias locales → remotas.
+                val resolved = resolveReferences(entry, org.id)
+                if (resolved == null) {
+                    markBlockedOnce(entry.id, "dependencia pendiente: referencia sin id remoto")
+                    blockedIds += entry.id
+                    continue
                 }
-                is SendOutcome.Transient -> {
-                    outbox.markRetry(entry.id, entry.attempts + 1, outcome.detail)
-                    retried++
+
+                // 3) Entrega.
+                when (val outcome = sender.send(resolved, org.id, token)) {
+                    is SendOutcome.Accepted -> {
+                        val mapping = outcome.resourceId?.let { remote ->
+                            val type = entry.resourceEntityType
+                            val local = entry.resourceLocalId
+                            if (type != null && local != null && entry.organizationId != null) {
+                                RemoteIdMapping(type, local, entry.organizationId, remote)
+                            } else null
+                        }
+                        outbox.markSent(entry.id, mapping)
+                        attempted += entry.id
+                        blockedIds -= entry.id
+                        sent++
+                        progress = true
+                    }
+                    is SendOutcome.Permanent -> {
+                        outbox.markFailed(entry.id, outcome.detail)
+                        attempted += entry.id
+                        blockedIds -= entry.id
+                        failed++
+                        progress = true
+                    }
+                    is SendOutcome.Transient -> {
+                        outbox.markRetry(entry.id, entry.attempts + 1, outcome.detail)
+                        attempted += entry.id
+                        blockedIds -= entry.id
+                        retried++
+                        progress = true
+                    }
                 }
             }
+            // Sin envíos/fallos/reintentos en el pase no hay progreso
+            // posible: las entradas BLOCKED restantes esperan al padre.
+            if (!progress) break@passes
         }
-        return DispatchReport(sent, failed, retried, blocked, null)
+        return DispatchReport(sent, failed, retried, blockedIds.size, null)
     }
 
     private suspend fun markBlockedOnce(id: String, reason: String) {
@@ -194,5 +248,10 @@ class CommandDispatcher(
             }
             else -> entry
         }
+    }
+
+    companion object {
+        /** Pases máximos de despacho por ciclo (cadena de dependencias). */
+        const val MAX_DISPATCH_PASSES = 16
     }
 }

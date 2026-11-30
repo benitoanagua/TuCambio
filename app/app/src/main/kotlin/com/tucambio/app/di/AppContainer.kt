@@ -22,6 +22,7 @@ import com.tucambio.app.data.local.MIGRATION_12_13
 import com.tucambio.app.data.local.MIGRATION_13_14
 import com.tucambio.app.data.local.MIGRATION_14_15
 import com.tucambio.app.data.local.MIGRATION_15_16
+import com.tucambio.app.data.local.MIGRATION_16_17
 import com.tucambio.app.data.remote.SupabaseSyncGateway
 import com.tucambio.app.data.repository.*
 import com.tucambio.app.domain.repository.*
@@ -36,7 +37,7 @@ class AppContainer(context: Context) {
         context.applicationContext,
         TuCambioDatabase::class.java,
         "tucambio.db",
-    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
+    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
         .addCallback(AUDIT_IMMUTABILITY_CALLBACK)
         .build()
 
@@ -172,6 +173,15 @@ class AppContainer(context: Context) {
         enabled = {
             supabaseSyncGateway?.configured == true && authPort.remoteAuthAvailable
         },
+        audit = auditRepository,
+        // ADR-019: backfill inicial una sola vez por organización
+        // verificada; "Re-escanear datos locales" lo repite a demanda.
+        beforeDispatch = { orgId, profile ->
+            if (syncStatusStore.backfillDoneAt(orgId) == null) {
+                syncBackfill.run(orgId, profile.id)
+                syncStatusStore.markBackfillDone(orgId)
+            }
+        },
     )
 
     /** Motivo de inactividad de la sincronización (null = disponible); compartido por UI y casos de uso. */
@@ -182,6 +192,12 @@ class AppContainer(context: Context) {
         else -> null
     }
 
+    /** ADR-019: backfill idempotente de datos preexistentes por organización. */
+    val syncBackfill = SyncBackfill(
+        outboxRepository, catalogRepository, rateRepository,
+        operationRepository, movementRepository,
+    )
+
     /** ADR-018: último DispatchReport para la pantalla de sincronización. */
     val syncStatusStore = SyncStatusStore(appContext)
 
@@ -190,6 +206,8 @@ class AppContainer(context: Context) {
         outboxRepository, auditRepository, syncStatusStore,
         enqueueSyncNow = { CommandSyncScheduler.runNow(appContext) },
         unavailableReason = ::syncUnavailableReason,
+        runBackfill = { orgId, profileId -> syncBackfill.run(orgId, profileId) },
+        activeOrganizationId = { organizationRepository.activeOrganizationId(it) },
     )
 
     /**

@@ -273,7 +273,20 @@ class OperationUseCases(
             estimatedTargetAmount = estimate,
             updatedAt = System.currentTimeMillis(),
         )
-        operations.upsertOperation(updated)
+        txRunner {
+            // ADR-022: si el create-operation ya está encolado, el payload
+            // debe reflejar la edición; si ya pudo llegar al servidor la
+            // edición se rechaza (el servidor es la autoridad).
+            if (outbox?.replacePayloadIfUnsent(SyncPayloads.createOperation(updated)) ==
+                PayloadEditResult.LOCKED
+            ) {
+                throw IllegalStateException(
+                    "La operación ya fue enviada al servidor: " +
+                        "el servidor es la autoridad sobre este hecho"
+                )
+            }
+            operations.upsertOperation(updated)
+        }
         audit.audit("Operation", op.id, "OPERATION_DRAFT_UPDATED", actor,
             "amount=${requestedAmount.toPlainString()} ${requestedAmount.currencyCode}")
         return operations.operation(op.id) ?: updated

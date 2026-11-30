@@ -165,7 +165,19 @@ class MovementUseCases(
             counterpartyName = counterpartyName?.takeIf { it.isNotBlank() } ?: movement.counterpartyName,
             counterpartyId = counterpartyId ?: movement.counterpartyId,
         )
-        movements.upsertMovement(updated)
+        txRunner {
+            // ADR-022: misma regla que en operaciones — el payload
+            // create-movement solo se reemplaza si nunca pudo enviarse.
+            if (outbox?.replacePayloadIfUnsent(SyncPayloads.createMovement(updated)) ==
+                PayloadEditResult.LOCKED
+            ) {
+                throw IllegalStateException(
+                    "El movimiento ya fue enviado al servidor: " +
+                        "el servidor es la autoridad sobre este hecho"
+                )
+            }
+            movements.upsertMovement(updated)
+        }
         audit.audit("Movement", movementId, "MOVEMENT_DECLARATION_EDITED", actor,
             "amount=${amount.toPlainString()} ${amount.currencyCode} effectiveAt=${effectiveAt} zone=${effectiveZone ?: "-"}")
         return updated

@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.tucambio.app.application.DispatchReport
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.syncStatusDataStore by preferencesDataStore(name = "sync_status")
@@ -53,6 +54,20 @@ class SyncStatusStore(context: Context) {
             at = at,
         )
     }
+
+    /**
+     * ADR-019: marca del backfill inicial por organización. El dispatcher
+     * lo ejecuta una sola vez por org verificada; "Re-escanear datos
+     * locales" lo vuelve a ejecutar manualmente (es idempotente).
+     */
+    suspend fun markBackfillDone(organizationId: String) {
+        store.edit { prefs ->
+            prefs[longPreferencesKey("backfill_done_$organizationId")] = System.currentTimeMillis()
+        }
+    }
+
+    suspend fun backfillDoneAt(organizationId: String): Long? =
+        store.data.first()[longPreferencesKey("backfill_done_$organizationId")]
 
     private companion object {
         val K_DISPATCHED = intPreferencesKey("last_dispatched")

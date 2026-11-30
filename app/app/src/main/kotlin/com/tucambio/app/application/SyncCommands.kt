@@ -3,6 +3,7 @@ package com.tucambio.app.application
 import com.tucambio.app.domain.model.*
 import com.tucambio.app.domain.repository.OrganizationRepository
 import com.tucambio.app.domain.repository.OutboxRepository
+import com.tucambio.app.domain.repository.PayloadEditResult
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -195,7 +196,17 @@ class OutboxRecorder(
                 dependsOnKeys = command.dependsOnKeys,
                 resourceEntityType = command.resourceEntityType,
                 resourceLocalId = command.resourceLocalId,
+                actorProfileId = actor.id,
             )
         )
     }
+
+    /**
+     * ADR-022: si ya existe una entrada para la clave del comando, intenta
+     * reemplazar su payload solo cuando nunca pudo llegar al servidor.
+     * Devuelve el resultado para que el caso de uso decida si la edición
+     * local procede o se rechaza.
+     */
+    suspend fun replacePayloadIfUnsent(command: SyncCommand): PayloadEditResult =
+        outbox.editPayloadIfUnsent(command.idempotencyKey, command.payloadJson)
 }
