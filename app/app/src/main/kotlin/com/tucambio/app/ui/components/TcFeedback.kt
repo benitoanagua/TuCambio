@@ -18,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.tucambio.app.ui.theme.*
+import androidx.compose.ui.res.stringResource
+import com.tucambio.app.R
 
 @Composable
 fun TcLoading(
@@ -58,7 +60,7 @@ fun TcErrorState(
     ) {
         Icon(
             Icons.Filled.Warning,
-            contentDescription = "Error",
+            contentDescription = stringResource(R.string.error),
             tint = TcColor.Error,
             modifier = Modifier.size(TcIcons.XxL),
         )
@@ -71,7 +73,7 @@ fun TcErrorState(
         if (onRetry != null) {
             Box(modifier = Modifier.padding(top = TcSpacing.LG)) {
                 TcPrimaryButton(onClick = onRetry) {
-                    Text("Reintentar", style = TcTypography.LabelLarge)
+                    Text(stringResource(R.string.reintentar), style = TcTypography.LabelLarge)
                 }
             }
         }
@@ -117,3 +119,4 @@ fun TcConfirmationDialog(
         },
     )
 }
+

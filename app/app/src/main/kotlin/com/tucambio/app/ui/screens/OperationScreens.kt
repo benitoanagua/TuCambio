@@ -23,14 +23,10 @@ import com.tucambio.app.ui.components.*
 import com.tucambio.app.ui.layout.*
 import com.tucambio.app.ui.theme.*
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import com.tucambio.app.R
 
 // ── Lista de operaciones ─────────────────────────────────────────────
-
-@Deprecated("Usar TcOperationCard (COMPONENTS.md §3)")
-@Composable
-fun OperationRow(op: Operation, onClick: () -> Unit) {
-    TcOperationCard(op, onClick = onClick)
-}
 
 @Composable
 fun OperationsScreen(vm: AppViewModel, onOpen: (String) -> Unit, onCreate: () -> Unit) {
@@ -47,7 +43,7 @@ fun OperationsScreen(vm: AppViewModel, onOpen: (String) -> Unit, onCreate: () ->
     Scaffold(
         floatingActionButton = {
             if (me?.can(Capability.OPERAR) == true) {
-                FloatingActionButton(onClick = onCreate) { Icon(Icons.Default.Add, "Nueva operación") }
+                FloatingActionButton(onClick = onCreate) { Icon(Icons.Default.Add, stringResource(R.string.nueva_operacion)) }
             }
         },
     ) { padding ->
@@ -56,11 +52,11 @@ fun OperationsScreen(vm: AppViewModel, onOpen: (String) -> Unit, onCreate: () ->
             contentPadding = PaddingValues(vertical = TcSpacing.Space06),
             verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
         ) {
-            item { TcPageHeader("Operaciones") }
+            item { TcPageHeader(stringResource(R.string.operaciones)) }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
                     item {
-                        TcFilterChip(selected = filter == null, onClick = { filter = null }, label = "Todas")
+                        TcFilterChip(selected = filter == null, onClick = { filter = null }, label = stringResource(R.string.todas))
                     }
                     items(OperationStatus.entries) { s ->
                         TcFilterChip(
@@ -75,7 +71,7 @@ fun OperationsScreen(vm: AppViewModel, onOpen: (String) -> Unit, onCreate: () ->
                 item {
                     TcStatePanel(
                         state = TcContentState.Empty,
-                        title = "Sin operaciones",
+                        title = stringResource(R.string.sin_operaciones),
                         message = if (filter != null) "No hay operaciones en estado ${filter!!.label}." else "Todavía no hay operaciones.",
                     )
                 }
@@ -132,9 +128,9 @@ fun OperationCreateScreen(vm: AppViewModel, onDone: () -> Unit) {
         contentPadding = PaddingValues(vertical = TcSpacing.Space06),
         verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
     ) {
-        item { TcPageHeader("Nueva operación") }
+        item { TcPageHeader(stringResource(R.string.nueva_operacion)) }
         item {
-            TcSection(title = "Tipo") {
+            TcSection(title = stringResource(R.string.tipo)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
                     CommercialType.entries.forEach { t ->
                         TcFilterChip(selected = type == t, onClick = { type = t }, label = t.label)
@@ -143,7 +139,7 @@ fun OperationCreateScreen(vm: AppViewModel, onDone: () -> Unit) {
             }
         }
         item {
-            TcSection(title = "Par de monedas") {
+            TcSection(title = stringResource(R.string.par_de_monedas)) {
                 TcCard {
                     pairs.filter { it.enabled }.forEach { p ->
                         Row(
@@ -159,7 +155,7 @@ fun OperationCreateScreen(vm: AppViewModel, onDone: () -> Unit) {
             }
         }
         item {
-            TcSection(title = "Monto") {
+            TcSection(title = stringResource(R.string.monto)) {
                 TcCard {
                     TcTextField(
                         value = amount,
@@ -206,7 +202,7 @@ fun OperationCreateScreen(vm: AppViewModel, onDone: () -> Unit) {
                     onDone()
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Crear operación") }
+            ) { Text(stringResource(R.string.crear_operacion)) }
         }
     }
 }
@@ -292,15 +288,15 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
             }
         }
         item {
-            TcSection(title = "Detalle") {
+            TcSection(title = stringResource(R.string.detalle)) {
                 TcCard {
-                    TcKvRow("Tipo", op.type.label)
+                    TcKvRow(stringResource(R.string.tipo), op.type.label)
                     TcKvRow("Origen", "${op.sourceCurrencyCode} (${formatMoneyShort(op.requestedAmount)})")
-                    TcKvRow("Destino", op.targetCurrencyCode)
-                    op.estimatedTargetAmount?.let { TcKvRow("Estimación", formatMoneyShort(it)) }
-                    op.finalTargetAmount?.let { TcKvRow("Monto final", formatMoneyShort(it)) }
-                    op.appliedRateValue?.let { TcKvRow("Tasa aplicada", it.toPlainString()) }
-                    op.appliedRateAt?.let { TcKvRow("Tasa vigente desde", formatInstant(it)) }
+                    TcKvRow(stringResource(R.string.destino), op.targetCurrencyCode)
+                    op.estimatedTargetAmount?.let { TcKvRow(stringResource(R.string.estimacion), formatMoneyShort(it)) }
+                    op.finalTargetAmount?.let { TcKvRow(stringResource(R.string.monto_final), formatMoneyShort(it)) }
+                    op.appliedRateValue?.let { TcKvRow(stringResource(R.string.tasa_aplicada), it.toPlainString()) }
+                    op.appliedRateAt?.let { TcKvRow(stringResource(R.string.tasa_vigente_desde), formatInstant(it)) }
                     op.destinationSnapshot?.let { snap ->
                         val d = Destination.parseSnapshot(snap)
                         TcKvRow("Destino liquidación", "${d["label"]} — ${d["institution"]}")
@@ -318,26 +314,26 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                         // en la tarjeta de la operación.
                         val dName = destinations.firstOrNull { it.id == destId }?.label
                             ?: Destination.parseSnapshot(op.destinationSnapshot ?: "")["label"]
-                        TcSection(title = "Cuenta de terceros") {
+                        TcSection(title = stringResource(R.string.cuenta_de_terceros)) {
                             TcCard {
                                 TcKvRow("Destino", dName ?: "${destId.take(13)} (terceros)")
-                                op.thirdPartyDeclaredBy?.let { TcKvRow("Declarada por", it.take(13)) }
-                                op.thirdPartyDeclaredReason?.let { TcKvRow("Motivo", it) }
-                                op.thirdPartyApprovedBy?.let { TcKvRow("Aprobada por", it.take(13)) }
-                                op.thirdPartyRejectionReason?.let { TcKvRow("Rechazada", it) }
+                                op.thirdPartyDeclaredBy?.let { TcKvRow(stringResource(R.string.declarada_por), it.take(13)) }
+                                op.thirdPartyDeclaredReason?.let { TcKvRow(stringResource(R.string.motivo), it) }
+                                op.thirdPartyApprovedBy?.let { TcKvRow(stringResource(R.string.aprobada_por), it.take(13)) }
+                                op.thirdPartyRejectionReason?.let { TcKvRow(stringResource(R.string.rechazada), it) }
                                 when {
                                     op.thirdPartyApprovedBy != null ->
-                                        Text("Autorizada por OPERACIONES", style = TcType.Body01, color = TcColor.PrimaryAction)
+                                        Text(stringResource(R.string.autorizada_por_operaciones), style = TcType.Body01, color = TcColor.PrimaryAction)
                                     op.thirdPartyRejectionReason != null ->
-                                        Text("Rechazada: requiere nueva declaración", style = TcType.Body01, color = TcColor.Error)
+                                        Text(stringResource(R.string.rechazada_requiere_nueva_declaracion), style = TcType.Body01, color = TcColor.Error)
                                     op.thirdPartyDeclaredBy != null ->
-                                        Text("Pendiente de revisión por OPERACIONES", style = TcType.Body01, color = TcColor.TextSecondary)
+                                        Text(stringResource(R.string.pendiente_de_revision_por_operaciones), style = TcType.Body01, color = TcColor.TextSecondary)
                                 }
                             }
                         }
                     }
-                    op.rejectReason?.let { TcKvRow("Motivo rechazo", it) }
-                    op.cancelReason?.let { TcKvRow("Motivo cancelación", it) }
+                    op.rejectReason?.let { TcKvRow(stringResource(R.string.motivo_rechazo), it) }
+                    op.cancelReason?.let { TcKvRow(stringResource(R.string.motivo_cancelacion), it) }
                 }
             }
         }
@@ -346,7 +342,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
         // si la FSM las permite (OperationStatus.allowedTransitions) — la UI
         // no duplica la lógica, solo consulta canTransitionTo.
         item {
-            TcSection(title = "Acciones") {
+            TcSection(title = stringResource(R.string.acciones)) {
                 TcCard {
                     Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                         when {
@@ -354,32 +350,32 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                                 TcSecondaryButton(onClick = {
                                     draftAmount = op.requestedAmount.toPlainString()
                                     showEditDraft = true
-                                }) { Text("Editar borrador") }
+                                }) { Text(stringResource(R.string.editar_borrador)) }
                                 if (op.canTransitionTo(OperationStatus.PENDIENTE)) {
                                     TcPrimaryButton(onClick = { vm.run { opUC.submit(me, op.id, op.version) } }) {
-                                        Text("Enviar a pendiente")
+                                        Text(stringResource(R.string.enviar_a_pendiente))
                                     }
                                 }
                             }
                             op.status == OperationStatus.PENDIENTE -> {
-                                Text("Esperando movimiento de origen y verificación.", style = TcType.Body01, color = TcColor.TextSecondary)
+                                Text(stringResource(R.string.esperando_movimiento_de_origen_y_verificacion), style = TcType.Body01, color = TcColor.TextSecondary)
                             }
                             op.status == OperationStatus.EN_VERIFICACION && me.can(Capability.VERIFICAR) -> {
                                 if (op.canTransitionTo(OperationStatus.PENDIENTE_LIQUIDACION)) {
                                     TcPrimaryButton(onClick = { vm.run { opUC.approveForLiquidation(me, op.id, op.version) } }) {
-                                        Text("Aprobar para liquidación")
+                                        Text(stringResource(R.string.aprobar_para_liquidacion))
                                     }
                                 }
                                 TcTextField(
                                     value = reason,
                                     onValueChange = { reason = it },
-                                    label = "Motivo (para rechazar)",
+                                    label = stringResource(R.string.motivo_para_rechazar),
                                     singleLine = true,
                                 )
                                 if (op.canTransitionTo(OperationStatus.RECHAZADA)) {
                                     TcDangerButton(onClick = {
                                         vm.run { opUC.reject(me, op.id, reason.ifBlank { "Rechazado en revisión" }, op.version) }
-                                    }) { Text("Rechazar") }
+                                    }) { Text(stringResource(R.string.rechazar)) }
                                 }
                             }
                             op.status == OperationStatus.PENDIENTE_LIQUIDACION -> {
@@ -394,7 +390,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                                         destPickerForOwner = true
                                         showDestPicker = true
                                     }) {
-                                        Text(if (op.destinationId == null) "Confirmar destino de pago"
+                                        Text(if (op.destinationId == null) stringResource(R.string.confirmar_destino_de_pago)
                                             else "Cambiar destino de pago")
                                     }
                                     // D08: si el destino confirmado es de terceros y no
@@ -405,7 +401,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                                     if (payoutThirdParty && op.thirdPartyApprovedBy == null &&
                                         op.thirdPartyDeclaredBy == null) {
                                         TcSecondaryButton(onClick = { showThirdPartyDeclare = true }) {
-                                            Text("Declarar cuenta de terceros")
+                                            Text(stringResource(R.string.declarar_cuenta_de_terceros))
                                         }
                                     }
                                 }
@@ -417,28 +413,28 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                                             opUC.reviewThirdPartyDestination(me, op.id, approve = true,
                                                 expectedVersion = op.version)
                                         }
-                                    }) { Text("Aprobar cuenta de terceros") }
+                                    }) { Text(stringResource(R.string.aprobar_cuenta_de_terceros)) }
                                     TcSecondaryButton(onClick = {
                                         vm.run {
                                             opUC.reviewThirdPartyDestination(me, op.id, approve = false,
                                                 rejectionReason = reason.ifBlank { "Declaración no procedente" },
                                                 expectedVersion = op.version)
                                         }
-                                    }) { Text("Rechazar cuenta de terceros") }
+                                    }) { Text(stringResource(R.string.rechazar_cuenta_de_terceros)) }
                                 }
                                 if (me.can(Capability.LIQUIDAR) &&
                                     op.canTransitionTo(OperationStatus.EN_LIQUIDACION)) {
                                     TcSecondaryButton(onClick = {
                                         destPickerForOwner = false
                                         showDestPicker = true
-                                    }) { Text("Solicitar liquidación") }
+                                    }) { Text(stringResource(R.string.solicitar_liquidacion)) }
                                 }
                             }
                             op.status == OperationStatus.EN_LIQUIDACION -> {
                                 if (me.can(Capability.OPERAR) && op.ownerId == me.id &&
                                     op.canTransitionTo(OperationStatus.FINALIZADA)) {
                                     TcPrimaryButton(onClick = { vm.run { opUC.confirmReceipt(me, op.id, op.version) } }) {
-                                        Text("Confirmar recepción")
+                                        Text(stringResource(R.string.confirmar_recepcion))
                                     }
                                 }
                             }
@@ -446,7 +442,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                         if (!op.isTerminal && op.canTransitionTo(OperationStatus.CANCELADA) && me.can(Capability.OPERAR)) {
                             TcDangerButton(onClick = {
                                 vm.run { opUC.cancel(me, op.id, "Cancelada por el usuario", op.version) }
-                            }) { Text("Cancelar operación") }
+                            }) { Text(stringResource(R.string.cancelar_operacion)) }
                         }
                     }
                 }
@@ -460,7 +456,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                 AlertDialog(
                     onDismissRequest = { showEditDraft = false },
                     containerColor = TcColor.SuperficiePrimaria,
-                    title = { Text("Editar borrador", style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
+                    title = { Text(stringResource(R.string.editar_borrador), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
                     text = {
                         TcTextField(
                             value = draftAmount,
@@ -477,9 +473,9 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                                 vm.run { opUC.updateDraft(me, op.id, m, op.version) }
                             }
                             showEditDraft = false
-                        }) { Text("Guardar") }
+                        }) { Text(stringResource(R.string.guardar)) }
                     },
-                    dismissButton = { TcTextButton(onClick = { showEditDraft = false }) { Text("Cancelar") } },
+                    dismissButton = { TcTextButton(onClick = { showEditDraft = false }) { Text(stringResource(R.string.cancelar)) } },
                 )
             }
         }
@@ -489,7 +485,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                 AlertDialog(
                     onDismissRequest = { showDestPicker = false },
                     containerColor = TcColor.SuperficiePrimaria,
-                    title = { Text("Seleccionar destino", style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
+                    title = { Text(stringResource(R.string.seleccionar_destino), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
                     text = {
                         Column {
                             destinations.forEach { d ->
@@ -514,7 +510,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                         }
                     },
                     confirmButton = {},
-                    dismissButton = { TcTextButton(onClick = { showDestPicker = false }) { Text("Cerrar") } },
+                    dismissButton = { TcTextButton(onClick = { showDestPicker = false }) { Text(stringResource(R.string.cerrar)) } },
                 )
             }
         }
@@ -524,18 +520,18 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                 AlertDialog(
                     onDismissRequest = { showThirdPartyDeclare = false },
                     containerColor = TcColor.SuperficiePrimaria,
-                    title = { Text("Declarar cuenta de terceros", style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
+                    title = { Text(stringResource(R.string.declarar_cuenta_de_terceros), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                             Text(
-                                "El pago se dirige a una cuenta de un tercero. Declara el motivo; OPERACIONES debe aprobarla antes de liquidar.",
+                                stringResource(R.string.el_pago_se_dirige_a_una_cuenta_de_un_tercero_dec),
                                 style = TcType.Body01,
                                 color = TcColor.TextSecondary,
                             )
                             TcTextField(
                                 value = thirdPartyReason,
                                 onValueChange = { thirdPartyReason = it },
-                                label = "Motivo de la declaración",
+                                label = stringResource(R.string.motivo_de_la_declaracion),
                             )
                         }
                     },
@@ -550,9 +546,9 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                                 thirdPartyReason = ""
                                 showThirdPartyDeclare = false
                             },
-                        ) { Text("Declarar") }
+                        ) { Text(stringResource(R.string.declarar)) }
                     },
-                    dismissButton = { TcTextButton(onClick = { showThirdPartyDeclare = false }) { Text("Cancelar") } },
+                    dismissButton = { TcTextButton(onClick = { showThirdPartyDeclare = false }) { Text(stringResource(R.string.cancelar)) } },
                 )
             }
         }
@@ -561,7 +557,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
             TcSection(title = "Movimientos (${opMovements.size})") {
                 TcCard {
                     if (opMovements.isEmpty()) {
-                        Text("Sin movimientos asociados", style = TcType.Body01, color = TcColor.TextSecondary)
+                        Text(stringResource(R.string.sin_movimientos_asociados), style = TcType.Body01, color = TcColor.TextSecondary)
                     }
                     opMovements.forEach { m ->
                         Row(
@@ -601,7 +597,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                         if (me.can(Capability.OPERAR)) {
                             TcSecondaryButton(onClick = {
                                 evidencePicker.launch(arrayOf("image/*", "application/pdf"))
-                            }) { Text("Adjuntar comprobante") }
+                            }) { Text(stringResource(R.string.adjuntar_comprobante)) }
                         }
                     }
                 }
@@ -610,7 +606,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
 
         if (opIncidences.isNotEmpty()) {
             item {
-                TcSection(title = "Incidencias") {
+                TcSection(title = stringResource(R.string.incidencias)) {
                     TcCard {
                         opIncidences.forEach { inc ->
                             Text("• ${inc.type.label}: ${inc.description} (${inc.status.label})",
@@ -626,7 +622,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                 TcCard {
                     Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                         if (pendingInfo) {
-                            Text("Hay una solicitud de información pendiente.",
+                            Text(stringResource(R.string.hay_una_solicitud_de_informacion_pendiente),
                                 style = TcType.Label01,
                                 color = TcColor.Info)
                         }
@@ -649,13 +645,13 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                                 }
                             }
                             TcTextField(noteBody, { noteBody = it },
-                                label = "Agregar nota")
+                                label = stringResource(R.string.agregar_nota))
                             TcSecondaryButton(enabled = noteBody.isNotBlank(), onClick = {
                                 scope.launch {
                                     vm.noteUC.addNote(me, op.id, noteKind, noteBody)
                                     noteBody = ""
                                 }
-                            }) { Text("Agregar") }
+                            }) { Text(stringResource(R.string.agregar)) }
                         }
                     }
                 }
@@ -675,3 +671,4 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
         }
     }
 }
+

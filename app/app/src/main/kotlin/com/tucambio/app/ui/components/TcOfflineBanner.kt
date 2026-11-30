@@ -13,6 +13,8 @@ import com.tucambio.app.ui.theme.TcColor
 import com.tucambio.app.ui.theme.TcIcons
 import com.tucambio.app.ui.theme.TcSpacing
 import com.tucambio.app.ui.theme.TcTypography
+import androidx.compose.ui.res.stringResource
+import com.tucambio.app.R
 
 object TcOfflineBannerTestTags {
     const val BANNER = "tp_offline_banner"
@@ -44,7 +46,7 @@ fun TcOfflineBanner(
             )
             Column {
                 Text(
-                    text = "Sin conexión",
+                    text = stringResource(R.string.sin_conexion),
                     style = TcTypography.LabelLarge,
                     color = TcColor.TextPrimary,
                 )
@@ -57,3 +59,4 @@ fun TcOfflineBanner(
         }
     }
 }
+

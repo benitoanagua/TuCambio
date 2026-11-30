@@ -20,6 +20,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.VisualTransformation
 import com.tucambio.app.ui.theme.*
+import androidx.compose.ui.res.stringResource
+import com.tucambio.app.R
 
 enum class ValidationState { NEUTRAL, LOADING, VALID, INVALID }
 
@@ -60,13 +62,13 @@ fun TcTextField(
                     )
                     ValidationState.VALID -> Icon(
                         Icons.Filled.Check,
-                        contentDescription = "Válido",
+                        contentDescription = stringResource(R.string.valido),
                         tint = TcColor.PrimaryAction,
                         modifier = Modifier.size(TcIcons.Md),
                     )
                     ValidationState.INVALID -> Icon(
                         Icons.Filled.Error,
-                        contentDescription = "Inválido",
+                        contentDescription = stringResource(R.string.invalido),
                         tint = TcColor.Error,
                         modifier = Modifier.size(TcIcons.Md),
                     )
@@ -113,3 +115,4 @@ fun TcTextField(
         ),
     )
 }
+

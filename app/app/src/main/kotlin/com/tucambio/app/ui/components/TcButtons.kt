@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import com.tucambio.app.ui.theme.*
+import androidx.compose.ui.res.stringResource
+import com.tucambio.app.R
 
 @Composable
 fun TcPrimaryButton(
@@ -186,3 +188,4 @@ fun TcTextButton(
         ProvideTextStyle(TcTypography.LabelLarge) { content() }
     }
 }
+

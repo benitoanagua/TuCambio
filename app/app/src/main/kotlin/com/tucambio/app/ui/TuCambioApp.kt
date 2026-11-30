@@ -9,6 +9,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -20,7 +21,7 @@ import com.tucambio.app.ui.theme.TcTheme
 import com.tucambio.app.ui.screens.*
 import kotlinx.coroutines.launch
 
-private data class NavItem(val route: String, val label: String, val icon: ImageVector)
+private data class NavItem(@androidx.annotation.StringRes val label: Int, val route: String, val icon: ImageVector)
 
 private val navIcons = mapOf(
     "home" to Icons.Default.Home,
@@ -88,7 +89,7 @@ fun TuCambioApp(container: com.tucambio.app.di.AppContainer,
         // Fase 3 (UX.md §4): la barra inferior solo muestra destinos que el
         // perfil puede ver; «Más» siempre está disponible.
         val navItems = NavGraph.visibleBottomBar(me).map { route ->
-            NavItem(route, NavGraph.labels.getValue(route), navIcons.getValue(route))
+            NavItem(NavGraph.labels.getValue(route), route, navIcons.getValue(route))
         }
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -109,8 +110,8 @@ fun TuCambioApp(container: com.tucambio.app.di.AppContainer,
                                     restoreState = true
                                 }
                             },
-                            icon = { Icon(item.icon, contentDescription = item.label) },
-                            label = { Text(item.label) },
+                            icon = { Icon(item.icon, contentDescription = stringResource(item.label)) },
+                            label = { Text(stringResource(item.label)) },
                         )
                     }
                 }

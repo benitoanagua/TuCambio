@@ -154,7 +154,7 @@ Rutas abreviadas en este documento:
 | G-REP-02 | Reportes | RESUELTO Y VALIDADO (PR-24) | P3 | PR-24 | Panel por rol en Home; matriz de capacidades en `FlowTest` |
 | G-AUX-01 | Auxiliares | RESUELTO Y VALIDADO (PR-25) | P3 | PR-25 | Canal + permiso runtime + PendingIntent; `DeepLinkTest` |
 | G-AUX-02 | Auxiliares | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P3 | PR-27 | Widgets de cotización |
-| G-AUX-03 | Auxiliares | RESUELTO Y VALIDADO (PR-28) | P3 | PR-28 | Headings semánticos y chips sin acción falsa; pendiente solo validación TalkBack en dispositivo |
+| G-AUX-03 | Auxiliares | RESUELTO Y VALIDADO (PR-28) | P3 | PR-28 | Headings semánticos y chips sin acción falsa; checklist TalkBack en ACCESSIBILITY.md §15; pendiente solo validación en dispositivo |
 | G-AUX-04 | Auxiliares | RESUELTO Y VALIDADO (PR-28) | P3 | PR-28 | `LocalErrorLog` rotativo; `LocalErrorLogTest` |
 | G-AUX-05 | Auxiliares | RESUELTO Y VALIDADO (PR-25) | P3 | PR-25 | `DeepLinkTest` cubre parseo y navegación |
 | G-AUX-06 | Auxiliares | RESUELTO Y VALIDADO (D12/ADR-012; PR-29) | P3 | PR-29 | `OcrSuggestions` on-device: monto/fecha/referencia/institución como sugerencias editables, nunca auto-confirman; `OcrSuggestionsTest` |
@@ -1107,7 +1107,7 @@ Rutas abreviadas en este documento:
 | Flujo origen | F-AUX-06 |
 | Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `ACCESSIBILITY.md` |
-| Evidencia destino | `StatusChip` sin acción falsa (Surface+Text), títulos de sección como headings semánticos, `contentDescription` en iconos e imágenes; pendiente validación TalkBack en dispositivo |
+| Evidencia destino | `StatusChip` sin acción falsa (Surface+Text), títulos de sección como headings semánticos, `contentDescription` en iconos e imágenes; pendiente validación TalkBack en dispositivo; checklist reproducible en `docs/design-system/ACCESSIBILITY.md` §15 |
 | Comportamiento faltante | Validación TalkBack en dispositivo real |
 | Impacto | Barrera de uso |
 | Prioridad | P3 |

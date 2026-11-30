@@ -16,6 +16,8 @@ import com.tucambio.app.ui.*
 import com.tucambio.app.ui.components.*
 import com.tucambio.app.ui.layout.*
 import com.tucambio.app.ui.theme.*
+import androidx.compose.ui.res.stringResource
+import com.tucambio.app.R
 
 // ── Selección de perfil con PIN local (G-IDP-01; libre solo en debug) ──
 
@@ -35,9 +37,9 @@ fun ProfileSelectScreen(vm: AppViewModel) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
         ) {
-            Text("TuCambio", style = TcType.Heading05, color = TcColor.TextPrimary)
+            Text(stringResource(R.string.app_name), style = TcType.Heading05, color = TcColor.TextPrimary)
             Text(
-                "Inicia sesión con tu perfil local",
+                stringResource(R.string.inicia_sesion_con_tu_perfil_local),
                 style = TcType.Body01,
                 color = TcColor.TextSecondary,
             )
@@ -73,12 +75,12 @@ fun ProfileSelectScreen(vm: AppViewModel) {
                     TcTextField(
                         value = pin,
                         onValueChange = { pin = it.filter(Char::isDigit).take(8) },
-                        label = "PIN local",
+                        label = stringResource(R.string.pin_local),
                         singleLine = true,
                     )
                     if (com.tucambio.app.BuildConfig.DEBUG) {
                         Text(
-                            "Debug: puedes dejar el PIN vacío para seleccionar libremente.",
+                            stringResource(R.string.debug_puedes_dejar_el_pin_vacio_para_seleccionar),
                             style = TcTypography.LabelSmall,
                             color = TcColor.TextSecondary,
                         )
@@ -89,10 +91,10 @@ fun ProfileSelectScreen(vm: AppViewModel) {
                 TcPrimaryButton(onClick = {
                     vm.selectProfile(p, pin.ifBlank { null })
                     pinTarget = null
-                }) { Text("Entrar") }
+                }) { Text(stringResource(R.string.entrar)) }
             },
             dismissButton = {
-                TcTextButton(onClick = { pinTarget = null }) { Text("Cancelar") }
+                TcTextButton(onClick = { pinTarget = null }) { Text(stringResource(R.string.cancelar)) }
             },
         )
     }
@@ -130,15 +132,15 @@ fun HomeScreen(vm: AppViewModel) {
                     Text(me.role.label, style = TcType.Body01, color = TcColor.TextSecondary)
                 }
                 IconButton(onClick = { vm.logout() }) {
-                    Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Cerrar sesión local")
+                    Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = stringResource(R.string.cerrar_sesion_local))
                 }
             }
         }
         item {
-            TcSection(title = "Saldos de caja (movimientos confirmados)") {
+            TcSection(title = stringResource(R.string.saldos_de_caja_movimientos_confirmados)) {
                 TcCard {
                     if (balances.isEmpty()) {
-                        Text("Sin movimientos confirmados", style = TcType.Body01, color = TcColor.TextSecondary)
+                        Text(stringResource(R.string.sin_movimientos_confirmados), style = TcType.Body01, color = TcColor.TextSecondary)
                     }
                     balances.forEach { (code, value) ->
                         TcKvRow(code, value.stripTrailingZeros().toPlainString())
@@ -147,12 +149,12 @@ fun HomeScreen(vm: AppViewModel) {
             }
         }
         item {
-            TcSection(title = "Operación") {
+            TcSection(title = stringResource(R.string.operacion)) {
                 TcCard {
                     TcKvRow("Pendientes / en verificación", pendingOps.toString())
-                    TcKvRow("Incidencias abiertas", openInc.toString())
-                    TcKvRow("Movimientos sin asociar", unassoc.toString())
-                    TcKvRow("Notificaciones", notifications.count { !it.read }.toString())
+                    TcKvRow(stringResource(R.string.incidencias_abiertas), openInc.toString())
+                    TcKvRow(stringResource(R.string.movimientos_sin_asociar), unassoc.toString())
+                    TcKvRow(stringResource(R.string.notificaciones), notifications.count { !it.read }.toString())
                 }
             }
         }
@@ -162,22 +164,22 @@ fun HomeScreen(vm: AppViewModel) {
                 TcCard {
                     when (me.role) {
                         Role.SOCIO -> {
-                            TcKvRow("Mis operaciones pendientes", pendingOps.toString())
-                            TcKvRow("Mis operaciones finalizadas", finalizadas.toString())
+                            TcKvRow(stringResource(R.string.mis_operaciones_pendientes), pendingOps.toString())
+                            TcKvRow(stringResource(R.string.mis_operaciones_finalizadas), finalizadas.toString())
                         }
                         Role.OPERACIONES -> {
-                            TcKvRow("Ops por verificar", pendingOps.toString())
-                            TcKvRow("Movimientos declarados", declaredMovs.toString())
-                            TcKvRow("Movimientos sin asociar", unassoc.toString())
+                            TcKvRow(stringResource(R.string.ops_por_verificar), pendingOps.toString())
+                            TcKvRow(stringResource(R.string.movimientos_declarados), declaredMovs.toString())
+                            TcKvRow(stringResource(R.string.movimientos_sin_asociar), unassoc.toString())
                         }
                         Role.TASAS -> {
-                            TcKvRow("Tasas vigentes", "ver pestaña Tasas")
-                            TcKvRow("Operaciones en curso", pendingOps.toString())
+                            TcKvRow(stringResource(R.string.tasas_vigentes), stringResource(R.string.ver_pestana_tasas))
+                            TcKvRow(stringResource(R.string.operaciones_en_curso), pendingOps.toString())
                         }
                         Role.ADMIN -> {
-                            TcKvRow("Incidencias abiertas", openInc.toString())
-                            TcKvRow("Movimientos sin asociar", unassoc.toString())
-                            TcKvRow("Notificaciones", notifications.count { !it.read }.toString())
+                            TcKvRow(stringResource(R.string.incidencias_abiertas), openInc.toString())
+                            TcKvRow(stringResource(R.string.movimientos_sin_asociar), unassoc.toString())
+                            TcKvRow(stringResource(R.string.notificaciones), notifications.count { !it.read }.toString())
                         }
                     }
                 }
@@ -185,10 +187,10 @@ fun HomeScreen(vm: AppViewModel) {
         }
         if (me.can(Capability.VERIFICAR) || me.can(Capability.OPERAR)) {
             item {
-                TcSection(title = "Acceso rápido") {
+                TcSection(title = stringResource(R.string.acceso_rapido)) {
                     TcCard {
                         Text(
-                            "Operaciones, movimientos, tasas, liquidaciones y caja están en la barra inferior.",
+                            stringResource(R.string.operaciones_movimientos_tasas_liquidaciones_y_ca),
                             style = TcType.Body01,
                             color = TcColor.TextSecondary,
                         )
@@ -218,25 +220,25 @@ fun MoreScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03),
     ) {
         item {
-            TcSection(title = "Identidad y acceso") {
+            TcSection(title = stringResource(R.string.identidad_y_acceso)) {
                 TcCard {
                     Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
-                        Text("PIN local: acceso disponible sin conexión.", style = TcType.Body01, color = TcColor.TextSecondary)
+                        Text(stringResource(R.string.pin_local_acceso_disponible_sin_conexion), style = TcType.Body01, color = TcColor.TextSecondary)
                         if (linkedRemoteId != null) {
-                            Text("Identidad Supabase vinculada", style = TcType.Body01, color = TcColor.TextPrimary)
+                            Text(stringResource(R.string.identidad_supabase_vinculada), style = TcType.Body01, color = TcColor.TextPrimary)
                             Text(linkedRemoteId!!, style = TcType.Label01, color = TcColor.TextSecondary)
                         } else if (vm.container.authPort.remoteAuthAvailable) {
                             Text(
-                                "La cuenta remota no reemplaza el PIN local ni concede permisos de tenant.",
+                                stringResource(R.string.la_cuenta_remota_no_reemplaza_el_pin_local_ni_co),
                                 style = TcType.Body01,
                                 color = TcColor.TextSecondary,
                             )
                             TcSecondaryButton(onClick = { showRemoteLink = true }) {
-                                Text("Vincular cuenta Supabase")
+                                Text(stringResource(R.string.vincular_cuenta_supabase))
                             }
                         } else {
                             Text(
-                                "Supabase Auth no está configurado en esta compilación. El acceso local sigue disponible.",
+                                stringResource(R.string.supabase_auth_no_esta_configurado_en_esta_compil),
                                 style = TcType.Body01,
                                 color = TcColor.TextSecondary,
                             )
@@ -246,7 +248,7 @@ fun MoreScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
             }
         }
         item {
-            TcSection(title = "Apariencia") {
+            TcSection(title = stringResource(R.string.apariencia)) {
                 TcCard {
                     Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                         ThemeMode.entries.forEach { mode ->
@@ -266,7 +268,7 @@ fun MoreScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
         }
         items(items) { route ->
             TcCard(onClick = { onNavigate(route) }, modifier = Modifier.fillMaxWidth()) {
-                Text(NavGraph.labels.getValue(route), style = TcType.Heading02, color = TcColor.TextPrimary)
+                Text(stringResource(NavGraph.labels.getValue(route)), style = TcType.Heading02, color = TcColor.TextPrimary)
             }
         }
     }
@@ -276,20 +278,20 @@ fun MoreScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
             onDismissRequest = { showRemoteLink = false; remotePassword = "" },
             containerColor = TcColor.SuperficiePrimaria,
             title = {
-                Text("Vincular identidad Supabase", style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary)
+                Text(stringResource(R.string.vincular_identidad_supabase), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary)
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                     Text(
-                        "Inicia sesión con tu cuenta remota. Se vinculará solo el UUID autenticado al perfil local actual.",
+                        stringResource(R.string.inicia_sesion_con_tu_cuenta_remota_se_vinculara),
                         style = TcType.Body01,
                         color = TcColor.TextSecondary,
                     )
-                    TcTextField(value = remoteEmail, onValueChange = { remoteEmail = it }, label = "Email", singleLine = true)
+                    TcTextField(value = remoteEmail, onValueChange = { remoteEmail = it }, label = stringResource(R.string.email), singleLine = true)
                     TcTextField(
                         value = remotePassword,
                         onValueChange = { remotePassword = it },
-                        label = "Contraseña Supabase",
+                        label = stringResource(R.string.contrasena_supabase),
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                     )
@@ -303,10 +305,10 @@ fun MoreScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
                         showRemoteLink = false
                     },
                     enabled = remoteEmail.isNotBlank() && remotePassword.isNotBlank(),
-                ) { Text("Vincular") }
+                ) { Text(stringResource(R.string.vincular)) }
             },
             dismissButton = {
-                TcTextButton(onClick = { showRemoteLink = false; remotePassword = "" }) { Text("Cancelar") }
+                TcTextButton(onClick = { showRemoteLink = false; remotePassword = "" }) { Text(stringResource(R.string.cancelar)) }
             },
         )
     }
@@ -324,10 +326,10 @@ fun NotificationsScreen(vm: AppViewModel) {
     ) {
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Notificaciones", style = TcType.Heading03, color = TcColor.TextPrimary)
+                Text(stringResource(R.string.notificaciones), style = TcType.Heading03, color = TcColor.TextPrimary)
                 TcTextButton(onClick = {
                     vm.run { vm.notificationsRepo.markAllRead() }
-                }) { Text("Marcar leídas") }
+                }) { Text(stringResource(R.string.marcar_leidas)) }
             }
         }
         items(items) { n ->
@@ -338,7 +340,7 @@ fun NotificationsScreen(vm: AppViewModel) {
                     Text(formatInstant(n.createdAt), style = TcType.Label01, color = TcColor.TextSecondary)
                     if (!n.read) {
                         TcTextButton(onClick = { vm.run { vm.notificationsRepo.markRead(n.id) } }) {
-                            Text("Marcar leída")
+                            Text(stringResource(R.string.marcar_leida))
                         }
                     }
                 }
@@ -346,3 +348,4 @@ fun NotificationsScreen(vm: AppViewModel) {
         }
     }
 }
+

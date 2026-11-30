@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import com.tucambio.app.ui.theme.*
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.ui.res.stringResource
+import com.tucambio.app.R
 
 // TcStatusChip recibe un color crudo (Warning, Error, TextTertiary, etc.) y
 // lo usaba como texto sobre un tinte al 10-15% de sí mismo. Medido: eso
@@ -79,7 +81,7 @@ fun TcStatusChip(
                 ) {
                     Icon(
                         Icons.Filled.Close,
-                        contentDescription = "Cerrar",
+                        contentDescription = stringResource(R.string.cerrar),
                         modifier = Modifier.size(TcComponentTokens.StatusChip.IconSize),
                     )
                 }

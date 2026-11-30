@@ -34,6 +34,8 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.SimpleDateFormat
 import java.util.*
+import androidx.compose.ui.res.stringResource
+import com.tucambio.app.R
 
 // ── Liquidaciones ────────────────────────────────────────────────────
 
@@ -63,7 +65,7 @@ fun LiquidationsScreen(vm: AppViewModel) {
     val eligibleForPayout = operations.filter { it.status == OperationStatus.EN_LIQUIDACION }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()), verticalArrangement = Arrangement.spacedBy(TcSpacing.Space04)) {
-        item { Text("Liquidaciones", style = TcType.HeadingCompact02) }
+        item { Text(stringResource(R.string.liquidaciones), style = TcType.HeadingCompact02) }
 
         item {
             TcSection(title = "Pagos de destino (${payouts.size})") {
@@ -79,11 +81,11 @@ fun LiquidationsScreen(vm: AppViewModel) {
                                 style = TcType.Label01,
                                 color = TcColor.TextSecondary)
                         }
-                        Text(p.batchId?.let { "lote" } ?: "individual",
+                        Text(p.batchId?.let { stringResource(R.string.lote) } ?: stringResource(R.string.individual),
                             style = TcType.Label01)
                     }
                 }
-                if (payouts.isEmpty()) Text("Sin pagos registrados", style = TcType.Label01)
+                if (payouts.isEmpty()) Text(stringResource(R.string.sin_pagos_registrados), style = TcType.Label01)
             
                 }
             }
@@ -105,11 +107,11 @@ fun LiquidationsScreen(vm: AppViewModel) {
                             TcTextButton(onClick = {
                                 payoutOp = op
                                 payoutAmount = op.finalTargetAmount?.toPlainString() ?: ""
-                            }) { Text("Pagar") }
+                            }) { Text(stringResource(R.string.pagar)) }
                         }
                     }
                 }
-                if (eligibleForPayout.isEmpty()) Text("Ninguna operación en liquidación", style = TcType.Label01)
+                if (eligibleForPayout.isEmpty()) Text(stringResource(R.string.ninguna_operacion_en_liquidacion), style = TcType.Label01)
             
                 }
             }
@@ -141,13 +143,13 @@ fun LiquidationsScreen(vm: AppViewModel) {
                                 // Una clave por apertura del diálogo: los reintentos
                                 // del mismo envío reutilizan los pagos ya registrados.
                                 batchPayKey = "batchpay-${b.id}-${System.currentTimeMillis()}"
-                            }) { Text("Registrar pago único") }
+                            }) { Text(stringResource(R.string.registrar_pago_unico)) }
                         }
                     }
                 }
                 if (me.can(Capability.LIQUIDAR)) {
                     TcSecondaryButton(onClick = { showBatchCreate = true }, modifier = Modifier.padding(top = TcSpacing.Space02)) {
-                        Text("Crear lote con seleccionadas")
+                        Text(stringResource(R.string.crear_lote_con_seleccionadas))
                     }
                 }
             
@@ -161,7 +163,7 @@ fun LiquidationsScreen(vm: AppViewModel) {
         AlertDialog(
             onDismissRequest = { showBatchCreate = false },
             containerColor = TcColor.SuperficiePrimaria,
-            title = { Text("Crear lote") },
+            title = { Text(stringResource(R.string.crear_lote)) },
             text = {
                 Column {
                     operations.filter { it.status == OperationStatus.EN_LIQUIDACION }
@@ -186,9 +188,9 @@ fun LiquidationsScreen(vm: AppViewModel) {
                         selectedOps = emptySet()
                         showBatchCreate = false
                     },
-                ) { Text("Crear") }
+                ) { Text(stringResource(R.string.crear)) }
             },
-            dismissButton = { TcTextButton(onClick = { showBatchCreate = false }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { showBatchCreate = false }) { Text(stringResource(R.string.cancelar)) } },
         )
     }
 
@@ -202,9 +204,9 @@ fun LiquidationsScreen(vm: AppViewModel) {
                 Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                     Text("Monto final esperado: ${op.finalTargetAmount?.let { formatMoneyShort(it) } ?: "—"}",
                         style = TcType.Label01)
-                    TcTextField(payoutAmount, { payoutAmount = it }, label = "Monto", singleLine = true)
-                    TcTextField(payoutRef, { payoutRef = it }, label = "Referencia", singleLine = true)
-                    TcTextField(payoutInstitution, { payoutInstitution = it }, label = "Institución", singleLine = true)
+                    TcTextField(payoutAmount, { payoutAmount = it }, label = stringResource(R.string.monto), singleLine = true)
+                    TcTextField(payoutRef, { payoutRef = it }, label = stringResource(R.string.referencia), singleLine = true)
+                    TcTextField(payoutInstitution, { payoutInstitution = it }, label = stringResource(R.string.institucion), singleLine = true)
                 }
             },
             confirmButton = {
@@ -223,9 +225,9 @@ fun LiquidationsScreen(vm: AppViewModel) {
                         }
                         payoutOp = null
                     },
-                ) { Text("Registrar pago") }
+                ) { Text(stringResource(R.string.registrar_pago)) }
             },
-            dismissButton = { TcTextButton(onClick = { payoutOp = null }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { payoutOp = null }) { Text(stringResource(R.string.cancelar)) } },
         )
     }
 
@@ -238,20 +240,20 @@ fun LiquidationsScreen(vm: AppViewModel) {
         AlertDialog(
             onDismissRequest = { batchPaying = null },
             containerColor = TcColor.SuperficiePrimaria,
-            title = { Text("Pago externo del lote") },
+            title = { Text(stringResource(R.string.pago_externo_del_lote)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                     Text("Total esperado: ${expectedTotal?.let { formatMoneyShort(it) } ?: "—"}",
                         style = TcType.Label01)
-                    Text("El importe debe ser exactamente la suma de las operaciones del lote.",
+                    Text(stringResource(R.string.el_importe_debe_ser_exactamente_la_suma_de_las_o),
                         style = TcType.Label01,
                         color = TcColor.TextSecondary)
                     TcTextField(batchPayAmount, { batchPayAmount = it },
                         label = "Importe total ($batchCurrency)", singleLine = true)
                     TcTextField(batchPayRef, { batchPayRef = it },
-                        label = "Referencia del pago", singleLine = true)
+                        label = stringResource(R.string.referencia_del_pago), singleLine = true)
                     TcTextField(batchPayInstitution, { batchPayInstitution = it },
-                        label = "Institución", singleLine = true)
+                        label = stringResource(R.string.institucion), singleLine = true)
                 }
             },
             confirmButton = {
@@ -274,9 +276,9 @@ fun LiquidationsScreen(vm: AppViewModel) {
                         }
                         batchPaying = null
                     },
-                ) { Text("Registrar pago del lote") }
+                ) { Text(stringResource(R.string.registrar_pago_del_lote)) }
             },
-            dismissButton = { TcTextButton(onClick = { batchPaying = null }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { batchPaying = null }) { Text(stringResource(R.string.cancelar)) } },
         )
     }
 }
@@ -310,12 +312,12 @@ fun CajaScreen(vm: AppViewModel) {
     val currencies by vm.currencies.collectAsStateWithLifecycle()
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()), verticalArrangement = Arrangement.spacedBy(TcSpacing.Space04)) {
-        item { Text("Caja", style = TcType.HeadingCompact02) }
+        item { Text(stringResource(R.string.caja), style = TcType.HeadingCompact02) }
         item {
-            TcSection(title = "Saldos por moneda (confirmados)") {
+            TcSection(title = stringResource(R.string.saldos_por_moneda_confirmados)) {
                 TcCard {
 
-                if (balances.isEmpty()) Text("Sin movimientos confirmados", style = TcType.Label01)
+                if (balances.isEmpty()) Text(stringResource(R.string.sin_movimientos_confirmados), style = TcType.Label01)
                 balances.forEach { (code, v) ->
                     TcKvRow(code, v.setScale(8, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString())
                 }
@@ -326,11 +328,11 @@ fun CajaScreen(vm: AppViewModel) {
         item {
             // G-CAJ-01/04, PR-19/20: saldos informativos por contraparte y
             // moneda, derivados de movimientos — nunca editables.
-            TcSection(title = "Saldos por contraparte") {
+            TcSection(title = stringResource(R.string.saldos_por_contraparte)) {
                 TcCard {
 
                 if (cpSummary.isEmpty()) {
-                    Text("Sin movimientos clasificados por contraparte",
+                    Text(stringResource(R.string.sin_movimientos_clasificados_por_contraparte),
                         style = TcType.Label01)
                 }
                 cpSummary.forEach { s ->
@@ -351,14 +353,14 @@ fun CajaScreen(vm: AppViewModel) {
             }
         }
         item {
-            TcSection(title = "Acciones") {
+            TcSection(title = stringResource(R.string.acciones)) {
                 TcCard {
 
                 if (me.can(Capability.ADMINISTRAR)) {
-                    TcPrimaryButton(onClick = { showAdjustment = true }) { Text("Registrar ajuste") }
-                    TcSecondaryButton(onClick = { showClose = true }) { Text("Cerrar caja (snapshot)") }
+                    TcPrimaryButton(onClick = { showAdjustment = true }) { Text(stringResource(R.string.registrar_ajuste)) }
+                    TcSecondaryButton(onClick = { showClose = true }) { Text(stringResource(R.string.cerrar_caja_snapshot)) }
                 } else {
-                    Text("Solo administradores pueden ajustar o cerrar cajaUC.", style = TcType.Label01)
+                    Text(stringResource(R.string.solo_administradores_pueden_ajustar_o_cerrar_caj), style = TcType.Label01)
                 }
             
                 }
@@ -370,7 +372,7 @@ fun CajaScreen(vm: AppViewModel) {
                 TcCard {
 
                 if (unassociated.isEmpty()) {
-                    Text("Todos los movimientos están asociados", style = TcType.Label01)
+                    Text(stringResource(R.string.todos_los_movimientos_estan_asociados), style = TcType.Label01)
                 }
                 unassociated.take(20).forEach { m ->
                     Row(Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space01),
@@ -400,7 +402,7 @@ fun CajaScreen(vm: AppViewModel) {
                                 m.kind == MovementKind.AJUSTE &&
                                 m.status == MovementStatus.CONFIRMADO &&
                                 m.reference == null) {
-                                TcTextButton(onClick = { reverseTarget = m.id }) { Text("Revertir") }
+                                TcTextButton(onClick = { reverseTarget = m.id }) { Text(stringResource(R.string.revertir)) }
                             }
                         }
                     }
@@ -427,11 +429,11 @@ fun CajaScreen(vm: AppViewModel) {
                                 style = TcType.Label01,
                                 color = TcColor.Error)
                         } else if (me.can(Capability.ADMINISTRAR)) {
-                            TcTextButton(onClick = { reopenTarget = c.id }) { Text("Reabrir") }
+                            TcTextButton(onClick = { reopenTarget = c.id }) { Text(stringResource(R.string.reabrir)) }
                         }
                     }
                 }
-                if (closings.isEmpty()) Text("Sin cierres", style = TcType.Label01)
+                if (closings.isEmpty()) Text(stringResource(R.string.sin_cierres), style = TcType.Label01)
             
                 }
             }
@@ -444,13 +446,13 @@ fun CajaScreen(vm: AppViewModel) {
         AlertDialog(
             onDismissRequest = { showClose = false },
             containerColor = TcColor.SuperficiePrimaria,
-            title = { Text("Cerrar caja") },
+            title = { Text(stringResource(R.string.cerrar_caja)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                     TcTextField(note, { note = it },
-                        label = "Nota (opcional)", modifier = Modifier.fillMaxWidth())
+                        label = stringResource(R.string.nota_opcional), modifier = Modifier.fillMaxWidth())
                     TcTextField(forceReason, { forceReason = it },
-                        label = "Motivo para forzar con pendientes (opcional)",
+                        label = stringResource(R.string.motivo_para_forzar_con_pendientes_opcional),
                         modifier = Modifier.fillMaxWidth())
                 }
             },
@@ -463,12 +465,12 @@ fun CajaScreen(vm: AppViewModel) {
                     showClose = false
                 }
                 if (forceReason.isNotBlank()) {
-                    TcDangerButton(onClick = close) { Text("Cerrar forzado") }
+                    TcDangerButton(onClick = close) { Text(stringResource(R.string.cerrar_forzado)) }
                 } else {
-                    TcPrimaryButton(onClick = close) { Text("Cerrar") }
+                    TcPrimaryButton(onClick = close) { Text(stringResource(R.string.cerrar)) }
                 }
             },
-            dismissButton = { TcTextButton(onClick = { showClose = false }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { showClose = false }) { Text(stringResource(R.string.cancelar)) } },
         )
     }
 
@@ -477,18 +479,18 @@ fun CajaScreen(vm: AppViewModel) {
         AlertDialog(
             onDismissRequest = { reverseTarget = null },
             containerColor = TcColor.SuperficiePrimaria,
-            title = { Text("Revertir ajuste") },
+            title = { Text(stringResource(R.string.revertir_ajuste)) },
             text = {
                 TcTextField(reason, { reason = it },
-                    label = "Motivo de la reversión", modifier = Modifier.fillMaxWidth())
+                    label = stringResource(R.string.motivo_de_la_reversion), modifier = Modifier.fillMaxWidth())
             },
             confirmButton = {
                 TcTextButton(enabled = reason.isNotBlank(), onClick = {
                     vm.run { cajaUC.reverseAdjustment(me, id, reason) }
                     reverseTarget = null
-                }) { Text("Revertir") }
+                }) { Text(stringResource(R.string.revertir)) }
             },
-            dismissButton = { TcTextButton(onClick = { reverseTarget = null }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { reverseTarget = null }) { Text(stringResource(R.string.cancelar)) } },
         )
     }
 
@@ -497,18 +499,18 @@ fun CajaScreen(vm: AppViewModel) {
         AlertDialog(
             onDismissRequest = { reopenTarget = null },
             containerColor = TcColor.SuperficiePrimaria,
-            title = { Text("Reabrir cierre") },
+            title = { Text(stringResource(R.string.reabrir_cierre)) },
             text = {
                 TcTextField(reason, { reason = it },
-                    label = "Motivo de la reapertura", modifier = Modifier.fillMaxWidth())
+                    label = stringResource(R.string.motivo_de_la_reapertura), modifier = Modifier.fillMaxWidth())
             },
             confirmButton = {
                 TcTextButton(enabled = reason.isNotBlank(), onClick = {
                     vm.run { cajaUC.reopenCaja(me, id, reason) }
                     reopenTarget = null
-                }) { Text("Reabrir") }
+                }) { Text(stringResource(R.string.reabrir)) }
             },
-            dismissButton = { TcTextButton(onClick = { reopenTarget = null }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { reopenTarget = null }) { Text(stringResource(R.string.cancelar)) } },
         )
     }
 
@@ -516,7 +518,7 @@ fun CajaScreen(vm: AppViewModel) {
         AlertDialog(
             onDismissRequest = { showAdjustment = false },
             containerColor = TcColor.SuperficiePrimaria,
-            title = { Text("Ajuste contable") },
+            title = { Text(stringResource(R.string.ajuste_contable)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                     currencies.filter { it.enabled }.forEach { c ->
@@ -525,14 +527,14 @@ fun CajaScreen(vm: AppViewModel) {
                             Text(c.code)
                         }
                     }
-                    TcTextField(adjAmount, { adjAmount = it }, label = "Monto", singleLine = true)
+                    TcTextField(adjAmount, { adjAmount = it }, label = stringResource(R.string.monto), singleLine = true)
                     Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                         TcFilterChip(selected = adjDirection == MovementDirection.INGRESO,
-                            onClick = { adjDirection = MovementDirection.INGRESO }, label = "Ingreso")
+                            onClick = { adjDirection = MovementDirection.INGRESO }, label = stringResource(R.string.ingreso))
                         TcFilterChip(selected = adjDirection == MovementDirection.EGRESO,
-                            onClick = { adjDirection = MovementDirection.EGRESO }, label = "Egreso")
+                            onClick = { adjDirection = MovementDirection.EGRESO }, label = stringResource(R.string.egreso))
                     }
-                    TcTextField(adjReason, { adjReason = it }, label = "Motivo (obligatorio)")
+                    TcTextField(adjReason, { adjReason = it }, label = stringResource(R.string.motivo_obligatorio))
                 }
             },
             confirmButton = {
@@ -549,9 +551,9 @@ fun CajaScreen(vm: AppViewModel) {
                         }
                         showAdjustment = false
                     },
-                ) { Text("Registrar") }
+                ) { Text(stringResource(R.string.registrar)) }
             },
-            dismissButton = { TcTextButton(onClick = { showAdjustment = false }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { showAdjustment = false }) { Text(stringResource(R.string.cancelar)) } },
         )
     }
 }
@@ -565,7 +567,7 @@ fun IncidencesScreen(vm: AppViewModel) {
     val me = profile ?: return
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()), verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
-        item { Text("Incidencias", style = TcType.HeadingCompact02) }
+        item { Text(stringResource(R.string.incidencias), style = TcType.HeadingCompact02) }
         items(incidences, key = { it.id }) { inc ->
             TcCard(Modifier.fillMaxWidth()) {
                 Column(Modifier) {
@@ -582,13 +584,13 @@ fun IncidencesScreen(vm: AppViewModel) {
                         Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                             TcTextButton(onClick = {
                                 vm.run { incUC.transition(me, inc.id, IncidenceStatus.EN_REVISION, null) }
-                            }) { Text("Revisar") }
+                            }) { Text(stringResource(R.string.revisar)) }
                             TcTextButton(onClick = {
                                 vm.run { incUC.transition(me, inc.id, IncidenceStatus.RESUELTA, "Resuelta manualmente") }
-                            }) { Text("Resolver") }
+                            }) { Text(stringResource(R.string.resolver)) }
                             TcTextButton(onClick = {
                                 vm.run { incUC.transition(me, inc.id, IncidenceStatus.DESCARTADA, "Sin acción") }
-                            }) { Text("Descartar") }
+                            }) { Text(stringResource(R.string.descartar)) }
                         }
                     }
                 }
@@ -679,27 +681,29 @@ fun ReportsScreen(vm: AppViewModel) {
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin())) {
-        Text("Reportes e historial", style = TcType.HeadingCompact02)
+        Text(stringResource(R.string.reportes_e_historial), style = TcType.HeadingCompact02)
         Spacer(Modifier.height(TcSpacing.Space03))
         TabRow(selectedTabIndex = tab) {
-            listOf("Operaciones", "Movimientos", "Pagos", "Incidencias", "Cierres", "Arqueo")
+            listOf(stringResource(R.string.operaciones), stringResource(R.string.movimientos),
+                stringResource(R.string.pagos), stringResource(R.string.incidencias),
+                stringResource(R.string.cierres), stringResource(R.string.arqueo))
                 .forEachIndexed { i, title ->
                     Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title) })
                 }
         }
         TcTextField(query, { query = it },
-            label = "Buscar (id, referencia, estado, ordenante…)",
+            label = stringResource(R.string.buscar_id_referencia_estado_ordenante),
             modifier = Modifier.fillMaxWidth(), singleLine = true)
         Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
             TcTextField(currencyFilter, { currencyFilter = it.take(12) },
-                label = "Moneda (opcional)", modifier = Modifier.weight(1f), singleLine = true)
-            TcPrimaryButton(onClick = { exportCurrent() }) { Text("Exportar CSV") }
+                label = stringResource(R.string.moneda_opcional), modifier = Modifier.weight(1f), singleLine = true)
+            TcPrimaryButton(onClick = { exportCurrent() }) { Text(stringResource(R.string.exportar_csv)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
             TcTextField(fromRaw, { fromRaw = it.filter(Char::isDigit) },
-                label = "Desde epoch ms", modifier = Modifier.weight(1f), singleLine = true)
+                label = stringResource(R.string.desde_epoch_ms), modifier = Modifier.weight(1f), singleLine = true)
             TcTextField(toRaw, { toRaw = it.filter(Char::isDigit) },
-                label = "Hasta epoch ms", modifier = Modifier.weight(1f), singleLine = true)
+                label = stringResource(R.string.hasta_epoch_ms), modifier = Modifier.weight(1f), singleLine = true)
         }
         // Totales derivados del dominio (mismas cifras que el CSV exportado).
         val totalsText = when (tab) {
@@ -724,7 +728,7 @@ fun ReportsScreen(vm: AppViewModel) {
             Text(totalsText, style = TcType.Label01,
                 color = TcColor.PrimaryAction)
         }
-        Text("Filas: " + when (tab) {
+        Text(stringResource(R.string.filas) + when (tab) {
             0 -> filteredOperations.size
             1 -> filteredMovements.size
             2 -> filteredPayouts.size
@@ -767,14 +771,14 @@ fun ReportsScreen(vm: AppViewModel) {
                 }
                 else -> {
                     item {
-                        TcSection(title = "Saldos confirmados") {
+                        TcSection(title = stringResource(R.string.saldos_confirmados)) {
                 TcCard {
 
                             balances.forEach { (code, v) ->
                                 TcKvRow(code, v.stripTrailingZeros().toPlainString())
                             }
                             if (balances.isEmpty()) {
-                                Text("Sin movimientos confirmados",
+                                Text(stringResource(R.string.sin_movimientos_confirmados),
                                     style = TcType.Label01)
                             }
                         
@@ -863,17 +867,17 @@ fun EvidencesScreen(vm: AppViewModel) {
     }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()), verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
-        item { Text("Evidencias", style = TcType.HeadingCompact02) }
+        item { Text(stringResource(R.string.evidencias), style = TcType.HeadingCompact02) }
 
         // Imagen compartida pendiente de registrar (G-EVI-02).
         shared?.let { img ->
             item {
-                TcSection(title = "Imagen compartida") {
+                TcSection(title = stringResource(R.string.imagen_compartida)) {
                 TcCard {
 
                     Text(img.displayName, style = TcType.Label01)
                     sharedPreview?.let {
-                        Image(it.asImageBitmap(), contentDescription = "Imagen compartida",
+                        Image(it.asImageBitmap(), contentDescription = stringResource(R.string.imagen_compartida),
                             modifier = Modifier.fillMaxWidth().heightIn(max = TcSpacing.Space13 + TcSpacing.Space10 + TcSpacing.Space09))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
@@ -886,7 +890,7 @@ fun EvidencesScreen(vm: AppViewModel) {
                                 }
                                 vm.clearSharedImage()
                             }
-                        }) { Text("Registrar") }
+                        }) { Text(stringResource(R.string.registrar)) }
                         TcSecondaryButton(onClick = {
                             scope.launch {
                                 val bytes = context.contentResolver.openInputStream(img.uri)
@@ -903,8 +907,8 @@ fun EvidencesScreen(vm: AppViewModel) {
                                 }
                                 vm.clearSharedImage()
                             }
-                        }) { Text("Recorte 1:1") }
-                        TcTextButton(onClick = { vm.clearSharedImage() }) { Text("Descartar") }
+                        }) { Text(stringResource(R.string.recorte_1_1)) }
+                        TcTextButton(onClick = { vm.clearSharedImage() }) { Text(stringResource(R.string.descartar)) }
                     }
                 
                 }
@@ -913,13 +917,13 @@ fun EvidencesScreen(vm: AppViewModel) {
         }
 
         item {
-            TcSection(title = "Nueva evidencia") {
+            TcSection(title = stringResource(R.string.nueva_evidencia)) {
                 TcCard {
 
                 Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                     TcSecondaryButton(onClick = {
                         pickLauncher.launch(arrayOf("image/*", "application/pdf"))
-                    }) { Text("Elegir archivo") }
+                    }) { Text(stringResource(R.string.elegir_archivo)) }
                     TcSecondaryButton(onClick = {
                         val dir = File(context.cacheDir, "share").apply { mkdirs() }
                         val file = File(dir, "capture-${System.currentTimeMillis()}.jpg")
@@ -928,7 +932,7 @@ fun EvidencesScreen(vm: AppViewModel) {
                         )
                         pendingCaptureFile = file
                         cameraLauncher.launch(uri)
-                    }) { Text("Tomar foto") }
+                    }) { Text(stringResource(R.string.tomar_foto)) }
                 }
             
                 }
@@ -949,7 +953,7 @@ fun EvidencesScreen(vm: AppViewModel) {
                     TcTextButton(onClick = {
                         previewEvidenceId = e.id
                         vm.loadEvidenceFile(e)
-                    }) { Text("Vista previa") }
+                    }) { Text(stringResource(R.string.vista_previa)) }
                     if (e.mimeType.startsWith("image/")) {
                         TcTextButton(onClick = {
                             ocrEvidenceId = e.id
@@ -969,17 +973,17 @@ fun EvidencesScreen(vm: AppViewModel) {
                                     recognizer.close()
                                 }
                             }
-                        }) { Text("Reconocer texto (OCR)") }
+                        }) { Text(stringResource(R.string.reconocer_texto_ocr)) }
                     }
                     if (ocrEvidenceId == e.id) {
                         TcTextField(
                             value = ocrText,
                             onValueChange = { ocrText = it },
-                            label = "Texto OCR — revisar manualmente",
+                            label = stringResource(R.string.texto_ocr_revisar_manualmente),
                             modifier = Modifier.fillMaxWidth(),
                             minLines = 3,
                         )
-                        Text("El OCR solo propone texto. No modifica el monto, la fecha ni confirma el movimiento.",
+                        Text(stringResource(R.string.el_ocr_solo_propone_texto_no_modifica_el_monto_l),
                             style = TcType.Label01,
                             color = TcColor.TextSecondary)
                         // D12/ADR-012: sugerencias estructuradas editables;
@@ -988,7 +992,7 @@ fun EvidencesScreen(vm: AppViewModel) {
                             com.tucambio.app.domain.service.OcrSuggestions.parse(ocrText)
                         }
                         if (!parsed.isEmpty) {
-                            Text("Sugerencias detectadas (editables, no aplicadas):",
+                            Text(stringResource(R.string.sugerencias_detectadas_editables_no_aplicadas),
                                 style = TcType.Label01)
                             var sugAmount by remember(ocrText) {
                                 mutableStateOf(parsed.amount?.toPlainString() ?: "")
@@ -1003,16 +1007,16 @@ fun EvidencesScreen(vm: AppViewModel) {
                                 mutableStateOf(parsed.institution ?: "")
                             }
                             TcTextField(sugAmount, { sugAmount = it },
-                                label = "Monto sugerido" + (parsed.currencyCode?.let { " ($it)" } ?: ""),
+                                label = stringResource(R.string.monto_sugerido) + (parsed.currencyCode?.let { " ($it)" } ?: ""),
                                 modifier = Modifier.fillMaxWidth(), singleLine = true)
                             TcTextField(sugDate, { sugDate = it },
-                                label = "Fecha sugerida (AAAA-MM-DD)",
+                                label = stringResource(R.string.fecha_sugerida_aaaa_mm_dd),
                                 modifier = Modifier.fillMaxWidth(), singleLine = true)
                             TcTextField(sugRef, { sugRef = it },
-                                label = "Referencia sugerida",
+                                label = stringResource(R.string.referencia_sugerida),
                                 modifier = Modifier.fillMaxWidth(), singleLine = true)
                             TcTextField(sugInst, { sugInst = it },
-                                label = "Institución sugerida",
+                                label = stringResource(R.string.institucion_sugerida),
                                 modifier = Modifier.fillMaxWidth(), singleLine = true)
                         }
                     }
@@ -1021,9 +1025,9 @@ fun EvidencesScreen(vm: AppViewModel) {
                             evidenceFile?.let { bytes -> BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }
                         }
                         bitmap?.let {
-                            Image(it.asImageBitmap(), contentDescription = "Vista previa de evidencia",
+                            Image(it.asImageBitmap(), contentDescription = stringResource(R.string.vista_previa_de_evidencia),
                                 modifier = Modifier.fillMaxWidth().heightIn(max = TcSpacing.Space13 + TcSpacing.Space12 + TcSpacing.Space10))
-                        } ?: Text("Archivo almacenado localmente. La vista previa de este tipo de archivo no está disponible.",
+                        } ?: Text(stringResource(R.string.archivo_almacenado_localmente_la_vista_previa_de),
                             style = TcType.Label01)
                     }
                     if (me.can(Capability.VERIFICAR)) {
@@ -1031,15 +1035,15 @@ fun EvidencesScreen(vm: AppViewModel) {
                             if (e.reviewStatus == EvidenceReviewStatus.PRESENTADA) {
                                 TcTextButton(onClick = {
                                     vm.run { evUC.review(me, e.id, EvidenceReviewStatus.EN_REVISION, null) }
-                                }) { Text("Revisar") }
+                                }) { Text(stringResource(R.string.revisar)) }
                             }
                             if (e.reviewStatus == EvidenceReviewStatus.EN_REVISION) {
                                 TcTextButton(onClick = {
                                     vm.run { evUC.review(me, e.id, EvidenceReviewStatus.VALIDA, null) }
-                                }) { Text("Válida") }
+                                }) { Text(stringResource(R.string.valida)) }
                                 TcTextButton(onClick = {
                                     vm.run { evUC.review(me, e.id, EvidenceReviewStatus.OBSERVADA, "Observada en revisión") }
-                                }) { Text("Observar") }
+                                }) { Text(stringResource(R.string.observar)) }
                             }
                         }
                     }
@@ -1048,3 +1052,4 @@ fun EvidencesScreen(vm: AppViewModel) {
         }
     }
 }
+

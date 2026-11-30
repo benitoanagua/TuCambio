@@ -20,7 +20,7 @@ class InteractiveIconAccessibilityTest {
     @Test
     fun `iconos dentro de IconButton declaran contentDescription`() {
         val root = Path.of("src/main/kotlin")
-        if (!Files.exists(root)) return
+        check(Files.exists(root)) { "No se encontró el árbol de fuentes en $root" }
         val violations = mutableListOf<String>()
 
         Files.walk(root).use { paths ->

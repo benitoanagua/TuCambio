@@ -14,6 +14,8 @@ import com.tucambio.app.ui.theme.TcColor
 import com.tucambio.app.ui.theme.TcSpacing
 import com.tucambio.app.ui.theme.TcType
 import com.tucambio.app.ui.theme.TcTypography
+import androidx.compose.ui.res.stringResource
+import com.tucambio.app.R
 
 /**
  * Tarjeta de tasa histórica de un par (COMPONENTS.md §2, Fase 5):
@@ -37,21 +39,21 @@ fun TcRateCard(
             ) {
                 Text(pairLabel, style = TcType.Heading01, color = TcColor.TextPrimary)
                 if (vigente) {
-                    TcStatusChip(label = "Vigente", color = TcColor.Success)
+                    TcStatusChip(label = stringResource(R.string.vigente), color = TcColor.Success)
                 }
             }
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text("Compra", style = TcType.Body01, color = TcColor.TextSecondary)
+                Text(stringResource(R.string.compra), style = TcType.Body01, color = TcColor.TextSecondary)
                 Text(rate.buy.toPlainString(), style = TcTypography.Rate, color = TcColor.TextPrimary)
             }
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text("Venta", style = TcType.Body01, color = TcColor.TextSecondary)
+                Text(stringResource(R.string.venta), style = TcType.Body01, color = TcColor.TextSecondary)
                 Text(rate.sell.toPlainString(), style = TcTypography.Rate, color = TcColor.TextPrimary)
             }
             Text(
@@ -62,3 +64,4 @@ fun TcRateCard(
         }
     }
 }
+

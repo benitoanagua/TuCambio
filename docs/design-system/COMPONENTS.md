@@ -29,6 +29,7 @@ Los nombres y APIs son propios de TuCambio. La referencia externa orienta compor
 | `TcMovementCard` | `TcMovementCard.kt` | Tarjeta de `Movement` con `MoneyDisplay`, tipo/rol y `TcStatusChip` |
 | `tcStatusTone` | `TcStatusTone.kt` | Mapea nombre de estado de dominio a tono semántico (`TcStatusTone`) para `TcStatusChip` |
 | `TcRateCard` | `TcRateCard.kt` | Tasa histórica de un par: compra/venta (Mono tabular), vigencia y chip "Vigente" |
+| `TcSyncChip` | `TcSyncChip.kt` | Estado de `OutboxStatus` con `label` de dominio y tono semántico |
 | `TcPage`, `TcPageHeader`, `TcSection`, `TcStack`, `TcInline` | `layout/TcLayouts.kt` | Geometría de pantalla |
 | `TcComponentTokens` | `theme/TcComponentTokens.kt` | Anatomía geométrica derivada de foundation tokens |
 
@@ -43,7 +44,6 @@ El origen tenía componentes acoplados a su modelo (`TransactionCard`, `Exchange
 
 | Componente objetivo | Responsabilidad | Modelo | Reemplaza |
 |---|---|---|---|
-| `TcSyncChip` | Estado de outbox | `OutboxStatus` | chips de `SyncScreens` |
 | `TcEvidenceViewer` | Visualización de evidencia | `Evidence` | `EvidenceImages.kt` |
 
 Nota Fase 5: `TcCashDifferenceIndicator` **no aplica** — TuCambio no modela arqueo físico (esperado vs. contado); `CajaClosing` es un snapshot de saldos del sistema, no una conciliación de caja registradora. Si el producto introduce esa conciliación, el componente se crea entonces.

@@ -30,8 +30,11 @@ import com.tucambio.app.ui.components.*
 import com.tucambio.app.ui.layout.*
 import com.tucambio.app.ui.theme.*
 import kotlinx.coroutines.launch
+import java.util.concurrent.TimeUnit
 import java.text.SimpleDateFormat
 import java.util.*
+import androidx.compose.ui.res.stringResource
+import com.tucambio.app.R
 
 // ── Tasas ────────────────────────────────────────────────────────────
 
@@ -48,9 +51,9 @@ fun RatesScreen(vm: AppViewModel) {
     LaunchedEffect(selectedPair?.id) { selectedPair?.let { vm.loadRates(it.id) } }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()), verticalArrangement = Arrangement.spacedBy(TcSpacing.Space04)) {
-        item { Text("Tasas", style = TcType.HeadingCompact02) }
+        item { Text(stringResource(R.string.tasas), style = TcType.HeadingCompact02) }
         item {
-            TcSection(title = "Par") {
+            TcSection(title = stringResource(R.string.par)) {
                 TcCard {
 
                 pairs.forEach { p ->
@@ -77,13 +80,13 @@ fun RatesScreen(vm: AppViewModel) {
                 rates.sortedByDescending { it.validFrom }.forEach { r ->
                     TcRateCard(rate = r, pairLabel = pairLabel, vigente = r.isValidAt(now))
                 }
-                if (rates.isEmpty()) Text("Sin tasas publicadas para este par", style = TcType.Label01)
+                if (rates.isEmpty()) Text(stringResource(R.string.sin_tasas_publicadas_para_este_par), style = TcType.Label01)
             }
         }
         item {
             if (me.can(Capability.GESTIONAR_TASAS) && selectedPair?.enabled == true) {
                 TcPrimaryButton(onClick = { showPublish = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Publicar nueva tasa")
+                    Text(stringResource(R.string.publicar_nueva_tasa))
                 }
             }
         }
@@ -108,15 +111,15 @@ private fun PublishRateDialog(vm: AppViewModel, pair: CurrencyPair, onDismiss: (
         title = { Text("Publicar tasa — ${pair.baseCurrencyCode}/${pair.quoteCurrencyCode}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
-                TcTextField(buy, { buy = it }, label = "Tasa compra (base→quote)", singleLine = true)
-                TcTextField(sell, { sell = it }, label = "Tasa venta (quote→base)", singleLine = true)
+                TcTextField(buy, { buy = it }, label = stringResource(R.string.tasa_compra_base_quote), singleLine = true)
+                TcTextField(sell, { sell = it }, label = stringResource(R.string.tasa_venta_quote_base), singleLine = true)
                 Text("Vigente desde: ${fmt.format(Date(validFrom))}", style = TcType.Label01)
                 Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
-                    TcTextButton(onClick = { validFrom -= 3_600_000L }) { Text("-1h") }
-                    TcTextButton(onClick = { validFrom = System.currentTimeMillis() }) { Text("Ahora") }
-                    TcTextButton(onClick = { validFrom += 3_600_000L }) { Text("+1h") }
+                    TcTextButton(onClick = { validFrom -= TimeUnit.HOURS.toMillis(1) }) { Text(stringResource(R.string.str_1h)) }
+                    TcTextButton(onClick = { validFrom = System.currentTimeMillis() }) { Text(stringResource(R.string.ahora)) }
+                    TcTextButton(onClick = { validFrom += TimeUnit.HOURS.toMillis(1) }) { Text(stringResource(R.string.str_1h_2)) }
                 }
-                Text("La publicación cierra la ventana abierta previa (historial inmutable).",
+                Text(stringResource(R.string.la_publicacion_cierra_la_ventana_abierta_previa),
                     style = TcType.Label01,
                     color = TcColor.TextSecondary)
             }
@@ -131,9 +134,9 @@ private fun PublishRateDialog(vm: AppViewModel, pair: CurrencyPair, onDismiss: (
                     }
                     onDismiss()
                 },
-            ) { Text("Publicar") }
+            ) { Text(stringResource(R.string.publicar)) }
         },
-        dismissButton = { TcTextButton(onClick = onDismiss) { Text("Cancelar") } },
+        dismissButton = { TcTextButton(onClick = onDismiss) { Text(stringResource(R.string.cancelar)) } },
     )
 }
 
@@ -145,7 +148,7 @@ fun AdminScreen(vm: AppViewModel) {
     val me = profile ?: return
     if (!me.can(Capability.ADMINISTRAR)) {
         Box(Modifier.fillMaxSize().padding(TcSpacing.Space06), contentAlignment = Alignment.Center) {
-            Text("Se requiere capacidad de administración")
+            Text(stringResource(R.string.se_requiere_capacidad_de_administracion))
         }
         return
     }
@@ -154,7 +157,7 @@ fun AdminScreen(vm: AppViewModel) {
     val tabs = listOf("Monedas", "Pares", "Destinos", "Usuarios", "Organización", "Contrapartes", "Ajustes")
 
     Column(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin())) {
-        Text("Administración", style = TcType.HeadingCompact02)
+        Text(stringResource(R.string.administracion), style = TcType.HeadingCompact02)
         Spacer(Modifier.height(TcSpacing.Space03))
         TabRow(selectedTabIndex = tab) {
             tabs.forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) }) }
@@ -187,7 +190,7 @@ private fun UsersAdmin(vm: AppViewModel) {
 
     LazyColumn(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
         item {
-            TcPrimaryButton(onClick = { showCreate = true }) { Text("Nuevo usuario") }
+            TcPrimaryButton(onClick = { showCreate = true }) { Text(stringResource(R.string.nuevo_usuario)) }
         }
         items(profiles, key = { it.id }) { p ->
             TcCard(Modifier.fillMaxWidth()) {
@@ -207,11 +210,11 @@ private fun UsersAdmin(vm: AppViewModel) {
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
-                        TcTextButton(onClick = { pinTarget = p; pinValue = "" }) { Text("PIN") }
+                        TcTextButton(onClick = { pinTarget = p; pinValue = "" }) { Text(stringResource(R.string.pin)) }
                         if (p.id != me.id) {
                             TcTextButton(onClick = {
                                 vm.run { userUC.deleteProfile(me, p.id) }
-                            }) { Text("Eliminar") }
+                            }) { Text(stringResource(R.string.eliminar)) }
                         }
                     }
                 }
@@ -223,11 +226,11 @@ private fun UsersAdmin(vm: AppViewModel) {
         AlertDialog(
             onDismissRequest = { showCreate = false },
             containerColor = TcColor.SuperficiePrimaria,
-            title = { Text("Nuevo usuario") },
+            title = { Text(stringResource(R.string.nuevo_usuario)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                     TcTextField(newName, { newName = it },
-                        label = "Nombre visible", singleLine = true)
+                        label = stringResource(R.string.nombre_visible), singleLine = true)
                     Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
                         Role.entries.forEach { r ->
                             TcFilterChip(selected = newRole == r, onClick = { newRole = r },
@@ -235,16 +238,16 @@ private fun UsersAdmin(vm: AppViewModel) {
                         }
                     }
                     TcTextField(newPin, { newPin = it.filter(Char::isDigit).take(8) },
-                        label = "PIN (mín. 4)", singleLine = true)
+                        label = stringResource(R.string.pin_min_4), singleLine = true)
                 }
             },
             confirmButton = {
                 TcTextButton(enabled = newName.isNotBlank() && newPin.length >= 4, onClick = {
                     vm.run { userUC.createProfile(me, newName, newRole, newPin) }
                     showCreate = false; newName = ""; newPin = ""
-                }) { Text("Crear") }
+                }) { Text(stringResource(R.string.crear)) }
             },
-            dismissButton = { TcTextButton(onClick = { showCreate = false }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { showCreate = false }) { Text(stringResource(R.string.cancelar)) } },
         )
     }
 
@@ -255,15 +258,15 @@ private fun UsersAdmin(vm: AppViewModel) {
             title = { Text("Cambiar PIN de ${p.displayName}") },
             text = {
                 TcTextField(pinValue, { pinValue = it.filter(Char::isDigit).take(8) },
-                    label = "Nuevo PIN (mín. 4)", singleLine = true)
+                    label = stringResource(R.string.nuevo_pin_min_4), singleLine = true)
             },
             confirmButton = {
                 TcTextButton(enabled = pinValue.length >= 4, onClick = {
                     vm.run { userUC.setPin(me, p.id, pinValue) }
                     pinTarget = null
-                }) { Text("Guardar") }
+                }) { Text(stringResource(R.string.guardar)) }
             },
-            dismissButton = { TcTextButton(onClick = { pinTarget = null }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { pinTarget = null }) { Text(stringResource(R.string.cancelar)) } },
         )
     }
 }
@@ -294,11 +297,11 @@ private fun OrganizationAdmin(vm: AppViewModel) {
 
     LazyColumn(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
         item {
-            TcSection(title = "Identidad remota") {
+            TcSection(title = stringResource(R.string.identidad_remota)) {
                 TcCard {
 
                 if (remoteUserId == null) {
-                    Text("Este perfil no está vinculado a una identidad remota.",
+                    Text(stringResource(R.string.este_perfil_no_esta_vinculado_a_una_identidad_re),
                         style = TcType.Body01)
                     Text(
                         if (vm.container.authPort.remoteAuthAvailable)
@@ -312,7 +315,7 @@ private fun OrganizationAdmin(vm: AppViewModel) {
                 } else {
                     Text("Vinculado: $remoteUserId",
                         style = TcType.Body01)
-                    TcTextButton(onClick = { showUnlink = true }) { Text("Desvincular") }
+                    TcTextButton(onClick = { showUnlink = true }) { Text(stringResource(R.string.desvincular)) }
                 }
             
                 }
@@ -320,7 +323,7 @@ private fun OrganizationAdmin(vm: AppViewModel) {
         }
 
         item {
-            TcSection(title = "Organización activa") {
+            TcSection(title = stringResource(R.string.organizacion_activa)) {
                 TcCard {
 
                 val a = access
@@ -346,7 +349,7 @@ private fun OrganizationAdmin(vm: AppViewModel) {
                 if (activeOrgId != null) {
                     TcTextButton(onClick = {
                         vm.run { orgUC.selectActiveOrganization(me, null) }
-                    }) { Text("Quitar selección") }
+                    }) { Text(stringResource(R.string.quitar_seleccion)) }
                 }
             
                 }
@@ -354,15 +357,15 @@ private fun OrganizationAdmin(vm: AppViewModel) {
         }
 
         item {
-            TcSection(title = "Membresías") {
+            TcSection(title = stringResource(R.string.membresias)) {
                 TcCard {
 
                 if (remoteUserId == null) {
-                    Text("Vincula una identidad remota para ver membresías.",
+                    Text(stringResource(R.string.vincula_una_identidad_remota_para_ver_membresias),
                         style = TcType.Label01,
                         color = TcColor.TextSecondary)
                 } else if (memberships.isEmpty()) {
-                    Text("Sin membresías conocidas (la sincronización remota aún no está habilitada).",
+                    Text(stringResource(R.string.sin_membresias_conocidas_la_sincronizacion_remot),
                         style = TcType.Label01,
                         color = TcColor.TextSecondary)
                 } else {
@@ -384,7 +387,7 @@ private fun OrganizationAdmin(vm: AppViewModel) {
                                 org?.status == OrganizationStatus.ACTIVE) {
                                 TcTextButton(onClick = {
                                     vm.run { orgUC.selectActiveOrganization(me, m.organizationId) }
-                                }) { Text(if (activeOrgId == m.organizationId) "Activa" else "Seleccionar") }
+                                }) { Text(if (activeOrgId == m.organizationId) stringResource(R.string.activa) else stringResource(R.string.seleccionar)) }
                             }
                         }
                     }
@@ -399,15 +402,15 @@ private fun OrganizationAdmin(vm: AppViewModel) {
         AlertDialog(
             onDismissRequest = { showUnlink = false },
             containerColor = TcColor.SuperficiePrimaria,
-            title = { Text("Desvincular identidad remota") },
-            text = { Text("El perfil dejará de poder resolver membresías remotas. Los datos locales se conservan.") },
+            title = { Text(stringResource(R.string.desvincular_identidad_remota)) },
+            text = { Text(stringResource(R.string.el_perfil_dejara_de_poder_resolver_membresias_re)) },
             confirmButton = {
                 TcTextButton(onClick = {
                     vm.run { profilesRepo.unlinkRemoteIdentity(me.id) }
                     showUnlink = false
-                }) { Text("Desvincular") }
+                }) { Text(stringResource(R.string.desvincular)) }
             },
-            dismissButton = { TcTextButton(onClick = { showUnlink = false }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { showUnlink = false }) { Text(stringResource(R.string.cancelar)) } },
         )
     }
 }
@@ -428,8 +431,8 @@ private fun CounterpartiesAdmin(vm: AppViewModel) {
             TcPrimaryButton(onClick = {
                 name = ""; kind = CounterpartyKind.SUCURSAL; parentId = null
                 showCreate = true
-            }) { Text("Nueva contraparte") }
-            Text("Las contrapartes clasifican movimientos y derivan saldos informativos; nunca se editan a mano.",
+            }) { Text(stringResource(R.string.nueva_contraparte)) }
+            Text(stringResource(R.string.las_contrapartes_clasifican_movimientos_y_deriva),
                 style = TcType.Label01,
                 color = TcColor.TextSecondary)
         }
@@ -452,7 +455,7 @@ private fun CounterpartiesAdmin(vm: AppViewModel) {
         }
         if (counterparties.isEmpty()) {
             item {
-                Text("Sin contrapartes. Crea sucursales, casas o socios para clasificar movimientos.",
+                Text(stringResource(R.string.sin_contrapartes_crea_sucursales_casas_o_socios),
                     style = TcType.Label01,
                     color = TcColor.TextSecondary)
             }
@@ -463,19 +466,19 @@ private fun CounterpartiesAdmin(vm: AppViewModel) {
         AlertDialog(
             onDismissRequest = { showCreate = false },
             containerColor = TcColor.SuperficiePrimaria,
-            title = { Text("Nueva contraparte") },
+            title = { Text(stringResource(R.string.nueva_contraparte)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                     TcTextField(name, { name = it },
-                        label = "Nombre", singleLine = true,
+                        label = stringResource(R.string.nombre), singleLine = true,
                         modifier = Modifier.fillMaxWidth())
-                    Text("Tipo")
+                    Text(stringResource(R.string.tipo))
                     CounterpartyKind.entries.forEach { k ->
                         TcFilterChip(selected = kind == k, onClick = { kind = k },
                             label = k.label)
                     }
                     if (kind != CounterpartyKind.SUCURSAL && counterparties.any { it.kind == CounterpartyKind.SUCURSAL && it.active }) {
-                        Text("Agrupar bajo sucursal (opcional)")
+                        Text(stringResource(R.string.agrupar_bajo_sucursal_opcional))
                         counterparties.filter { it.kind == CounterpartyKind.SUCURSAL && it.active }
                             .forEach { s ->
                                 TcFilterChip(selected = parentId == s.id,
@@ -503,9 +506,9 @@ private fun CounterpartiesAdmin(vm: AppViewModel) {
                         }
                         showCreate = false
                     },
-                ) { Text("Crear") }
+                ) { Text(stringResource(R.string.crear)) }
             },
-            dismissButton = { TcTextButton(onClick = { showCreate = false }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { showCreate = false }) { Text(stringResource(R.string.cancelar)) } },
         )
     }
 }
@@ -521,7 +524,7 @@ private fun CurrenciesAdmin(vm: AppViewModel) {
 
     LazyColumn(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
         item {
-            TcPrimaryButton(onClick = { showCreate = true }) { Text("Nueva moneda") }
+            TcPrimaryButton(onClick = { showCreate = true }) { Text(stringResource(R.string.nueva_moneda)) }
         }
         items(currencies, key = { it.code }) { c ->
             TcCard(Modifier.fillMaxWidth()) {
@@ -548,12 +551,12 @@ private fun CurrenciesAdmin(vm: AppViewModel) {
         AlertDialog(
             onDismissRequest = { showCreate = false },
             containerColor = TcColor.SuperficiePrimaria,
-            title = { Text("Nueva moneda") },
+            title = { Text(stringResource(R.string.nueva_moneda)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
-                    TcTextField(code, { code = it.uppercase().take(12) }, label = "Código (ej. GBP)", singleLine = true)
-                    TcTextField(name, { name = it }, label = "Nombre", singleLine = true)
-                    TcTextField(decimals, { decimals = it.filter { ch -> ch.isDigit() } }, label = "Decimales", singleLine = true)
+                    TcTextField(code, { code = it.uppercase().take(12) }, label = stringResource(R.string.codigo_ej_gbp), singleLine = true)
+                    TcTextField(name, { name = it }, label = stringResource(R.string.nombre), singleLine = true)
+                    TcTextField(decimals, { decimals = it.filter { ch -> ch.isDigit() } }, label = stringResource(R.string.decimales), singleLine = true)
                 }
             },
             confirmButton = {
@@ -565,9 +568,9 @@ private fun CurrenciesAdmin(vm: AppViewModel) {
                         }
                         showCreate = false
                     },
-                ) { Text("Crear") }
+                ) { Text(stringResource(R.string.crear)) }
             },
-            dismissButton = { TcTextButton(onClick = { showCreate = false }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { showCreate = false }) { Text(stringResource(R.string.cancelar)) } },
         )
     }
 }
@@ -587,7 +590,7 @@ private fun PairsAdmin(vm: AppViewModel) {
     val currencies by vm.currencies.collectAsStateWithLifecycle()
 
     LazyColumn(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
-        item { TcPrimaryButton(onClick = { showCreate = true }) { Text("Nuevo par") } }
+        item { TcPrimaryButton(onClick = { showCreate = true }) { Text(stringResource(R.string.nuevo_par)) } }
         items(pairs, key = { it.id }) { p ->
             val cfg = configs.firstOrNull { it.pairId == p.id }
             TcCard(Modifier.fillMaxWidth()) {
@@ -609,7 +612,7 @@ private fun PairsAdmin(vm: AppViewModel) {
                         windowStart = current.depositWindowStartMinute?.let { formatMinuteOfDay(it) } ?: "09:00"
                         windowEnd = current.depositWindowEndMinute?.let { formatMinuteOfDay(it) } ?: "17:00"
                         windowZone = current.depositWindowTimeZone ?: java.time.ZoneId.systemDefault().id
-                    }) { Text("Ventana de depósitos") }
+                    }) { Text(stringResource(R.string.ventana_de_depositos)) }
                 }
             }
         }
@@ -622,14 +625,14 @@ private fun PairsAdmin(vm: AppViewModel) {
         AlertDialog(
             onDismissRequest = { windowPair = null },
             containerColor = TcColor.SuperficiePrimaria,
-            title = { Text("Ventana de depósitos") },
+            title = { Text(stringResource(R.string.ventana_de_depositos)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
-                    Text("Se valida la fecha/hora efectiva del movimiento. Sin ventana, el par no tiene restricción horaria.")
-                    TcTextField(windowStart, { windowStart = it.take(5) }, label = "Desde HH:mm", singleLine = true)
-                    TcTextField(windowEnd, { windowEnd = it.take(5) }, label = "Hasta HH:mm", singleLine = true)
-                    TcTextField(windowZone, { windowZone = it }, label = "Zona horaria IANA", singleLine = true)
-                    Text("Una hora final menor que la inicial indica una ventana que cruza medianoche.",
+                    Text(stringResource(R.string.se_valida_la_fecha_hora_efectiva_del_movimiento))
+                    TcTextField(windowStart, { windowStart = it.take(5) }, label = stringResource(R.string.desde_hh_mm), singleLine = true)
+                    TcTextField(windowEnd, { windowEnd = it.take(5) }, label = stringResource(R.string.hasta_hh_mm), singleLine = true)
+                    TcTextField(windowZone, { windowZone = it }, label = stringResource(R.string.zona_horaria_iana), singleLine = true)
+                    Text(stringResource(R.string.una_hora_final_menor_que_la_inicial_indica_una_v),
                         style = TcType.Label01)
                 }
             },
@@ -648,7 +651,7 @@ private fun PairsAdmin(vm: AppViewModel) {
                         }
                         windowPair = null
                     },
-                ) { Text("Guardar") }
+                ) { Text(stringResource(R.string.guardar)) }
             },
             dismissButton = {
                 Row {
@@ -665,8 +668,8 @@ private fun PairsAdmin(vm: AppViewModel) {
                             }
                         }
                         windowPair = null
-                    }) { Text("Sin restricción") }
-                    TcTextButton(onClick = { windowPair = null }) { Text("Cancelar") }
+                    }) { Text(stringResource(R.string.sin_restriccion)) }
+                    TcTextButton(onClick = { windowPair = null }) { Text(stringResource(R.string.cancelar)) }
                 }
             },
         )
@@ -676,19 +679,19 @@ private fun PairsAdmin(vm: AppViewModel) {
         AlertDialog(
             onDismissRequest = { showCreate = false },
             containerColor = TcColor.SuperficiePrimaria,
-            title = { Text("Nuevo par") },
+            title = { Text(stringResource(R.string.nuevo_par)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                     currencies.filter { it.enabled }.forEach { c ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Base: ${c.code}")
-                            TcTextButton(onClick = { base = c.code }) { Text("elegir") }
+                            TcTextButton(onClick = { base = c.code }) { Text(stringResource(R.string.elegir)) }
                         }
                     }
                     currencies.filter { it.enabled }.forEach { c ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Quote: ${c.code}")
-                            TcTextButton(onClick = { quote = c.code }) { Text("elegir") }
+                            TcTextButton(onClick = { quote = c.code }) { Text(stringResource(R.string.elegir)) }
                         }
                     }
                     Text("Base: $base · Quote: $quote", style = TcType.Label01)
@@ -701,9 +704,9 @@ private fun PairsAdmin(vm: AppViewModel) {
                         vm.run { catalogUC.createPair(me, base, quote) }
                         showCreate = false
                     },
-                ) { Text("Crear") }
+                ) { Text(stringResource(R.string.crear)) }
             },
-            dismissButton = { TcTextButton(onClick = { showCreate = false }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { showCreate = false }) { Text(stringResource(R.string.cancelar)) } },
         )
     }
 }
@@ -762,8 +765,8 @@ private fun DestinationsAdmin(vm: AppViewModel) {
 
     LazyColumn(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
         item {
-            TcPrimaryButton(onClick = { openEditor(null) }) { Text("Nuevo destino") }
-            Text("Los destinos se desactivan en lugar de borrarse para preservar snapshots históricos.",
+            TcPrimaryButton(onClick = { openEditor(null) }) { Text(stringResource(R.string.nuevo_destino)) }
+            Text(stringResource(R.string.los_destinos_se_desactivan_en_lugar_de_borrarse),
                 style = TcType.Label01,
                 color = TcColor.TextSecondary)
         }
@@ -798,11 +801,11 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                                 context.startActivity(Intent.createChooser(shareIntent, "Compartir destino"))
                             }.onFailure { vm.notify("No se pudo compartir: ${it.message}") }
                         }
-                    }) { Text("Compartir tarjeta") }
-                    TcTextButton(onClick = { openEditor(d) }) { Text("Editar") }
+                    }) { Text(stringResource(R.string.compartir_tarjeta)) }
+                    TcTextButton(onClick = { openEditor(d) }) { Text(stringResource(R.string.editar)) }
                     TcTextButton(onClick = {
                         vm.run { destUC.replaceWith(me, d.id) }
-                    }) { Text("Rotar (cierra vigencia y crea sucesor)") }
+                    }) { Text(stringResource(R.string.rotar_cierra_vigencia_y_crea_sucesor)) }
                 }
             }
         }
@@ -812,32 +815,32 @@ private fun DestinationsAdmin(vm: AppViewModel) {
         AlertDialog(
             onDismissRequest = { showEditor = false },
             containerColor = TcColor.SuperficiePrimaria,
-            title = { Text(if (editing == null) "Nuevo destino" else "Editar destino") },
+            title = { Text(if (editing == null) stringResource(R.string.nuevo_destino) else stringResource(R.string.editar_destino)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
-                    TcTextField(label, { label = it }, label = "Etiqueta", singleLine = true)
-                    TcTextField(institution, { institution = it }, label = "Institución", singleLine = true)
-                    Text("Moneda")
+                    TcTextField(label, { label = it }, label = stringResource(R.string.etiqueta), singleLine = true)
+                    TcTextField(institution, { institution = it }, label = stringResource(R.string.institucion), singleLine = true)
+                    Text(stringResource(R.string.moneda))
                     currencies.filter { it.enabled }.forEach { curr ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(selected = currency == curr.code, onClick = { currency = curr.code })
                             Text(curr.code)
                         }
                     }
-                    Text("Canal")
+                    Text(stringResource(R.string.canal))
                     ChannelType.entries.forEach { type ->
                         TcFilterChip(selected = channel == type, onClick = { channel = type }, label = type.label)
                     }
-                    TcTextField(holder, { holder = it }, label = "Titular (opcional)", singleLine = true)
-                    TcTextField(account, { account = it }, label = "Cuenta bancaria", singleLine = true)
-                    TcTextField(wallet, { wallet = it }, label = "Dirección de billetera", singleLine = true)
-                    TcTextField(qr, { qr = it }, label = "Payload QR", singleLine = true)
-                    Text("Verificación")
+                    TcTextField(holder, { holder = it }, label = stringResource(R.string.titular_opcional), singleLine = true)
+                    TcTextField(account, { account = it }, label = stringResource(R.string.cuenta_bancaria), singleLine = true)
+                    TcTextField(wallet, { wallet = it }, label = stringResource(R.string.direccion_de_billetera), singleLine = true)
+                    TcTextField(qr, { qr = it }, label = stringResource(R.string.payload_qr), singleLine = true)
+                    Text(stringResource(R.string.verificacion))
                     VerificationMethod.entries.forEach { method ->
                         TcFilterChip(selected = verification == method, onClick = { verification = method },
                             label = method.label)
                     }
-                    Text("Sentido del canal")
+                    Text(stringResource(R.string.sentido_del_canal))
                     DestinationDirection.entries.forEach { dir ->
                         TcFilterChip(selected = direction == dir, onClick = { direction = dir },
                             label = dir.label)
@@ -845,12 +848,12 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                     if (direction == DestinationDirection.PAGO) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = thirdParty, onCheckedChange = { thirdParty = it })
-                            Text("Cuenta de terceros (exige autorización por operación)",
+                            Text(stringResource(R.string.cuenta_de_terceros_exige_autorizacion_por_operac),
                                 style = TcType.Label01)
                         }
                     }
                     TcTextField(validUntilRaw, { validUntilRaw = it.filter(Char::isDigit) },
-                        label = "Vence (epoch ms, opcional)", singleLine = true)
+                        label = stringResource(R.string.vence_epoch_ms_opcional), singleLine = true)
                 }
             },
             confirmButton = {
@@ -888,9 +891,9 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                         }
                         showEditor = false
                     },
-                ) { Text("Guardar") }
+                ) { Text(stringResource(R.string.guardar)) }
             },
-            dismissButton = { TcTextButton(onClick = { showEditor = false }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { showEditor = false }) { Text(stringResource(R.string.cancelar)) } },
         )
     }
 }
@@ -913,7 +916,7 @@ private fun DestinationQrPreview(payload: String) {
     bitmap?.let {
         Image(
             bitmap = it.asImageBitmap(),
-            contentDescription = "Código QR del destino",
+            contentDescription = stringResource(R.string.codigo_qr_del_destino),
             modifier = Modifier.size(TcSpacing.Space12 + TcSpacing.Space07),
         )
     }
@@ -972,16 +975,16 @@ private fun SettingsAdmin(vm: AppViewModel) {
         mutableStateOf(settings.cajaClosingTimeMinutes?.let { "%02d:%02d".format(it / 60, it % 60) } ?: "")
     }
 
-    TcSection(title = "Parámetros") {
+    TcSection(title = stringResource(R.string.parametros)) {
                 TcCard {
 
         TcTextField(hours, { hours = it.filter { c -> c.isDigit() } },
-            label = "Expiración de operación (horas, vacío = sin expiración)",
+            label = stringResource(R.string.expiracion_de_operacion_horas_vacio_sin_expiraci),
             singleLine = true, modifier = Modifier.fillMaxWidth())
         TcTextField(closingTime, { closingTime = it.take(5) },
-            label = "Cierre de caja HH:MM UTC (vacío = sin programar)",
+            label = stringResource(R.string.cierre_de_caja_hh_mm_utc_vacio_sin_programar),
             singleLine = true, modifier = Modifier.fillMaxWidth())
-        Text("Modo de redondeo:", style = TcType.Label01)
+        Text(stringResource(R.string.modo_de_redondeo), style = TcType.Label01)
         listOf("HALF_EVEN", "HALF_UP", "DOWN").forEach { mode ->
             Row {
                 RadioButton(selected = rounding == mode, onClick = { rounding = mode })
@@ -1009,7 +1012,7 @@ private fun SettingsAdmin(vm: AppViewModel) {
                     )
                 }
             }
-        }) { Text("Guardar") }
+        }) { Text(stringResource(R.string.guardar)) }
     
                 }
             }
@@ -1059,16 +1062,16 @@ fun MyDestinationsScreen(vm: AppViewModel) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()),
         verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
         item {
-            Text("Mis destinos de pago", style = TcType.HeadingCompact02)
-            Text("Cuentas donde la casa te deposita el dinero de tus operaciones.",
+            Text(stringResource(R.string.mis_destinos_de_pago), style = TcType.HeadingCompact02)
+            Text(stringResource(R.string.cuentas_donde_la_casa_te_deposita_el_dinero_de_t),
                 style = TcType.Label01,
                 color = TcColor.TextSecondary)
             Spacer(Modifier.height(TcSpacing.Space02))
-            TcPrimaryButton(onClick = { openEditor(null) }) { Text("Agregar destino de pago") }
+            TcPrimaryButton(onClick = { openEditor(null) }) { Text(stringResource(R.string.agregar_destino_de_pago)) }
         }
         if (mine.isEmpty()) {
             item {
-                Text("Aún no tienes destinos propios; puedes usar los de la casa.",
+                Text(stringResource(R.string.aun_no_tienes_destinos_propios_puedes_usar_los_d),
                     style = TcType.Label01)
             }
         }
@@ -1080,7 +1083,7 @@ fun MyDestinationsScreen(vm: AppViewModel) {
                         Text(d.label + if (d.isDefault) " ★" else "",
                             style = TcType.Heading01)
                         TcStatusChip(
-                            label = if (d.active) "Activo" else "Inactivo",
+                            label = if (d.active) stringResource(R.string.activo) else stringResource(R.string.inactivo),
                             color = if (d.active) TcColor.Success else TcColor.TextSecondary,
                         )
                     }
@@ -1089,11 +1092,11 @@ fun MyDestinationsScreen(vm: AppViewModel) {
                     d.accountNumber?.let { Text("Cuenta: $it", style = TcType.Label01) }
                     d.walletAddress?.let { Text("Billetera: $it", style = TcType.Label01) }
                     Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
-                        TcTextButton(onClick = { openEditor(d) }) { Text("Editar") }
+                        TcTextButton(onClick = { openEditor(d) }) { Text(stringResource(R.string.editar)) }
                         if (d.active) {
                             TcTextButton(onClick = {
                                 vm.run { destUC.deactivateOwn(me, d.id) }
-                            }) { Text("Desactivar") }
+                            }) { Text(stringResource(R.string.desactivar)) }
                         }
                     }
                 }
@@ -1105,31 +1108,31 @@ fun MyDestinationsScreen(vm: AppViewModel) {
         AlertDialog(
             onDismissRequest = { showEditor = false },
             containerColor = TcColor.SuperficiePrimaria,
-            title = { Text(if (editing == null) "Nuevo destino de pago" else "Editar destino") },
+            title = { Text(if (editing == null) stringResource(R.string.nuevo_destino_de_pago) else stringResource(R.string.editar_destino)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
-                    TcTextField(label, { label = it }, label = "Etiqueta", singleLine = true)
+                    TcTextField(label, { label = it }, label = stringResource(R.string.etiqueta), singleLine = true)
                     TcTextField(institution, { institution = it },
-                        label = "Tu banco o billetera", singleLine = true)
-                    Text("Moneda")
+                        label = stringResource(R.string.tu_banco_o_billetera), singleLine = true)
+                    Text(stringResource(R.string.moneda))
                     currencies.filter { it.enabled }.forEach { c ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(selected = currency == c.code, onClick = { currency = c.code })
                             Text(c.code)
                         }
                     }
-                    Text("Canal")
+                    Text(stringResource(R.string.canal))
                     ChannelType.entries.forEach { t ->
                         TcFilterChip(selected = channel == t, onClick = { channel = t },
                             label = t.label)
                     }
-                    TcTextField(holder, { holder = it }, label = "Titular", singleLine = true)
-                    TcTextField(account, { account = it }, label = "Cuenta bancaria", singleLine = true)
-                    TcTextField(wallet, { wallet = it }, label = "Dirección de billetera", singleLine = true)
-                    TcTextField(qr, { qr = it }, label = "Payload QR", singleLine = true)
+                    TcTextField(holder, { holder = it }, label = stringResource(R.string.titular_2), singleLine = true)
+                    TcTextField(account, { account = it }, label = stringResource(R.string.cuenta_bancaria), singleLine = true)
+                    TcTextField(wallet, { wallet = it }, label = stringResource(R.string.direccion_de_billetera), singleLine = true)
+                    TcTextField(qr, { qr = it }, label = stringResource(R.string.payload_qr), singleLine = true)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = isDefault, onCheckedChange = { isDefault = it })
-                        Text("Usar como destino predeterminado")
+                        Text(stringResource(R.string.usar_como_destino_predeterminado))
                     }
                 }
             },
@@ -1162,9 +1165,10 @@ fun MyDestinationsScreen(vm: AppViewModel) {
                         }
                         showEditor = false
                     },
-                ) { Text("Guardar") }
+                ) { Text(stringResource(R.string.guardar)) }
             },
-            dismissButton = { TcTextButton(onClick = { showEditor = false }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { showEditor = false }) { Text(stringResource(R.string.cancelar)) } },
         )
     }
 }
+

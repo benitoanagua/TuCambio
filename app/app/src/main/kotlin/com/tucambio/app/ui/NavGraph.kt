@@ -1,5 +1,6 @@
 package com.tucambio.app.ui
 
+import com.tucambio.app.R
 import com.tucambio.app.domain.model.Capability
 import com.tucambio.app.domain.model.UserProfile
 
@@ -22,21 +23,21 @@ object NavGraph {
     )
 
     /** Labels centralizados de destinos (barra inferior y *Más*). */
-    val labels = mapOf(
-        HOME to "Inicio",
-        "operations" to "Operaciones",
-        "movements" to "Movimientos",
-        "rates" to "Tasas",
-        "liquidations" to "Liquidaciones",
-        "caja" to "Caja",
-        "more" to "Más",
-        "admin" to "Administración",
-        "incidences" to "Incidencias",
-        "reports" to "Reportes e historial",
-        "notifications" to "Notificaciones",
-        "evidences" to "Evidencias",
-        "myDestinations" to "Mis destinos de pago",
-        "sync" to "Sincronización",
+    val labels = mapOf<String, Int>(
+        HOME to R.string.inicio,
+        "operations" to R.string.operaciones,
+        "movements" to R.string.movimientos,
+        "rates" to R.string.tasas,
+        "liquidations" to R.string.liquidaciones,
+        "caja" to R.string.caja,
+        MORE to R.string.mas,
+        "admin" to R.string.administracion,
+        "incidences" to R.string.incidencias,
+        "reports" to R.string.reportes_e_historial,
+        "notifications" to R.string.notificaciones,
+        "evidences" to R.string.evidencias,
+        "myDestinations" to R.string.mis_destinos_de_pago,
+        "sync" to R.string.sincronizacion,
     )
 
     /**

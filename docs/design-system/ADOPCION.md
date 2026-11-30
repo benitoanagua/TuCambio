@@ -48,8 +48,8 @@ Tamaño de lo que falta migrar (líneas de `ui/screens/`): `RateAdminScreens` 11
 | **3** (hecha) | **Navegación por capacidad**: filtrar la barra inferior y *Más* con `profile.can(...)`, guard de rutas protegidas (incl. deep link), centralizar labels | Cierra la brecha de `UX.md` §4 |
 | **4** (hecha) | `OperationScreens` y `MovementScreens`: `TcOperationCard`, `TcMovementCard`, transiciones solo si son válidas según `OperationStatus` | Núcleo operativo |
 | **5** (hecha) | `RateAdminScreens`, `SettlementCajaScreens`: `TcRateCard`, flujo de liquidación y lote, cierre forzado con motivo como acción destructiva (`TcDangerButton`, ADR-011). El indicador de diferencia de caja no aplica: no hay arqueo físico en el dominio (ver `COMPONENTS.md` §2) | Tasas, liquidación y caja |
-| **6** | `SyncScreens` (`TcSyncChip`, acciones solo Administrador), evidencias, widget y exportación de reportes | Offline y salidas |
-| **7** | Validación TalkBack en dispositivo (pendiente en `gap-analysis.md`), guard de tokens (sin `Color(0x…)` ni `dp` literales fuera de `theme/`), mover cadenas a `strings.xml` | Cierre de la adopción |
+| **6** (hecha) | `SyncScreens` (`TcSyncChip`, acciones solo Administrador, descarte con `TcDangerButton` + motivo obligatorio auditado, ADR-018), evidencias y reportes (ya migrados en Fase 5), widget con colores `Dark*` como excepción documentada | Offline y salidas |
+| **7** (hecha) | Guard de tokens (`DesignTokenGuardTest`), contraste WCAG automático (`TcColorContrastTest`), cadenas fijas a `strings.xml` (~320 recursos; las composiciones interpoladas con datos quedan como literales documentados), checklist TalkBack en `ACCESSIBILITY.md` §15 — **validación en dispositivo sigue pendiente** (`gap-analysis.md` G-AUX-03) | Cierre de la adopción |
 
 ## 4. Criterio de "pantalla migrada"
 
@@ -66,5 +66,5 @@ Tamaño de lo que falta migrar (líneas de `ui/screens/`): `RateAdminScreens` 11
 ## 5. Riesgos conocidos
 
 - **Tema de ventana según el sistema, no según la preferencia de la app**: `windowBackground` se resuelve por `values-night` (configuración del dispositivo). Si el usuario fuerza LIGHT en un sistema oscuro (o viceversa), puede verse un destello del color del sistema durante el primer frame; Compose corrige al instante. Límite aceptado de Android sin splash screen custom.
-- **Contraste verificado solo por construcción**: las parejas texto/fondo se eligieron con la razón WCAG, pero los tests actuales comprueban valores, no contraste. Un test de contraste automático queda para la Fase 7.
+- **Contraste verificado por test**: `TcColorContrastTest` calcula la razón WCAG de las parejas texto/fondo en Light y Dark (≥ 4.5:1 texto, ≥ 3:1 bordes/controles). La validación TalkBack en dispositivo sigue pendiente (checklist en `ACCESSIBILITY.md` §15).
 - **Marca**: `TcBrandColor` contiene placeholders heredados (ver `TOKENS.md` §Marca).
