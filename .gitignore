@@ -1,104 +1,57 @@
-# Dependency directories
+# Dependencias
+**/node_modules/
 /vendor/
-/node_modules/
 
-# Build artifacts
-/public/
-/build/
-/dist/
+# Salidas de build (Gradle/Android, web si existe)
 **/build/
 **/.gradle/
 **/.kotlin/
+/dist/
+/public/
 
-# Development files
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-.pnpm-debug.log*
-
-# Environment files
+# Desarrollo local
 .env
 .env.*
 !.env.example
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+*.log
 
-# IDE and editor files
-.vscode/
+# IDE y editor
 .idea/
+.vscode/
 *.swp
 *.swo
 *~
 
-# OS generated files
+# SO
 .DS_Store
-.DS_Store?
 ._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
 Thumbs.db
 
-# Composer files (keep composer.json and composer.lock)
-/composer.phar
-/composer.lock.dev
-# Frontend Assets      
-
-# Vite specific
-.vite/
-*.local
-
-# TypeScript
-*.tsbuildinfo
-
-# Source maps
-*.map
-*.css.map
-
-# Package Managers     
-package-lock.json
-.yarn/
-.yarnrc.yml
-.yarn/cache/
-.yarn/unplugged/
-.yarn/build-state.yml
-.yarn/install-state.gz
-.pnp.*
-pnpm-lock.yaml
-pnpm-debug.log*
-.bun.lockb
-
-# Temporary files      
+# Temporales
 .tmp/
 temp/
 tmp/
 
-# WordPress Specific   
-/wp/
-/wordpress/
-/uploads/
-*.zip
+# ── TuCambio: artefactos de testing, nunca versionados ──────────────
+# Reportes, evidencias y salidas generadas viven solo bajo build/.
+artifacts/
+app/app/src/test/screenshots/
+**/roborazzi/
+**/outputs/roborazzi/
+**/e2e-screens/
+# Imágenes generadas por tests (capturas, goldens, diffs)
+app/app/src/test/**/*.png
+app/app/src/test/**/*.webp
+app/app/src/test/**/*.jpg
+app/app/src/androidTest/**/*.png
+app/app/src/androidTest/**/*.webp
+app/app/src/androidTest/**/*.jpg
+# Binarios de resultados JUnit
+*.bin
+*.idx
+# Respaldos y restos de edición
+*.bak
+*.orig
 
-# Testing              
-/phpunit.xml
-/tests/_output/
-/tests/_support/_generated/
-jest-*.json
-/clover.xml
-/coverage/
-
-# Documentation        
-/docs/_build/
-/docs/_static/
-
-# PHPStan & PHPCS      
-.phpstan/cache/
-.phpcs-cache
-
-# Storybook
-/storybook-static/
-/storybook-out/
-*storybook.log
+# Los recursos de imagen de la app (src/main/res/) SÍ se versionan;
+# las reglas anteriores no aplican a src/main.
