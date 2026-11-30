@@ -56,6 +56,8 @@ class SyncContractTest {
                 "create-movement" -> json.decodeFromString<CreateExternalMovementRequest>(payload)
                 "associate-movement" -> json.decodeFromString<AssociateExternalMovementRequest>(payload)
                 "transition-movement" -> json.decodeFromString<TransitionExternalMovementRequest>(payload)
+                "unassociate-movement" -> json.decodeFromString<UnassociateMovementRequest>(payload)
+                "update-operation-draft" -> json.decodeFromString<UpdateOperationDraftRequest>(payload)
                 "pay-settlement" -> json.decodeFromString<PaySettlementRequest>(payload)
                 "pay-settlement-batch" -> json.decodeFromString<PaySettlementBatchRequest>(payload)
                 "finalize-settlement" -> json.decodeFromString<FinalizeSettlementRequest>(payload)

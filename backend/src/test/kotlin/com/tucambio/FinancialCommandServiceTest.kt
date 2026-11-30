@@ -64,6 +64,23 @@ class FinancialCommandServiceTest {
         assertEquals(32, repository.lastHash!!.size)
     }
 
+    @Test
+    fun missingSyncCommandsForwardKeyAndHash() {
+        val opId = "30000000-0000-0000-0000-0000000000aa"
+        val movId = "30000000-0000-0000-0000-0000000000cc"
+
+        service.unassociateMovement(actor, tenant,
+            UnassociateMovementRequest(movementId = movId), "unassoc-1")
+        assertEquals("unassoc-1", repository.lastKey)
+        assertEquals(32, repository.lastHash!!.size)
+
+        service.updateOperationDraft(actor, tenant, UpdateOperationDraftRequest(
+            operationId = opId, requestedAmount = "150.00", expectedVersion = 1,
+        ), "draft-1")
+        assertEquals("draft-1", repository.lastKey)
+        assertEquals(32, repository.lastHash!!.size)
+    }
+
     private class CapturingRepository : FinancialCommandRepository {
         var lastHash: ByteArray? = null
         var lastKey: String? = null
@@ -84,6 +101,8 @@ class FinancialCommandServiceTest {
         override fun createMovement(actorId: UUID, tenantId: UUID, request: CreateExternalMovementRequest, key: String, hash: ByteArray) = capture(key, hash)
         override fun associateMovement(actorId: UUID, tenantId: UUID, request: AssociateExternalMovementRequest, key: String, hash: ByteArray) = capture(key, hash)
         override fun transitionMovement(actorId: UUID, tenantId: UUID, movementId: String, request: TransitionExternalMovementRequest, key: String, hash: ByteArray) = capture(key, hash)
+        override fun unassociateMovement(actorId: UUID, tenantId: UUID, request: UnassociateMovementRequest, key: String, hash: ByteArray) = capture(key, hash)
+        override fun updateOperationDraft(actorId: UUID, tenantId: UUID, request: UpdateOperationDraftRequest, key: String, hash: ByteArray) = capture(key, hash)
         override fun paySettlement(actorId: UUID, tenantId: UUID, request: PaySettlementRequest, key: String, hash: ByteArray) = capture(key, hash)
         override fun paySettlementBatch(actorId: UUID, tenantId: UUID, request: PaySettlementBatchRequest, key: String, hash: ByteArray) = capture(key, hash)
         override fun finalizeSettlement(actorId: UUID, tenantId: UUID, request: FinalizeSettlementRequest, key: String, hash: ByteArray) = capture(key, hash)

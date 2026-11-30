@@ -115,6 +115,8 @@ fun Application.module(
             post("/api/v1/tenants/{tenantId}/operations") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
             post("/api/v1/tenants/{tenantId}/movements") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
             post("/api/v1/tenants/{tenantId}/movement-associations") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
+            post("/api/v1/tenants/{tenantId}/movement-unassociations") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
+            post("/api/v1/tenants/{tenantId}/operation-draft-updates") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
             post("/api/v1/tenants/{tenantId}/movements/{movementId}/transitions") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
             post("/api/v1/tenants/{tenantId}/settlement-payments") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
             post("/api/v1/tenants/{tenantId}/settlement-batch-payments") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
@@ -325,6 +327,18 @@ fun Application.module(
                         financialCommands.associateMovement(actor, tenant, call.receive<AssociateExternalMovementRequest>(), key)
                     }
                 }
+                post("/api/v1/tenants/{tenantId}/movement-unassociations") {
+                    if (financialCommands == null) call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_commands_not_configured"))
+                    else call.executeFinancialCommand { actor, tenant, key ->
+                        financialCommands.unassociateMovement(actor, tenant, call.receive<UnassociateMovementRequest>(), key)
+                    }
+                }
+                post("/api/v1/tenants/{tenantId}/operation-draft-updates") {
+                    if (financialCommands == null) call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_commands_not_configured"))
+                    else call.executeFinancialCommand { actor, tenant, key ->
+                        financialCommands.updateOperationDraft(actor, tenant, call.receive<UpdateOperationDraftRequest>(), key)
+                    }
+                }
                 post("/api/v1/tenants/{tenantId}/settlement-payments") {
                     if (financialCommands == null) call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_commands_not_configured"))
                     else call.executeFinancialCommand { actor, tenant, key ->
@@ -440,7 +454,7 @@ private suspend fun ApplicationCall.executeFinancialCommand(
     } catch (e: SQLException) {
         when (e.sqlState) {
             "42501" -> respond(HttpStatusCode.Forbidden, ErrorResponse("tenant_access_denied"))
-            "23505" -> respond(HttpStatusCode.Conflict, ErrorResponse("financial_command_conflict"))
+            "23505", "40001" -> respond(HttpStatusCode.Conflict, ErrorResponse("financial_command_conflict"))
             "23503" -> respond(HttpStatusCode.Conflict, ErrorResponse("financial_reference_conflict"))
             "23514", "22023", "22003", "22P02" -> respond(HttpStatusCode.UnprocessableEntity, ErrorResponse("financial_command_invalid"))
             else -> respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_command_unavailable"))

@@ -61,6 +61,16 @@ data class AssociateExternalMovementRequest(
 data class TransitionExternalMovementRequest(val targetStatus: String)
 
 @Serializable
+data class UnassociateMovementRequest(val movementId: String)
+
+@Serializable
+data class UpdateOperationDraftRequest(
+    val operationId: String,
+    val requestedAmount: String,
+    val expectedVersion: Int
+)
+
+@Serializable
 data class PaySettlementRequest(
     val operationId: String,
     val amount: String,
@@ -95,6 +105,8 @@ interface FinancialCommandRepository : AutoCloseable {
     fun createMovement(actorId: UUID, tenantId: UUID, request: CreateExternalMovementRequest, key: String, hash: ByteArray): JsonObject
     fun associateMovement(actorId: UUID, tenantId: UUID, request: AssociateExternalMovementRequest, key: String, hash: ByteArray): JsonObject
     fun transitionMovement(actorId: UUID, tenantId: UUID, movementId: String, request: TransitionExternalMovementRequest, key: String, hash: ByteArray): JsonObject
+    fun unassociateMovement(actorId: UUID, tenantId: UUID, request: UnassociateMovementRequest, key: String, hash: ByteArray): JsonObject
+    fun updateOperationDraft(actorId: UUID, tenantId: UUID, request: UpdateOperationDraftRequest, key: String, hash: ByteArray): JsonObject
     fun paySettlement(actorId: UUID, tenantId: UUID, request: PaySettlementRequest, key: String, hash: ByteArray): JsonObject
     fun paySettlementBatch(actorId: UUID, tenantId: UUID, request: PaySettlementBatchRequest, key: String, hash: ByteArray): JsonObject
     fun finalizeSettlement(actorId: UUID, tenantId: UUID, request: FinalizeSettlementRequest, key: String, hash: ByteArray): JsonObject
@@ -156,6 +168,18 @@ class PostgresFinancialCommandRepository private constructor(private val dataSou
             setString(4, request.targetStatus)
         }
 
+    override fun unassociateMovement(actorId: UUID, tenantId: UUID, request: UnassociateMovementRequest, key: String, hash: ByteArray) =
+        execute("select public.command_unassociate_external_movement(?, ?, ?, ?, ?)", actorId, tenantId, key, hash) {
+            setObject(3, uuid(request.movementId))
+        }
+
+    override fun updateOperationDraft(actorId: UUID, tenantId: UUID, request: UpdateOperationDraftRequest, key: String, hash: ByteArray) =
+        execute("select public.command_update_financial_operation_draft(?, ?, ?, ?, ?, ?, ?)", actorId, tenantId, key, hash) {
+            setObject(3, uuid(request.operationId))
+            setBigDecimal(4, decimal(request.requestedAmount))
+            setInt(5, request.expectedVersion)
+        }
+
     override fun paySettlement(actorId: UUID, tenantId: UUID, request: PaySettlementRequest, key: String, hash: ByteArray) =
         execute("select public.command_pay_settlement(?, ?, ?, ?, ?, ?, ?, ?, ?)", actorId, tenantId, key, hash) {
             setObject(3, uuid(request.operationId))
@@ -202,6 +226,10 @@ class PostgresFinancialCommandRepository private constructor(private val dataSou
                     "select public.command_create_currency_rate(?, ?, ?, ?, ?, ?, ?, ?, ?)" -> 8
                     "select public.command_create_financial_operation(?, ?, ?, ?, ?, ?, ?, ?)" -> 7
                     "select public.command_create_external_movement(?, ?, ?, ?, ?, ?, ?, ?, ?)" -> 8
+                    "select public.command_associate_external_movement(?, ?, ?, ?, ?, ?, ?)" -> 6
+                    "select public.command_transition_external_movement(?, ?, ?, ?, ?, ?)" -> 5
+                    "select public.command_unassociate_external_movement(?, ?, ?, ?, ?)" -> 4
+                    "select public.command_update_financial_operation_draft(?, ?, ?, ?, ?, ?, ?)" -> 6
                     "select public.command_pay_settlement(?, ?, ?, ?, ?, ?, ?, ?, ?)" -> 8
                     "select public.command_pay_settlement_batch(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)" -> 9
                     "select public.command_finalize_settlement(?, ?, ?, ?, ?)" -> 4
@@ -284,6 +312,12 @@ class FinancialCommandService(private val repository: FinancialCommandRepository
 
     fun transitionMovement(actor: UUID, tenant: UUID, movementId: String, request: TransitionExternalMovementRequest, key: String) =
         repository.transitionMovement(actor, tenant, movementId, request, key, hash(mapOf("movementId" to movementId, "targetStatus" to request.targetStatus)))
+
+    fun unassociateMovement(actor: UUID, tenant: UUID, request: UnassociateMovementRequest, key: String) =
+        repository.unassociateMovement(actor, tenant, request, key, hash(request))
+
+    fun updateOperationDraft(actor: UUID, tenant: UUID, request: UpdateOperationDraftRequest, key: String) =
+        repository.updateOperationDraft(actor, tenant, request, key, hash(request))
 
     fun paySettlement(actor: UUID, tenant: UUID, request: PaySettlementRequest, key: String) =
         repository.paySettlement(actor, tenant, request, key, hash(request))
