@@ -163,7 +163,7 @@ Rutas abreviadas en este documento:
 | G-SYN-02 | Sincronización | RESUELTO Y VALIDADO (PR-31/ADR-020) | P2 | PR-31 | Entradas sin organización adoptadas solo para su perfil (o legado), nunca reasignadas; `SyncHardeningTest` (`entrada sin organizacion se adopta solo para su perfil`) |
 | G-SYN-03 | Sincronización | RESUELTO Y VALIDADO (PR-31/ADR-021) | P2 | PR-31 | Descarte en cascada transitivo con restauración; BLOCKED descartable; `SyncHardeningTest` (`descarte en cascada transitivo…`, `padre descartado no envia hijos…`) |
 | G-SYN-04 | Sincronización | RESUELTO Y VALIDADO (PR-31/ADR-022) | P2 | PR-31 | Payload reemplazado solo si nunca pudo llegar al servidor; ediciones post-envío rechazadas; `SyncHardeningTest` (`edicion antes del envio…`, `edicion tras sent…`, `edicion de movimiento declarado…`) |
-| G-SYN-05 | Sincronización | PARCIAL — decisión documentada (ADR-022/023/024/025/026/H5) | P3 | PR-31, PR-34..PR-37 | Pull acotado (ADR-026): catálogo, tasas y estados confirmados de entidades mapeadas; entidades remotas nuevas no se insertan (reads sin campos locales obligatorios). Sin desasociación remota ni edición servidor; estados de revisión de evidencia no viajan. Liquidación individual/lote (ADR-023/024) y evidencias (ADR-025) con paridad; la evidencia mínima sigue sin ser verificable en servidor |
+| G-SYN-05 | Sincronización | PARCIAL — decisión documentada (ADR-022..ADR-027/H5) | P3 | PR-31, PR-34..PR-38 | Pull acotado (ADR-026): catálogo, tasas y estados confirmados de entidades mapeadas; entidades remotas nuevas no se insertan (reads sin campos locales obligatorios). Desasociación remota y edición de borrador con `expected_version` implementadas (ADR-027, PR-38); estados de revisión de evidencia no viajan. Liquidación individual/lote (ADR-023/024) y evidencias (ADR-025) con paridad; la evidencia mínima sigue sin ser verificable en servidor |
 
 ### 5.2 Detalle
 
@@ -1276,14 +1276,14 @@ Rutas abreviadas en este documento:
 | ID | G-SYN-05 |
 | Área | Sincronización |
 | Flujo origen | (transversal) |
-| Estado destino | PARCIAL — decisión documentada (ADR-022/023/024/H5) |
+| Estado destino | PARCIAL — decisión documentada (ADR-022..ADR-027/H5) |
 | Evidencia origen | Alcance de sincronización por comandos |
-| Evidencia destino | Limitaciones explícitas: pull acotado (ADR-026), sin sincronización de desasociación, estados de revisión de evidencia sin comando remoto, servidor sin comandos de edición; las ediciones post-envío divergen (servidor = autoridad). Liquidación individual/lote remotas con paridad (ADR-023/024) y evidencias con subida firmada + vínculo append-only (ADR-025, PR-36); la evidencia remota queda `available` pero su revisión no viaja, así que la regla local de evidencia mínima/incidencias abiertas sigue sin ser verificable en servidor |
-| Comportamiento faltante | Pull, desasociación remota, evidencias remotas, edición remota |
+| Evidencia destino | Limitaciones explícitas: pull acotado (ADR-026), estados de revisión de evidencia sin comando remoto; la edición remota de borrador existe solo mientras la operación siga PENDING sin movimientos ni tasa (`expected_version`, ADR-027) y las ediciones post-avance divergen (servidor = autoridad). Liquidación individual/lote remotas con paridad (ADR-023/024) y evidencias con subida firmada + vínculo append-only (ADR-025, PR-36); la evidencia remota queda `available` pero su revisión no viaja, así que la regla local de evidencia mínima/incidencias abiertas sigue sin ser verificable en servidor |
+| Comportamiento faltante | Pull completo, revisión de evidencias remota, edición remota post-avance |
 | Impacto | Divergencias locales↔remotas documentadas; no bloquea la operación offline |
 | Prioridad | P3 |
 | Dependencias | ADR-022, trabajo futuro de backend |
-| Solución propuesta | Documentado; requiere nuevos comandos remotos (fuera de alcance actual) |
+| Solución propuesta | Documentado en ADR-022..ADR-027; desasociación y edición de borrador ya implementadas (PR-38); pull acotado y revisión de evidencias siguen como trabajo futuro |
 | Criterio de aceptación | Limitación explícita en ADR-004/ADR-022 |
 | Pruebas requeridas / dónde corren | — (documental) |
 | PR | PR-31 |

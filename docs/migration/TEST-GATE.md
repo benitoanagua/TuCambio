@@ -154,3 +154,33 @@ Se añadió AuthPort, vínculo de identidad remota en DataStore, proveedor Supab
 - Validación E2E contra backend+Supabase reales (PR-33, opcional y manual).
 - Run de CI remoto: pendiente de confirmar en GitHub Actions los runs de `android-app-ci` y `backend-ci` sobre el HEAD de `feat/pay-settlement-batch`; no se da por verde sin URL/SHA/resultado.
 - Ratificación formal de los ADR-007 a ADR-024.
+
+## Reejecución — evidencias C3 (rama `feat/sync-evidences`, merge `bcb777b`)
+
+- Sin migración Room nueva (sigue v17). Backend ya tenía el flujo de evidencias (`/evidence`, URL firmada, `/evidence/{id}/complete`, `/evidence-links`); el trabajo fue app + gateway.
+- Comandos: `cd app && ./gradlew :app:testDebugUnitTest :app:testReleaseUnitTest :app:lintDebug :app:assembleDebug` → BUILD SUCCESSFUL; `cd backend && gradle test` → verde. Tests nuevos en `SyncHardeningTest` (encolado upload+links, resolución remota, backfill de evidencias) y `SyncContractTest` (vectores a 12 comandos). El recuento exacto por iteración quedó absorbido en el total de C5 (221/variante); el detalle por commit está en el historial.
+- Pendiente igual que el resto: asserts SQL no ejecutados (sin Supabase local), E2E real (PR-33), CI remoto sin confirmar, ratificación ADR-025.
+
+## Reejecución — pull mínimo C4 (rama `feat/sync-pull`, merge `2dc11ad`)
+
+- Migración SQL nueva: `supabase/migrations/20261201000100_tenant_catalog_read.sql` (`query_tenant_catalog`, `security definer`, capability `financial.read`). Assert nuevo: `supabase/tests/assert_tenant_catalog_read.sql` (**escrito, no ejecutado**: requiere Supabase local — pendiente de PR-33).
+- Backend: rutas de lectura en `Application.kt` + `FinancialReadQueries.kt`. App: `SyncPull.kt` (catálogo/tasas/movimientos CONFIRMED/operaciones FINALIZED, reconciliación → incidencia `sync-pull:`, informe con conflictos/remoteOnly/failedSections) + métodos del gateway.
+- Comandos: gate Android completo → BUILD SUCCESSFUL; `gradle test` backend → verde. 4 tests nuevos de pull en `SyncHardeningTest`.
+- Pendiente: assert SQL sin ejecutar, E2E real (PR-33), CI remoto sin confirmar, ratificación ADR-026.
+
+## Reejecución — comandos faltantes C5 (rama `feat/sync-missing-commands`)
+
+- Migración SQL nueva: `supabase/migrations/20261202000100_missing_sync_commands.sql` (`financial_operations.version` + `command_unassociate_external_movement` + `command_update_financial_operation_draft`, `security definer`, capability `operations.operate`, idempotencia por clave, evento de dominio por comando). Assert nuevo: `supabase/tests/assert_missing_sync_commands.sql` (**escrito, no ejecutado**: requiere Supabase local — pendiente de PR-33).
+- Sin cambios de esquema Room (sigue v17; `17.json` ya versionado).
+- Backend: DTOs `UnassociateMovementRequest`/`UpdateOperationDraftRequest`, `PostgresFinancialCommandRepository`, `FinancialCommandService`, rutas `POST /movement-unassociations` y `POST /operation-draft-updates`; sqlState `40001` mapeado a 409 (antes caía en 503 → reintento infinito). Fix latente: `associateMovement`/`transitionMovement` no estaban en la tabla `last` de `execute` (la clave de idempotencia pisaba el último parámetro de negocio).
+- App: `SyncPayloads.unassociateMovement`/`updateOperationDraft`, `OutboxRecorder.entryStatus`/`draftEditContext`, `updateDraft` encola el comando solo cuando `create-operation` está SENT (ADR-027), `unassociate` encola solo si había asociación local, dispatcher resuelve `movementId`/`operationId` vía `remote_id_map`.
+- Comandos ejecutados: `cd app && ./gradlew --no-daemon :app:testDebugUnitTest :app:testReleaseUnitTest :app:lintDebug :app:assembleDebug` → **BUILD SUCCESSFUL**; tests reales desde `app/build/test-results`: **221 tests por variante (debug y release), 0 fallos, 0 errores** (1 skipped por assumption en debug). Backend: `gradle test` → **BUILD SUCCESSFUL, 61 tests, 0 fallos**.
+- Vectores `docs/migration/vectors/sync-contract.json`: 14 comandos (antes 12). ADR-027 registrado.
+- Nuevos tests: `SyncHardeningTest` (`unassociate encola…`, `unassociate y update-draft resuelven ids remotos…`, `edicion tras sent…` actualizado a ADR-027), `FinancialCommandServiceTest.missingSyncCommandsForwardKeyAndHash`, `SyncContractTest` app+backend con los 2 vectores nuevos.
+
+### Pendiente de validación (no ejecutado)
+
+- `supabase/tests/assert_missing_sync_commands.sql` contra PostgreSQL/Supabase local (Docker).
+- Validación E2E contra backend+Supabase reales (PR-33, opcional y manual).
+- Run de CI remoto: pendiente de confirmar en GitHub Actions los runs de `android-app-ci` y `backend-ci` sobre el HEAD de `feat/sync-missing-commands`; no se da por verde sin URL/SHA/resultado.
+- Ratificación formal de los ADR-007 a ADR-027.
