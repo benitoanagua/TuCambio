@@ -16,12 +16,10 @@ import com.tucambio.app.ui.components.TcCard
 import com.tucambio.app.ui.components.TcKvRow
 import com.tucambio.app.ui.components.TcLoading
 import com.tucambio.app.ui.components.TcStatusChip
+import com.tucambio.app.ui.components.tcStatusTone
 import com.tucambio.app.ui.theme.TcColor
 import com.tucambio.app.ui.theme.TcSpacing
 import com.tucambio.app.ui.theme.TcType
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 // Componentes compartidos legados (pre-Tc*). Se conservan deprecados hasta
 // que cada pantalla migre en su fase de ADOPCION.md; delegan en los
@@ -80,15 +78,7 @@ fun MoneyText(money: Money?, modifier: Modifier = Modifier, label: String? = nul
 )
 @Composable
 fun StatusChip(status: String, label: String? = null) {
-    // Mismo criterio que la versión anterior: tono semántico por estado,
-    // sin anunciar acción a TalkBack (TcStatusChip es Surface+Text).
-    val color = when (status) {
-        "FINALIZADA", "VALIDA", "CONFIRMADO", "COMPLETADO", "RESUELTA" -> TcColor.Success
-        "RECHAZADA", "CANCELADA", "NO_CONFIRMADO", "OBSERVADA", "ERROR", "DESCARTADA" -> TcColor.Error
-        "EXPIRADA" -> TcColor.TextSecondary
-        else -> TcColor.Info
-    }
-    TcStatusChip(label = label ?: status, color = color)
+    TcStatusChip(label = label ?: status, color = tcStatusTone(status))
 }
 
 @Deprecated("Usar TcKvRow (COMPONENTS.md §3).", ReplaceWith("TcKvRow"))
@@ -113,8 +103,3 @@ fun ErrorText(message: String?) {
 fun LoadingBox() {
     TcLoading()
 }
-
-fun formatInstant(millis: Long): String =
-    SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(millis))
-
-fun formatMoneyShort(m: Money): String = "${m.toPlainString()} ${m.currencyCode}"

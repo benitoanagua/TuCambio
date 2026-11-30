@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -12,15 +13,24 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tucambio.app.domain.model.*
 import com.tucambio.app.application.rounding
 import com.tucambio.app.ui.*
+import com.tucambio.app.ui.components.*
+import com.tucambio.app.ui.layout.*
+import com.tucambio.app.ui.theme.*
 import kotlinx.coroutines.launch
 
 // ── Lista de operaciones ─────────────────────────────────────────────
+
+@Deprecated("Usar TcOperationCard (COMPONENTS.md §3)")
+@Composable
+fun OperationRow(op: Operation, onClick: () -> Unit) {
+    TcOperationCard(op, onClick = onClick)
+}
 
 @Composable
 fun OperationsScreen(vm: AppViewModel, onOpen: (String) -> Unit, onCreate: () -> Unit) {
@@ -41,40 +51,37 @@ fun OperationsScreen(vm: AppViewModel, onOpen: (String) -> Unit, onCreate: () ->
             }
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
-            Text("Operaciones", style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text("Todas") })
-                OperationStatus.entries.forEach { s ->
-                    FilterChip(selected = filter == s, onClick = { filter = if (filter == s) null else s },
-                        label = { Text(s.label) })
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding).padding(horizontal = TcScreenMargin()),
+            contentPadding = PaddingValues(vertical = TcSpacing.Space06),
+            verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
+        ) {
+            item { TcPageHeader("Operaciones") }
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
+                    item {
+                        TcFilterChip(selected = filter == null, onClick = { filter = null }, label = "Todas")
+                    }
+                    items(OperationStatus.entries) { s ->
+                        TcFilterChip(
+                            selected = filter == s,
+                            onClick = { filter = if (filter == s) null else s },
+                            label = s.label,
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(visible, key = { it.id }) { op ->
-                    OperationRow(op, onClick = { onOpen(op.id) })
+            if (visible.isEmpty()) {
+                item {
+                    TcStatePanel(
+                        state = TcContentState.Empty,
+                        title = "Sin operaciones",
+                        message = if (filter != null) "No hay operaciones en estado ${filter!!.label}." else "Todavía no hay operaciones.",
+                    )
                 }
             }
-        }
-    }
-}
-
-@Composable
-fun OperationRow(op: Operation, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(op.id.take(13), style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                StatusChip(op.status.name, op.status.label)
-            }
-            Spacer(Modifier.height(4.dp))
-            Text("${op.type.label}: ${formatMoneyShort(op.requestedAmount)} → ${op.targetCurrencyCode}",
-                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            op.finalTargetAmount?.let {
-                Text("Final: ${formatMoneyShort(it)}", style = MaterialTheme.typography.bodySmall)
+            items(visible, key = { it.id }) { op ->
+                TcOperationCard(op, onClick = { onOpen(op.id) })
             }
         }
     }
@@ -100,7 +107,6 @@ fun OperationCreateScreen(vm: AppViewModel, onDone: () -> Unit) {
     // Una clave por entrada al formulario: los reintentos del mismo envío
     // devuelven la misma operación en lugar de duplicarla (G-OPS-03).
     val creationKey = remember { java.util.UUID.randomUUID().toString() }
-    val scope = rememberCoroutineScope()
 
     val selectedPair = pairs.firstOrNull { it.id == pairId }
     val expectedSource = selectedPair?.let {
@@ -121,60 +127,75 @@ fun OperationCreateScreen(vm: AppViewModel, onDone: () -> Unit) {
         )
     }
 
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text("Nueva operación", style = MaterialTheme.typography.headlineSmall) }
+    LazyColumn(
+        Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()),
+        contentPadding = PaddingValues(vertical = TcSpacing.Space06),
+        verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
+    ) {
+        item { TcPageHeader("Nueva operación") }
         item {
-            SectionCard("Tipo") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TcSection(title = "Tipo") {
+                Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
                     CommercialType.entries.forEach { t ->
-                        FilterChip(selected = type == t, onClick = { type = t }, label = { Text(t.label) })
+                        TcFilterChip(selected = type == t, onClick = { type = t }, label = t.label)
                     }
                 }
             }
         }
         item {
-            SectionCard("Par de monedas") {
-                pairs.filter { it.enabled }.forEach { p ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Text("${p.baseCurrencyCode} / ${p.quoteCurrencyCode}",
-                            style = MaterialTheme.typography.bodyLarge)
-                        RadioButton(selected = pairId == p.id, onClick = { pairId = p.id })
+            TcSection(title = "Par de monedas") {
+                TcCard {
+                    pairs.filter { it.enabled }.forEach { p ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space02 / 2),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("${p.baseCurrencyCode} / ${p.quoteCurrencyCode}", style = TcType.Body02, color = TcColor.TextPrimary)
+                            RadioButton(selected = pairId == p.id, onClick = { pairId = p.id })
+                        }
                     }
                 }
             }
         }
         item {
-            SectionCard("Monto") {
-                OutlinedTextField(
-                    value = amount, onValueChange = { amount = it },
-                    label = { Text("Monto en ${expectedSource ?: "moneda origen"}") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                estimate?.let {
-                    Text("Estimación: ${formatMoneyShort(it)} (sujeta a tasa vigente al verificar)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                // Disponibilidad por dimensión (G-MON-04): se avisa, no se bloquea
-                // (la política de bloqueo sigue pendiente de D05/P19/P20).
-                availabilityIssues.forEach { issue ->
-                    Text("⚠ ${issue.dimension.label}: ${issue.reason}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error)
+            TcSection(title = "Monto") {
+                TcCard {
+                    TcTextField(
+                        value = amount,
+                        onValueChange = { amount = it },
+                        label = "Monto en ${expectedSource ?: "moneda origen"}",
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    )
+                    estimate?.let {
+                        Text(
+                            "Estimación: ${formatMoneyShort(it)} (sujeta a tasa vigente al verificar)",
+                            style = TcType.Body01,
+                            color = TcColor.TextSecondary,
+                        )
+                    }
+                    // Disponibilidad por dimensión (G-MON-04): se avisa, no se bloquea
+                    // (la política de bloqueo sigue pendiente de D05/P19/P20).
+                    availabilityIssues.forEach { issue ->
+                        Text(
+                            "⚠ ${issue.dimension.label}: ${issue.reason}",
+                            style = TcType.Body01,
+                            color = TcColor.Error,
+                        )
+                    }
                 }
             }
         }
         item {
-            Button(
+            TcPrimaryButton(
                 enabled = pairId != null && !submitting &&
                     Money.parseOrNull(expectedSource ?: "", amount) != null,
+                loading = submitting,
                 onClick = {
-                    val p = selectedPair ?: return@Button
-                    val src = expectedSource ?: return@Button
-                    val m = Money.parseOrNull(src, amount) ?: return@Button
+                    val p = selectedPair ?: return@TcPrimaryButton
+                    val src = expectedSource ?: return@TcPrimaryButton
+                    val m = Money.parseOrNull(src, amount) ?: return@TcPrimaryButton
                     submitting = true
                     vm.run {
                         opUC.createOperation(
@@ -185,7 +206,7 @@ fun OperationCreateScreen(vm: AppViewModel, onDone: () -> Unit) {
                     onDone()
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text(if (submitting) "Creando…" else "Crear operación") }
+            ) { Text("Crear operación") }
         }
     }
 }
@@ -259,181 +280,198 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(
+        Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()),
+        contentPadding = PaddingValues(vertical = TcSpacing.Space06),
+        verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
+    ) {
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(op.id, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                StatusChip(op.status.name, op.status.label)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(op.id, style = TcType.Heading03, color = TcColor.TextPrimary)
+                TcStatusChip(label = op.status.label, color = tcStatusTone(op.status.name))
             }
         }
         item {
-            SectionCard("Detalle") {
-                KvRow("Tipo", op.type.label)
-                KvRow("Origen", "${op.sourceCurrencyCode} (${formatMoneyShort(op.requestedAmount)})")
-                KvRow("Destino", op.targetCurrencyCode)
-                op.estimatedTargetAmount?.let { KvRow("Estimación", formatMoneyShort(it)) }
-                op.finalTargetAmount?.let { KvRow("Monto final", formatMoneyShort(it)) }
-                op.appliedRateValue?.let { KvRow("Tasa aplicada", it.toPlainString()) }
-                op.appliedRateAt?.let { KvRow("Tasa vigente desde", formatInstant(it)) }
-                op.destinationSnapshot?.let { snap ->
-                    val d = Destination.parseSnapshot(snap)
-                    KvRow("Destino liquidación", "${d["label"]} — ${d["institution"]}")
-                }
-                op.depositDestinationSnapshot?.let { snap ->
-                    val d = Destination.parseSnapshot(snap)
-                    val detail = d["account"]?.takeIf { it.isNotBlank() }
-                        ?: d["wallet"]?.takeIf { it.isNotBlank() }
-                        ?: d["qr"]?.takeIf { it.isNotBlank() }
-                    KvRow("Depositar en", "${d["label"]} — ${d["institution"]}" +
-                        (detail?.let { " · $it" } ?: ""))
-                }
-                op.thirdPartyDestinationId?.let { destId ->
-                    // D08/ADR-009: autorización de cuenta de terceros visible
-                    // en la tarjeta de la operación.
-                    val dName = destinations.firstOrNull { it.id == destId }?.label
-                        ?: Destination.parseSnapshot(op.destinationSnapshot ?: "")["label"]
-                    SectionCard("Cuenta de terceros") {
-                        KvRow("Destino", dName ?: "${destId.take(13)} (terceros)")
-                        op.thirdPartyDeclaredBy?.let {
-                            KvRow("Declarada por", it.take(13))
-                        }
-                        op.thirdPartyDeclaredReason?.let {
-                            KvRow("Motivo", it)
-                        }
-                        op.thirdPartyApprovedBy?.let {
-                            KvRow("Aprobada por", it.take(13))
-                        }
-                        op.thirdPartyRejectionReason?.let {
-                            KvRow("Rechazada", it)
-                        }
-                        when {
-                            op.thirdPartyApprovedBy != null ->
-                                Text("Autorizada por OPERACIONES", style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary)
-                            op.thirdPartyRejectionReason != null ->
-                                Text("Rechazada: requiere nueva declaración", style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error)
-                            op.thirdPartyDeclaredBy != null ->
-                                Text("Pendiente de revisión por OPERACIONES", style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TcSection(title = "Detalle") {
+                TcCard {
+                    TcKvRow("Tipo", op.type.label)
+                    TcKvRow("Origen", "${op.sourceCurrencyCode} (${formatMoneyShort(op.requestedAmount)})")
+                    TcKvRow("Destino", op.targetCurrencyCode)
+                    op.estimatedTargetAmount?.let { TcKvRow("Estimación", formatMoneyShort(it)) }
+                    op.finalTargetAmount?.let { TcKvRow("Monto final", formatMoneyShort(it)) }
+                    op.appliedRateValue?.let { TcKvRow("Tasa aplicada", it.toPlainString()) }
+                    op.appliedRateAt?.let { TcKvRow("Tasa vigente desde", formatInstant(it)) }
+                    op.destinationSnapshot?.let { snap ->
+                        val d = Destination.parseSnapshot(snap)
+                        TcKvRow("Destino liquidación", "${d["label"]} — ${d["institution"]}")
+                    }
+                    op.depositDestinationSnapshot?.let { snap ->
+                        val d = Destination.parseSnapshot(snap)
+                        val detail = d["account"]?.takeIf { it.isNotBlank() }
+                            ?: d["wallet"]?.takeIf { it.isNotBlank() }
+                            ?: d["qr"]?.takeIf { it.isNotBlank() }
+                        TcKvRow("Depositar en", "${d["label"]} — ${d["institution"]}" +
+                            (detail?.let { " · $it" } ?: ""))
+                    }
+                    op.thirdPartyDestinationId?.let { destId ->
+                        // D08/ADR-009: autorización de cuenta de terceros visible
+                        // en la tarjeta de la operación.
+                        val dName = destinations.firstOrNull { it.id == destId }?.label
+                            ?: Destination.parseSnapshot(op.destinationSnapshot ?: "")["label"]
+                        TcSection(title = "Cuenta de terceros") {
+                            TcCard {
+                                TcKvRow("Destino", dName ?: "${destId.take(13)} (terceros)")
+                                op.thirdPartyDeclaredBy?.let { TcKvRow("Declarada por", it.take(13)) }
+                                op.thirdPartyDeclaredReason?.let { TcKvRow("Motivo", it) }
+                                op.thirdPartyApprovedBy?.let { TcKvRow("Aprobada por", it.take(13)) }
+                                op.thirdPartyRejectionReason?.let { TcKvRow("Rechazada", it) }
+                                when {
+                                    op.thirdPartyApprovedBy != null ->
+                                        Text("Autorizada por OPERACIONES", style = TcType.Body01, color = TcColor.PrimaryAction)
+                                    op.thirdPartyRejectionReason != null ->
+                                        Text("Rechazada: requiere nueva declaración", style = TcType.Body01, color = TcColor.Error)
+                                    op.thirdPartyDeclaredBy != null ->
+                                        Text("Pendiente de revisión por OPERACIONES", style = TcType.Body01, color = TcColor.TextSecondary)
+                                }
+                            }
                         }
                     }
+                    op.rejectReason?.let { TcKvRow("Motivo rechazo", it) }
+                    op.cancelReason?.let { TcKvRow("Motivo cancelación", it) }
                 }
-                op.rejectReason?.let { KvRow("Motivo rechazo", it) }
-                op.cancelReason?.let { KvRow("Motivo cancelación", it) }
             }
         }
 
-        // Acciones por estado y capacidad
+        // Acciones por estado y capacidad. Las transiciones se ofrecen solo
+        // si la FSM las permite (OperationStatus.allowedTransitions) — la UI
+        // no duplica la lógica, solo consulta canTransitionTo.
         item {
-            SectionCard("Acciones") {
-                when (op.status) {
-                    OperationStatus.BORRADOR -> {
-                        if (me.can(Capability.OPERAR)) {
-                            OutlinedButton(onClick = {
-                                draftAmount = op.requestedAmount.toPlainString()
-                                showEditDraft = true
-                            }) { Text("Editar borrador") }
-                            Button(onClick = { vm.run { opUC.submit(me, op.id, op.version) } }) { Text("Enviar a pendiente") }
-                        }
-                    }
-                    OperationStatus.PENDIENTE -> {
-                        Text("Esperando movimiento de origen y verificación.", style = MaterialTheme.typography.bodySmall)
-                    }
-                    OperationStatus.EN_VERIFICACION -> {
-                        if (me.can(Capability.VERIFICAR)) {
-                            Button(onClick = { vm.run { opUC.approveForLiquidation(me, op.id, op.version) } }) { Text("Aprobar para liquidación") }
-                            OutlinedTextField(value = reason, onValueChange = { reason = it },
-                                label = { Text("Motivo (para rechazar)") }, modifier = Modifier.fillMaxWidth())
-                            OutlinedButton(onClick = {
-                                vm.run { opUC.reject(me, op.id, reason.ifBlank { "Rechazado en revisión" }, op.version) }
-                            }) { Text("Rechazar") }
-                        }
-                    }
-                    OperationStatus.PENDIENTE_LIQUIDACION -> {
-                        // Destino de pago confirmado por el titular (G-LIQ-03).
-                        op.destinationSnapshot?.let { snap ->
-                            val d = Destination.parseSnapshot(snap)
-                            Text("Destino de pago: ${d["label"]} — ${d["institution"]}",
-                                style = MaterialTheme.typography.bodySmall)
-                        }
-                        if (me.can(Capability.OPERAR) && op.ownerId == me.id) {
-                            OutlinedButton(onClick = {
-                                destPickerForOwner = true
-                                showDestPicker = true
-                            }) {
-                                Text(if (op.destinationId == null) "Confirmar destino de pago"
-                                    else "Cambiar destino de pago")
+            TcSection(title = "Acciones") {
+                TcCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                        when {
+                            op.status == OperationStatus.BORRADOR && me.can(Capability.OPERAR) -> {
+                                TcSecondaryButton(onClick = {
+                                    draftAmount = op.requestedAmount.toPlainString()
+                                    showEditDraft = true
+                                }) { Text("Editar borrador") }
+                                if (op.canTransitionTo(OperationStatus.PENDIENTE)) {
+                                    TcPrimaryButton(onClick = { vm.run { opUC.submit(me, op.id, op.version) } }) {
+                                        Text("Enviar a pendiente")
+                                    }
+                                }
                             }
-                            // D08: si el destino confirmado es de terceros y no
-                            // hay autorización vigente, el titular lo declara.
-                            val payoutThirdParty = destinations.firstOrNull {
-                                it.id == op.destinationId && it.thirdParty
-                            } != null
-                            if (payoutThirdParty && op.thirdPartyApprovedBy == null &&
-                                op.thirdPartyDeclaredBy == null) {
-                                OutlinedButton(onClick = { showThirdPartyDeclare = true }) {
-                                    Text("Declarar cuenta de terceros")
+                            op.status == OperationStatus.PENDIENTE -> {
+                                Text("Esperando movimiento de origen y verificación.", style = TcType.Body01, color = TcColor.TextSecondary)
+                            }
+                            op.status == OperationStatus.EN_VERIFICACION && me.can(Capability.VERIFICAR) -> {
+                                if (op.canTransitionTo(OperationStatus.PENDIENTE_LIQUIDACION)) {
+                                    TcPrimaryButton(onClick = { vm.run { opUC.approveForLiquidation(me, op.id, op.version) } }) {
+                                        Text("Aprobar para liquidación")
+                                    }
+                                }
+                                TcTextField(
+                                    value = reason,
+                                    onValueChange = { reason = it },
+                                    label = "Motivo (para rechazar)",
+                                    singleLine = true,
+                                )
+                                if (op.canTransitionTo(OperationStatus.RECHAZADA)) {
+                                    TcDangerButton(onClick = {
+                                        vm.run { opUC.reject(me, op.id, reason.ifBlank { "Rechazado en revisión" }, op.version) }
+                                    }) { Text("Rechazar") }
+                                }
+                            }
+                            op.status == OperationStatus.PENDIENTE_LIQUIDACION -> {
+                                // Destino de pago confirmado por el titular (G-LIQ-03).
+                                op.destinationSnapshot?.let { snap ->
+                                    val d = Destination.parseSnapshot(snap)
+                                    Text("Destino de pago: ${d["label"]} — ${d["institution"]}",
+                                        style = TcType.Body01, color = TcColor.TextSecondary)
+                                }
+                                if (me.can(Capability.OPERAR) && op.ownerId == me.id) {
+                                    TcSecondaryButton(onClick = {
+                                        destPickerForOwner = true
+                                        showDestPicker = true
+                                    }) {
+                                        Text(if (op.destinationId == null) "Confirmar destino de pago"
+                                            else "Cambiar destino de pago")
+                                    }
+                                    // D08: si el destino confirmado es de terceros y no
+                                    // hay autorización vigente, el titular lo declara.
+                                    val payoutThirdParty = destinations.firstOrNull {
+                                        it.id == op.destinationId && it.thirdParty
+                                    } != null
+                                    if (payoutThirdParty && op.thirdPartyApprovedBy == null &&
+                                        op.thirdPartyDeclaredBy == null) {
+                                        TcSecondaryButton(onClick = { showThirdPartyDeclare = true }) {
+                                            Text("Declarar cuenta de terceros")
+                                        }
+                                    }
+                                }
+                                if (me.can(Capability.VERIFICAR) && op.thirdPartyDeclaredBy != null &&
+                                    op.thirdPartyApprovedBy == null && op.thirdPartyRejectionReason == null) {
+                                    // Revisión OPERACIONES de la declaración (D08).
+                                    TcSecondaryButton(onClick = {
+                                        vm.run {
+                                            opUC.reviewThirdPartyDestination(me, op.id, approve = true,
+                                                expectedVersion = op.version)
+                                        }
+                                    }) { Text("Aprobar cuenta de terceros") }
+                                    TcSecondaryButton(onClick = {
+                                        vm.run {
+                                            opUC.reviewThirdPartyDestination(me, op.id, approve = false,
+                                                rejectionReason = reason.ifBlank { "Declaración no procedente" },
+                                                expectedVersion = op.version)
+                                        }
+                                    }) { Text("Rechazar cuenta de terceros") }
+                                }
+                                if (me.can(Capability.LIQUIDAR) &&
+                                    op.canTransitionTo(OperationStatus.EN_LIQUIDACION)) {
+                                    TcSecondaryButton(onClick = {
+                                        destPickerForOwner = false
+                                        showDestPicker = true
+                                    }) { Text("Solicitar liquidación") }
+                                }
+                            }
+                            op.status == OperationStatus.EN_LIQUIDACION -> {
+                                if (me.can(Capability.OPERAR) && op.ownerId == me.id &&
+                                    op.canTransitionTo(OperationStatus.FINALIZADA)) {
+                                    TcPrimaryButton(onClick = { vm.run { opUC.confirmReceipt(me, op.id, op.version) } }) {
+                                        Text("Confirmar recepción")
+                                    }
                                 }
                             }
                         }
-                        if (me.can(Capability.VERIFICAR) && op.thirdPartyDeclaredBy != null &&
-                            op.thirdPartyApprovedBy == null && op.thirdPartyRejectionReason == null) {
-                            // Revisión OPERACIONES de la declaración (D08).
-                            OutlinedButton(onClick = {
-                                vm.run {
-                                    opUC.reviewThirdPartyDestination(me, op.id, approve = true,
-                                        expectedVersion = op.version)
-                                }
-                            }) { Text("Aprobar cuenta de terceros") }
-                            OutlinedButton(onClick = {
-                                vm.run {
-                                    opUC.reviewThirdPartyDestination(me, op.id, approve = false,
-                                        rejectionReason = reason.ifBlank { "Declaración no procedente" },
-                                        expectedVersion = op.version)
-                                }
-                            }) { Text("Rechazar cuenta de terceros") }
-                        }
-                        if (me.can(Capability.LIQUIDAR)) {
-                            OutlinedButton(onClick = {
-                                destPickerForOwner = false
-                                showDestPicker = true
-                            }) { Text("Solicitar liquidación") }
+                        if (!op.isTerminal && op.canTransitionTo(OperationStatus.CANCELADA) && me.can(Capability.OPERAR)) {
+                            TcDangerButton(onClick = {
+                                vm.run { opUC.cancel(me, op.id, "Cancelada por el usuario", op.version) }
+                            }) { Text("Cancelar operación") }
                         }
                     }
-                    OperationStatus.EN_LIQUIDACION -> {
-                        if (me.can(Capability.OPERAR) && op.ownerId == me.id) {
-                            Button(onClick = { vm.run { opUC.confirmReceipt(me, op.id, op.version) } }) {
-                                Text("Confirmar recepción")
-                            }
-                        }
-                    }
-                    else -> {}
-                }
-                if (op.status !in OperationStatus.TERMINAL && me.can(Capability.OPERAR)) {
-                    OutlinedButton(onClick = {
-                        vm.run { opUC.cancel(me, op.id, "Cancelada por el usuario", op.version) }
-                    }) { Text("Cancelar operación") }
                 }
             }
         }
 
         if (showEditDraft) {
             item {
+                // Diálogo con campo de texto: TcConfirmationDialog no admite
+                // contenido libre; campos y botones ya son Tc*.
                 AlertDialog(
                     onDismissRequest = { showEditDraft = false },
-                    title = { Text("Editar borrador") },
+                    containerColor = TcColor.SuperficiePrimaria,
+                    title = { Text("Editar borrador", style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
                     text = {
-                        OutlinedTextField(
+                        TcTextField(
                             value = draftAmount,
                             onValueChange = { draftAmount = it },
-                            label = { Text("Monto (${op.sourceCurrencyCode})") },
+                            label = "Monto (${op.sourceCurrencyCode})",
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         )
                     },
                     confirmButton = {
-                        TextButton(onClick = {
+                        TcPrimaryButton(onClick = {
                             val m = Money.parseOrNull(op.sourceCurrencyCode, draftAmount)
                             if (m != null) {
                                 vm.run { opUC.updateDraft(me, op.id, m, op.version) }
@@ -441,7 +479,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                             showEditDraft = false
                         }) { Text("Guardar") }
                     },
-                    dismissButton = { TextButton(onClick = { showEditDraft = false }) { Text("Cancelar") } },
+                    dismissButton = { TcTextButton(onClick = { showEditDraft = false }) { Text("Cancelar") } },
                 )
             }
         }
@@ -450,11 +488,12 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
             item {
                 AlertDialog(
                     onDismissRequest = { showDestPicker = false },
-                    title = { Text("Seleccionar destino") },
+                    containerColor = TcColor.SuperficiePrimaria,
+                    title = { Text("Seleccionar destino", style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
                     text = {
                         Column {
                             destinations.forEach { d ->
-                                TextButton(onClick = {
+                                TcTextButton(onClick = {
                                     vm.run {
                                         if (destPickerForOwner) {
                                             opUC.confirmPayoutDestination(me, op.id, d.id, op.version)
@@ -468,11 +507,14 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                                         if (d.thirdParty) " · cuenta de terceros" else "")
                                 }
                             }
-                            if (destinations.isEmpty()) Text("No hay destinos vigentes para ${op.targetCurrencyCode}")
+                            if (destinations.isEmpty()) {
+                                Text("No hay destinos vigentes para ${op.targetCurrencyCode}",
+                                    style = TcType.Body01, color = TcColor.TextSecondary)
+                            }
                         }
                     },
                     confirmButton = {},
-                    dismissButton = { TextButton(onClick = { showDestPicker = false }) { Text("Cerrar") } },
+                    dismissButton = { TcTextButton(onClick = { showDestPicker = false }) { Text("Cerrar") } },
                 )
             }
         }
@@ -481,21 +523,24 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
             item {
                 AlertDialog(
                     onDismissRequest = { showThirdPartyDeclare = false },
-                    title = { Text("Declarar cuenta de terceros") },
+                    containerColor = TcColor.SuperficiePrimaria,
+                    title = { Text("Declarar cuenta de terceros", style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
                     text = {
-                        Column {
-                            Text("El pago se dirige a una cuenta de un tercero. Declara el motivo; OPERACIONES debe aprobarla antes de liquidar.",
-                                style = MaterialTheme.typography.bodySmall)
-                            OutlinedTextField(
+                        Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                            Text(
+                                "El pago se dirige a una cuenta de un tercero. Declara el motivo; OPERACIONES debe aprobarla antes de liquidar.",
+                                style = TcType.Body01,
+                                color = TcColor.TextSecondary,
+                            )
+                            TcTextField(
                                 value = thirdPartyReason,
                                 onValueChange = { thirdPartyReason = it },
-                                label = { Text("Motivo de la declaración") },
-                                modifier = Modifier.fillMaxWidth(),
+                                label = "Motivo de la declaración",
                             )
                         }
                     },
                     confirmButton = {
-                        TextButton(
+                        TcPrimaryButton(
                             enabled = thirdPartyReason.isNotBlank(),
                             onClick = {
                                 vm.run {
@@ -507,101 +552,124 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                             },
                         ) { Text("Declarar") }
                     },
-                    dismissButton = {
-                        TextButton(onClick = { showThirdPartyDeclare = false }) { Text("Cancelar") }
-                    },
+                    dismissButton = { TcTextButton(onClick = { showThirdPartyDeclare = false }) { Text("Cancelar") } },
                 )
             }
         }
 
         item {
-            SectionCard("Movimientos (${opMovements.size})") {
-                if (opMovements.isEmpty()) Text("Sin movimientos asociados", style = MaterialTheme.typography.bodySmall)
-                opMovements.forEach { m ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("${m.operationRole?.label ?: ""} ${formatMoneyShort(m.amount)} — ${m.status.label}",
-                            style = MaterialTheme.typography.bodySmall)
-                        StatusChip(m.status.name, m.status.label)
+            TcSection(title = "Movimientos (${opMovements.size})") {
+                TcCard {
+                    if (opMovements.isEmpty()) {
+                        Text("Sin movimientos asociados", style = TcType.Body01, color = TcColor.TextSecondary)
+                    }
+                    opMovements.forEach { m ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space02 / 2),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "${m.operationRole?.label ?: ""} ${formatMoneyShort(m.amount)} — ${m.status.label}",
+                                style = TcType.Body01,
+                                color = TcColor.TextPrimary,
+                            )
+                            TcStatusChip(label = m.status.label, color = tcStatusTone(m.status.name))
+                        }
                     }
                 }
             }
         }
 
         item {
-            SectionCard("Evidencias (${opEvidences.size})") {
-                opEvidences.forEach { e ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(e.fileName, style = MaterialTheme.typography.bodySmall)
-                            Text(e.reviewStatus.label, style = MaterialTheme.typography.labelSmall)
+            TcSection(title = "Evidencias (${opEvidences.size})") {
+                TcCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
+                        opEvidences.forEach { e ->
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space02 / 2),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(e.fileName, style = TcType.Body01, color = TcColor.TextPrimary)
+                                    Text(e.reviewStatus.label, style = TcType.Label01, color = TcColor.TextSecondary)
+                                }
+                                TcStatusChip(label = e.reviewStatus.label, color = tcStatusTone(e.reviewStatus.name))
+                            }
                         }
-                        StatusChip(e.reviewStatus.name, e.reviewStatus.label)
+                        if (me.can(Capability.OPERAR)) {
+                            TcSecondaryButton(onClick = {
+                                evidencePicker.launch(arrayOf("image/*", "application/pdf"))
+                            }) { Text("Adjuntar comprobante") }
+                        }
                     }
-                }
-                if (me.can(Capability.OPERAR)) {
-                    OutlinedButton(onClick = {
-                        evidencePicker.launch(arrayOf("image/*", "application/pdf"))
-                    }) { Text("Adjuntar comprobante") }
                 }
             }
         }
 
         if (opIncidences.isNotEmpty()) {
             item {
-                SectionCard("Incidencias") {
-                    opIncidences.forEach { inc ->
-                        Text("• ${inc.type.label}: ${inc.description} (${inc.status.label})",
-                            style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
-        }
-
-        item {
-            SectionCard("Notas (${notes.size})") {
-                if (pendingInfo) {
-                    Text("Hay una solicitud de información pendiente.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.tertiary)
-                }
-                notes.takeLast(20).forEach { n ->
-                    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                        Text("${formatInstant(n.createdAt)} — ${n.kind.label} · ${n.authorRole} ${n.authorId.take(8)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(n.body, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                if (me.can(Capability.OPERAR)) {
-                    noteKinds.forEach { k ->
-                        FilterChip(
-                            selected = noteKind == k,
-                            onClick = { noteKind = k },
-                            label = { Text(k.label) },
-                        )
-                    }
-                    OutlinedTextField(noteBody, { noteBody = it },
-                        label = { Text("Agregar nota") },
-                        modifier = Modifier.fillMaxWidth())
-                    OutlinedButton(enabled = noteBody.isNotBlank(), onClick = {
-                        scope.launch {
-                            vm.noteUC.addNote(me, op.id, noteKind, noteBody)
-                            noteBody = ""
+                TcSection(title = "Incidencias") {
+                    TcCard {
+                        opIncidences.forEach { inc ->
+                            Text("• ${inc.type.label}: ${inc.description} (${inc.status.label})",
+                                style = TcType.Body01, color = TcColor.TextPrimary)
                         }
-                    }) { Text("Agregar") }
+                    }
                 }
             }
         }
 
         item {
-            SectionCard("Auditoría (${auditEvents.size})") {
-                auditEvents.takeLast(15).forEach { ev ->
-                    Text("${formatInstant(ev.at)} — ${ev.action} (${ev.actorId})",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TcSection(title = "Notas (${notes.size})") {
+                TcCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                        if (pendingInfo) {
+                            Text("Hay una solicitud de información pendiente.",
+                                style = TcType.Label01,
+                                color = TcColor.Info)
+                        }
+                        notes.takeLast(20).forEach { n ->
+                            Column(Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space02 / 2)) {
+                                Text("${formatInstant(n.createdAt)} — ${n.kind.label} · ${n.authorRole} ${n.authorId.take(8)}",
+                                    style = TcType.Label01,
+                                    color = TcColor.TextSecondary)
+                                Text(n.body, style = TcType.Body01, color = TcColor.TextPrimary)
+                            }
+                        }
+                        if (me.can(Capability.OPERAR)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
+                                noteKinds.forEach { k ->
+                                    TcFilterChip(
+                                        selected = noteKind == k,
+                                        onClick = { noteKind = k },
+                                        label = k.label,
+                                    )
+                                }
+                            }
+                            TcTextField(noteBody, { noteBody = it },
+                                label = "Agregar nota")
+                            TcSecondaryButton(enabled = noteBody.isNotBlank(), onClick = {
+                                scope.launch {
+                                    vm.noteUC.addNote(me, op.id, noteKind, noteBody)
+                                    noteBody = ""
+                                }
+                            }) { Text("Agregar") }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            TcSection(title = "Auditoría (${auditEvents.size})") {
+                TcCard {
+                    auditEvents.takeLast(15).forEach { ev ->
+                        Text("${formatInstant(ev.at)} — ${ev.action} (${ev.actorId})",
+                            style = TcType.Label01,
+                            color = TcColor.TextSecondary)
+                    }
                 }
             }
         }

@@ -9,17 +9,25 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tucambio.app.domain.model.*
 import com.tucambio.app.domain.service.EffectiveInstant
 import com.tucambio.app.ui.*
-import java.text.SimpleDateFormat
+import com.tucambio.app.ui.components.*
+import com.tucambio.app.ui.layout.*
+import com.tucambio.app.ui.theme.*
 import java.time.*
 import java.util.*
 
 // ── Lista de movimientos ─────────────────────────────────────────────
+
+@Deprecated("Usar TcMovementCard (COMPONENTS.md §3)")
+@Composable
+fun MovementRow(m: Movement, onClick: () -> Unit) {
+    TcMovementCard(m, onClick = onClick)
+}
 
 @Composable
 fun MovementsScreen(vm: AppViewModel, onOpen: (String) -> Unit, onCreate: () -> Unit) {
@@ -39,41 +47,30 @@ fun MovementsScreen(vm: AppViewModel, onOpen: (String) -> Unit, onCreate: () -> 
             }
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
-            Text("Movimientos", style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = !showUnassociated, onClick = { showUnassociated = false }, label = { Text("Todos") })
-                FilterChip(selected = showUnassociated, onClick = { showUnassociated = true }, label = { Text("Sin asociar") })
-            }
-            Spacer(Modifier.height(8.dp))
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(visible, key = { it.id }) { m ->
-                    MovementRow(m, onClick = { onOpen(m.id) })
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding).padding(horizontal = TcScreenMargin()),
+            contentPadding = PaddingValues(vertical = TcSpacing.Space06),
+            verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
+        ) {
+            item { TcPageHeader("Movimientos") }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
+                    TcFilterChip(selected = !showUnassociated, onClick = { showUnassociated = false }, label = "Todos")
+                    TcFilterChip(selected = showUnassociated, onClick = { showUnassociated = true }, label = "Sin asociar")
                 }
             }
-        }
-    }
-}
-
-@Composable
-fun MovementRow(m: Movement, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(formatMoneyShort(m.amount), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                StatusChip(m.status.name, m.status.label)
+            if (visible.isEmpty()) {
+                item {
+                    TcStatePanel(
+                        state = TcContentState.Empty,
+                        title = "Sin movimientos",
+                        message = if (showUnassociated) "No hay movimientos sin operación asociada." else "Todavía no hay movimientos.",
+                    )
+                }
             }
-            Text(
-                "${m.direction.label} · ${m.kind.label} · ${formatInstant(m.effectiveAt)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            m.operationId?.let {
-                Text("Op: ${it.take(13)} · ${m.operationRole?.label ?: ""}",
-                    style = MaterialTheme.typography.labelSmall)
-            } ?: Text("Sin operación asociada", style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.tertiary)
+            items(visible, key = { it.id }) { m ->
+                TcMovementCard(m, onClick = { onOpen(m.id) })
+            }
         }
     }
 }
@@ -99,34 +96,36 @@ fun EffectiveDateTimeField(
     val zoneCandidate = zone.ifBlank { ZoneId.systemDefault().id }
     val zoneValid = EffectiveInstant.isValidZone(zoneCandidate)
 
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
         Text(
             "Fecha/hora efectiva: ${EffectiveInstant.format(epochMillis, zoneId)}",
-            style = MaterialTheme.typography.bodySmall,
+            style = TcType.Body01,
+            color = TcColor.TextPrimary,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(
+        Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
+            TcTextButton(
                 enabled = zoneValid,
                 onClick = { onResolved(System.currentTimeMillis(), zoneCandidate) },
             ) { Text("Ahora") }
-            TextButton(enabled = zoneValid, onClick = { showPicker = true }) { Text("Elegir fecha/hora") }
+            TcTextButton(enabled = zoneValid, onClick = { showPicker = true }) { Text("Elegir fecha/hora") }
         }
-        OutlinedTextField(
+        TcTextField(
             value = zone,
             onValueChange = { zone = it.trim(); error = null },
-            label = { Text("Zona horaria (IANA)") },
+            label = "Zona horaria (IANA)",
             singleLine = true,
             isError = zone.isNotBlank() && !zoneValid,
-            supportingText = {
-                if (zone.isNotBlank() && !zoneValid) {
-                    Text("Zona desconocida. Ej.: America/La_Paz, Europe/Madrid")
-                } else if (zone.isBlank()) {
-                    Text("Vacío = zona del dispositivo (${ZoneId.systemDefault().id})")
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
         )
-        ErrorText(error)
+        if (zone.isNotBlank() && !zoneValid) {
+            Text("Zona desconocida. Ej.: America/La_Paz, Europe/Madrid",
+                style = TcType.Label01, color = TcColor.Error)
+        } else if (zone.isBlank()) {
+            Text("Vacío = zona del dispositivo (${ZoneId.systemDefault().id})",
+                style = TcType.Label01, color = TcColor.TextSecondary)
+        }
+        error?.let {
+            Text(it, style = TcType.HelperText01, color = TcColor.Error)
+        }
     }
 
     if (showPicker) {
@@ -169,26 +168,27 @@ private fun EffectiveDateTimePickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Fecha/hora efectiva") },
+        containerColor = TcColor.SuperficiePrimaria,
+        title = { Text("Fecha/hora efectiva", style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
         text = {
             Column {
-                DatePicker(state = dateState, modifier = Modifier.height(340.dp))
-                Spacer(Modifier.height(8.dp))
+                DatePicker(state = dateState, modifier = Modifier.height(TcSpacing.Space12 * 3 + TcSpacing.Space09))
+                Spacer(Modifier.height(TcSpacing.Space03))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                     TimePicker(state = timeState)
                 }
                 Text(
                     "Zona: ${zone.id}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = TcType.Body01,
+                    color = TcColor.TextSecondary,
                 )
             }
         },
         confirmButton = {
-            TextButton(
+            TcPrimaryButton(
                 onClick = {
                     val dateMillis = dateState.selectedDateMillis
-                        ?: return@TextButton onError("Selecciona una fecha")
+                        ?: return@TcPrimaryButton onError("Selecciona una fecha")
                     val date = Instant.ofEpochMilli(dateMillis)
                         .atZone(ZoneOffset.UTC).toLocalDate()
                     val local = LocalDateTime.of(date, LocalTime.of(timeState.hour, timeState.minute))
@@ -203,7 +203,7 @@ private fun EffectiveDateTimePickerDialog(
                 },
             ) { Text("Aceptar") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        dismissButton = { TcTextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
 }
 
@@ -228,56 +228,66 @@ fun RegisterMovementScreen(vm: AppViewModel, onDone: () -> Unit) {
     var showCpPicker by remember { mutableStateOf(false) }
     var notes by remember { mutableStateOf("") }
 
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text("Registrar movimiento", style = MaterialTheme.typography.headlineSmall) }
+    LazyColumn(
+        Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()),
+        contentPadding = PaddingValues(vertical = TcSpacing.Space06),
+        verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
+    ) {
+        item { TcPageHeader("Registrar movimiento") }
         item {
-            SectionCard("Moneda y monto") {
-                currencies.filter { it.enabled }.forEach { c ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Text("${c.code} — ${c.name}", style = MaterialTheme.typography.bodyLarge)
-                        RadioButton(selected = currency == c.code, onClick = { currency = c.code })
+            TcSection(title = "Moneda y monto") {
+                TcCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                        currencies.filter { it.enabled }.forEach { c ->
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space02 / 2),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("${c.code} — ${c.name}", style = TcType.Body02, color = TcColor.TextPrimary)
+                                RadioButton(selected = currency == c.code, onClick = { currency = c.code })
+                            }
+                        }
+                        TcTextField(amount, { amount = it }, label = "Monto", singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                        Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
+                            TcFilterChip(selected = direction == MovementDirection.INGRESO, onClick = { direction = MovementDirection.INGRESO }, label = "Ingreso")
+                            TcFilterChip(selected = direction == MovementDirection.EGRESO, onClick = { direction = MovementDirection.EGRESO }, label = "Egreso")
+                        }
                     }
                 }
-                OutlinedTextField(amount, { amount = it }, label = { Text("Monto") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = direction == MovementDirection.INGRESO, onClick = { direction = MovementDirection.INGRESO }, label = { Text("Ingreso") })
-                    FilterChip(selected = direction == MovementDirection.EGRESO, onClick = { direction = MovementDirection.EGRESO }, label = { Text("Egreso") })
+            }
+        }
+        item {
+            TcSection(title = "Datos del hecho externo") {
+                TcCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                        TcTextField(institution, { institution = it }, label = "Institución", singleLine = true)
+                        TcTextField(reference, { reference = it }, label = "Referencia", singleLine = true)
+                        EffectiveDateTimeField(
+                            epochMillis = effectiveAt,
+                            zoneId = effectiveZone,
+                            onResolved = { epoch, zone -> effectiveAt = epoch; effectiveZone = zone },
+                        )
+                        // ADR-007: la contraparte del catálogo clasifica el
+                        // movimiento para los saldos informativos; el texto libre
+                        // queda como ordenante textual cuando no hay selección.
+                        TcSecondaryButton(onClick = { showCpPicker = true },
+                            modifier = Modifier.fillMaxWidth()) {
+                            Text("Contraparte: ${selectedCounterparty?.name ?: "Ninguna"}")
+                        }
+                        TcTextField(counterparty, { counterparty = it },
+                            label = "Ordenante (opcional)", singleLine = true)
+                        TcTextField(notes, { notes = it }, label = "Observaciones")
+                    }
                 }
             }
         }
         item {
-            SectionCard("Datos del hecho externo") {
-                OutlinedTextField(institution, { institution = it }, label = { Text("Institución") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(reference, { reference = it }, label = { Text("Referencia") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth())
-                EffectiveDateTimeField(
-                    epochMillis = effectiveAt,
-                    zoneId = effectiveZone,
-                    onResolved = { epoch, zone -> effectiveAt = epoch; effectiveZone = zone },
-                )
-                // ADR-007: la contraparte del catálogo clasifica el
-                // movimiento para los saldos informativos; el texto libre
-                // queda como ordenante textual cuando no hay selección.
-                OutlinedButton(onClick = { showCpPicker = true },
-                    modifier = Modifier.fillMaxWidth()) {
-                    Text("Contraparte: ${selectedCounterparty?.name ?: "Ninguna"}")
-                }
-                OutlinedTextField(counterparty, { counterparty = it },
-                    label = { Text("Ordenante (opcional)") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(notes, { notes = it }, label = { Text("Observaciones") },
-                    modifier = Modifier.fillMaxWidth())
-            }
-        }
-        item {
-            Button(
+            TcPrimaryButton(
                 enabled = Money.parseOrNull(currency, amount) != null,
                 onClick = {
-                    val m = Money.parseOrNull(currency, amount) ?: return@Button
+                    val m = Money.parseOrNull(currency, amount) ?: return@TcPrimaryButton
                     vm.run {
                         movUC.registerMovement(
                             actor = me, currencyCode = currency, amount = m,
@@ -299,15 +309,16 @@ fun RegisterMovementScreen(vm: AppViewModel, onDone: () -> Unit) {
     if (showCpPicker) {
         AlertDialog(
             onDismissRequest = { showCpPicker = false },
-            title = { Text("Seleccionar contraparte") },
+            containerColor = TcColor.SuperficiePrimaria,
+            title = { Text("Seleccionar contraparte", style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
             text = {
                 Column {
-                    TextButton(onClick = {
+                    TcTextButton(onClick = {
                         selectedCounterparty = null
                         showCpPicker = false
                     }, modifier = Modifier.fillMaxWidth()) { Text("Ninguna") }
                     counterparties.filter { it.active }.forEach { cp ->
-                        TextButton(onClick = {
+                        TcTextButton(onClick = {
                             selectedCounterparty = cp
                             showCpPicker = false
                         }, modifier = Modifier.fillMaxWidth()) {
@@ -315,13 +326,12 @@ fun RegisterMovementScreen(vm: AppViewModel, onDone: () -> Unit) {
                         }
                     }
                     if (counterparties.none { it.active }) {
-                        Text("No hay contrapartes activas",
-                            style = MaterialTheme.typography.bodySmall)
+                        Text("No hay contrapartes activas", style = TcType.Body01, color = TcColor.TextSecondary)
                     }
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { showCpPicker = false }) { Text("Cerrar") } },
+            dismissButton = { TcTextButton(onClick = { showCpPicker = false }) { Text("Cerrar") } },
         )
     }
 }
@@ -353,59 +363,75 @@ fun MovementDetailScreen(vm: AppViewModel, movementId: String, onOpenOperation: 
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(
+        Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()),
+        contentPadding = PaddingValues(vertical = TcSpacing.Space06),
+        verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
+    ) {
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(formatMoneyShort(m.amount), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                StatusChip(m.status.name, m.status.label)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                MoneyDisplay(formatMoneyShort(m.amount), size = MoneySize.Large)
+                TcStatusChip(label = m.status.label, color = tcStatusTone(m.status.name))
             }
         }
         item {
-            SectionCard("Detalle") {
-                KvRow("Dirección", m.direction.label)
-                KvRow("Tipo", m.kind.label)
-                KvRow("Fecha efectiva", EffectiveInstant.format(m.effectiveAt, m.effectiveZone))
-                m.institution?.let { KvRow("Institución", it) }
-                m.reference?.let { KvRow("Referencia", it) }
-                m.counterpartyName?.let { KvRow("Ordenante", it) }
-                m.accountLabel?.let { KvRow("Cuenta", it) }
-                m.notes?.let { KvRow("Notas", it) }
-                m.operationId?.let {
-                    KvRow("Operación", it.take(13))
-                    KvRow("Rol", m.operationRole?.label ?: "-")
-                } ?: KvRow("Asociación", "Sin operación")
-                m.verifiedBy?.let { KvRow("Verificado por", it) }
-                m.verifiedAt?.let { KvRow("Verificado en", formatInstant(it)) }
+            TcSection(title = "Detalle") {
+                TcCard {
+                    TcKvRow("Dirección", m.direction.label)
+                    TcKvRow("Tipo", m.kind.label)
+                    TcKvRow("Fecha efectiva", EffectiveInstant.format(m.effectiveAt, m.effectiveZone))
+                    m.institution?.let { TcKvRow("Institución", it) }
+                    m.reference?.let { TcKvRow("Referencia", it) }
+                    m.counterpartyName?.let { TcKvRow("Ordenante", it) }
+                    m.accountLabel?.let { TcKvRow("Cuenta", it) }
+                    m.notes?.let { TcKvRow("Notas", it) }
+                    m.operationId?.let {
+                        TcKvRow("Operación", it.take(13))
+                        TcKvRow("Rol", m.operationRole?.label ?: "-")
+                    } ?: TcKvRow("Asociación", "Sin operación")
+                    m.verifiedBy?.let { TcKvRow("Verificado por", it) }
+                    m.verifiedAt?.let { TcKvRow("Verificado en", formatInstant(it)) }
+                }
             }
         }
 
         item {
-            SectionCard("Acciones") {
-                if (me.can(Capability.OPERAR) && m.status == MovementStatus.DECLARADO && m.verifiedAt == null) {
-                    OutlinedButton(onClick = { showEditDeclared = true }) { Text("Editar monto/fecha") }
-                }
-                if (me.can(Capability.OPERAR)) {
-                    if (m.operationId == null && m.status != MovementStatus.CONFIRMADO) {
-                        Button(onClick = { showAssociate = true }) { Text("Asociar a operación") }
-                    } else if (m.operationId != null && m.canBeModified) {
-                        OutlinedButton(onClick = { vm.run { movUC.unassociate(me, m.id) } }) {
-                            Text("Desasociar")
+            TcSection(title = "Acciones") {
+                TcCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                        if (me.can(Capability.OPERAR) && m.status == MovementStatus.DECLARADO && m.verifiedAt == null) {
+                            TcSecondaryButton(onClick = { showEditDeclared = true }) { Text("Editar monto/fecha") }
+                        }
+                        if (me.can(Capability.OPERAR)) {
+                            if (m.operationId == null && m.status != MovementStatus.CONFIRMADO) {
+                                TcPrimaryButton(onClick = { showAssociate = true }) { Text("Asociar a operación") }
+                            } else if (m.operationId != null && m.canBeModified) {
+                                TcSecondaryButton(onClick = { vm.run { movUC.unassociate(me, m.id) } }) {
+                                    Text("Desasociar")
+                                }
+                            }
+                        }
+                        if (me.can(Capability.VERIFICAR) && m.status != MovementStatus.CONFIRMADO && m.status != MovementStatus.NO_CONFIRMADO) {
+                            if (m.canTransitionTo(MovementStatus.EN_VERIFICACION)) {
+                                TcSecondaryButton(onClick = { vm.run { movUC.setVerification(me, m.id, MovementStatus.EN_VERIFICACION) } }) {
+                                    Text("Marcar en verificación")
+                                }
+                            }
+                            if (m.canTransitionTo(MovementStatus.CONFIRMADO)) {
+                                TcPrimaryButton(onClick = { vm.run { movUC.setVerification(me, m.id, MovementStatus.CONFIRMADO) } }) {
+                                    Text("Confirmar movimiento")
+                                }
+                            }
+                            if (m.canTransitionTo(MovementStatus.NO_CONFIRMADO)) {
+                                TcSecondaryButton(onClick = { vm.run { movUC.setVerification(me, m.id, MovementStatus.NO_CONFIRMADO) } }) {
+                                    Text("No confirmado")
+                                }
+                            }
+                        }
+                        m.operationId?.let {
+                            TcTextButton(onClick = { onOpenOperation(it) }) { Text("Ver operación") }
                         }
                     }
-                }
-                if (me.can(Capability.VERIFICAR) && m.status != MovementStatus.CONFIRMADO && m.status != MovementStatus.NO_CONFIRMADO) {
-                    Button(onClick = { vm.run { movUC.setVerification(me, m.id, MovementStatus.EN_VERIFICACION) } }) {
-                        Text("Marcar en verificación")
-                    }
-                    Button(onClick = { vm.run { movUC.setVerification(me, m.id, MovementStatus.CONFIRMADO) } }) {
-                        Text("Confirmar movimiento")
-                    }
-                    OutlinedButton(onClick = { vm.run { movUC.setVerification(me, m.id, MovementStatus.NO_CONFIRMADO) } }) {
-                        Text("No confirmado")
-                    }
-                }
-                m.operationId?.let {
-                    TextButton(onClick = { onOpenOperation(it) }) { Text("Ver operación") }
                 }
             }
         }
@@ -415,25 +441,27 @@ fun MovementDetailScreen(vm: AppViewModel, movementId: String, onOpenOperation: 
             item {
                 AlertDialog(
                     onDismissRequest = { showEditDeclared = false },
-                    title = { Text("Editar declaración") },
+                    containerColor = TcColor.SuperficiePrimaria,
+                    title = { Text("Editar declaración", style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
                     text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(editAmount, { editAmount = it },
-                                label = { Text("Monto en ${m.currencyCode}") }, singleLine = true)
+                        Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                            TcTextField(editAmount, { editAmount = it },
+                                label = "Monto en ${m.currencyCode}", singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                             EffectiveDateTimeField(
                                 epochMillis = editEffectiveAt,
                                 zoneId = editEffectiveZone,
                                 onResolved = { epoch, zone -> editEffectiveAt = epoch; editEffectiveZone = zone },
                             )
                             Text("Solo se permite antes de confirmar el movimiento.",
-                                style = MaterialTheme.typography.bodySmall)
+                                style = TcType.Body01, color = TcColor.TextSecondary)
                         }
                     },
                     confirmButton = {
-                        TextButton(
+                        TcPrimaryButton(
                             enabled = Money.parseOrNull(m.currencyCode, editAmount) != null,
                             onClick = {
-                                val amount = Money.parseOrNull(m.currencyCode, editAmount) ?: return@TextButton
+                                val amount = Money.parseOrNull(m.currencyCode, editAmount) ?: return@TcPrimaryButton
                                 vm.run {
                                     movUC.editDeclaredMovement(
                                         me, m.id, amount, editEffectiveAt, editEffectiveZone,
@@ -443,7 +471,7 @@ fun MovementDetailScreen(vm: AppViewModel, movementId: String, onOpenOperation: 
                             },
                         ) { Text("Guardar") }
                     },
-                    dismissButton = { TextButton(onClick = { showEditDeclared = false }) { Text("Cancelar") } },
+                    dismissButton = { TcTextButton(onClick = { showEditDeclared = false }) { Text("Cancelar") } },
                 )
             }
         }
@@ -452,25 +480,29 @@ fun MovementDetailScreen(vm: AppViewModel, movementId: String, onOpenOperation: 
             item {
                 AlertDialog(
                     onDismissRequest = { showAssociate = false },
-                    title = { Text("Asociar movimiento") },
+                    containerColor = TcColor.SuperficiePrimaria,
+                    title = { Text("Asociar movimiento", style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
                     text = {
                         Column {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(selected = selectedRole == MovementOperationRole.ORIGEN,
-                                    onClick = { selectedRole = MovementOperationRole.ORIGEN }, label = { Text("Origen") })
-                                FilterChip(selected = selectedRole == MovementOperationRole.DESTINO,
-                                    onClick = { selectedRole = MovementOperationRole.DESTINO }, label = { Text("Destino") })
+                            Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
+                                TcFilterChip(selected = selectedRole == MovementOperationRole.ORIGEN,
+                                    onClick = { selectedRole = MovementOperationRole.ORIGEN }, label = "Origen")
+                                TcFilterChip(selected = selectedRole == MovementOperationRole.DESTINO,
+                                    onClick = { selectedRole = MovementOperationRole.DESTINO }, label = "Destino")
                             }
                             candidates.forEach { op ->
-                                TextButton(onClick = { selectedOp = op.id }, modifier = Modifier.fillMaxWidth()) {
+                                TcTextButton(onClick = { selectedOp = op.id }, modifier = Modifier.fillMaxWidth()) {
                                     Text("${op.id.take(13)} — ${op.status.label} (${formatMoneyShort(op.requestedAmount)})")
                                 }
                             }
-                            if (candidates.isEmpty()) Text("No hay operaciones candidatas para ${m.currencyCode} como ${selectedRole.label.lowercase()}")
+                            if (candidates.isEmpty()) {
+                                Text("No hay operaciones candidatas para ${m.currencyCode} como ${selectedRole.label.lowercase()}",
+                                    style = TcType.Body01, color = TcColor.TextSecondary)
+                            }
                         }
                     },
                     confirmButton = {
-                        TextButton(
+                        TcPrimaryButton(
                             enabled = selectedOp != null,
                             onClick = {
                                 val opId = selectedOp
@@ -481,17 +513,21 @@ fun MovementDetailScreen(vm: AppViewModel, movementId: String, onOpenOperation: 
                             },
                         ) { Text("Asociar") }
                     },
-                    dismissButton = { TextButton(onClick = { showAssociate = false }) { Text("Cancelar") } },
+                    dismissButton = { TcTextButton(onClick = { showAssociate = false }) { Text("Cancelar") } },
                 )
             }
         }
 
         item {
-            SectionCard("Evidencias (${mEvidences.size})") {
-                mEvidences.forEach { e ->
-                    Text("• ${e.fileName} — ${e.reviewStatus.label}", style = MaterialTheme.typography.bodySmall)
+            TcSection(title = "Evidencias (${mEvidences.size})") {
+                TcCard {
+                    if (mEvidences.isEmpty()) {
+                        Text("Sin evidencias", style = TcType.Body01, color = TcColor.TextSecondary)
+                    }
+                    mEvidences.forEach { e ->
+                        Text("• ${e.fileName} — ${e.reviewStatus.label}", style = TcType.Body01, color = TcColor.TextPrimary)
+                    }
                 }
-                if (mEvidences.isEmpty()) Text("Sin evidencias", style = MaterialTheme.typography.bodySmall)
             }
         }
     }

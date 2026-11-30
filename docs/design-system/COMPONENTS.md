@@ -25,6 +25,9 @@ Los nombres y APIs son propios de TuCambio. La referencia externa orienta compor
 | `TcOfflineBanner` | `TcOfflineBanner.kt` | Estado de conectividad |
 | `TcKvRow` | `TcKvRow.kt` | Fila clave–valor (etiqueta secundaria + valor con peso medio) |
 | `MoneyDisplay` | `MoneyDisplay.kt` | Montos con jerarquía tipográfica (Mono tabular) |
+| `TcOperationCard` | `TcOperationCard.kt` | Tarjeta de `Operation` con `MoneyDisplay`, par y `TcStatusChip` |
+| `TcMovementCard` | `TcMovementCard.kt` | Tarjeta de `Movement` con `MoneyDisplay`, tipo/rol y `TcStatusChip` |
+| `tcStatusTone` | `TcStatusTone.kt` | Mapea nombre de estado de dominio a tono semántico (`TcStatusTone`) para `TcStatusChip` |
 | `TcPage`, `TcPageHeader`, `TcSection`, `TcStack`, `TcInline` | `layout/TcLayouts.kt` | Geometría de pantalla |
 | `TcComponentTokens` | `theme/TcComponentTokens.kt` | Anatomía geométrica derivada de foundation tokens |
 
@@ -39,8 +42,6 @@ El origen tenía componentes acoplados a su modelo (`TransactionCard`, `Exchange
 
 | Componente objetivo | Responsabilidad | Modelo | Reemplaza |
 |---|---|---|---|
-| `TcOperationCard` | Operación: monto con moneda, par, estado | `Operation` | filas de `OperationScreens` |
-| `TcMovementCard` | Movimiento declarado/confirmado | `Movement` | filas de `MovementScreens` |
 | `TcRateCard` | Tasa vigente de un par (compra/venta, vigencia, publicación) | `ExchangeRate`, `CurrencyPair` | tarjetas de `RateAdminScreens` |
 | `TcSyncChip` | Estado de outbox | `OutboxStatus` | chips de `SyncScreens` |
 | `TcCashDifferenceIndicator` | Diferencia de cierre de caja con signo explícito | caja | indicador de `SettlementCajaScreens` |
