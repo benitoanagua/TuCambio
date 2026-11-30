@@ -12,7 +12,9 @@
 |---|---|
 | Tokens, tema, fuentes, layout y componentes base `Tc*` | **Incorporados** (Fase 0) |
 | `TcTheme` envolviendo la app (`TuCambioApp`) | **Conectado**: toda la app ya hereda paleta, tipografía y formas vía `MaterialTheme` |
-| Pantallas usando componentes `Tc*` | **Ninguna todavía**; usan Material3 + `ui/Components.kt` |
+| Pantallas usando componentes `Tc*` | **Ninguna todavía**; usan Material3 + wrappers deprecados de `ui/Components.kt` |
+| Preferencia de tema | **Implementada** (Fase 1): `ThemePreferenceStore` (DataStore), opción en *Más* para todos los perfiles, `TcTheme(themeMode)` |
+| Tema de ventana | **Implementado** (Fase 1): `Theme.TuCambio` con `windowBackground` claro/oscuro (`values-night`), sin destello blanco en arranque oscuro |
 | Guardrails | `DesignSystemTokensTest`, `CarbonFoundationContractTest`, `InteractiveIconAccessibilityTest` |
 
 ### Evidencia del gate (Fase 0, 2026-11-30)
@@ -41,7 +43,7 @@ Tamaño de lo que falta migrar (líneas de `ui/screens/`): `RateAdminScreens` 11
 | Fase | Contenido | Entregable |
 |---|---|---|
 | **0** (hecha) | Tokens, tema, fuentes, layout, componentes base, tests y `TcTheme` conectado | ADR-028 |
-| **1** | Sustituir `ui/Components.kt` por `Tc*` (mapeo en `COMPONENTS.md` §3); definir la fila clave–valor; **preferencia de tema** (claro/oscuro/sistema, persistida en DataStore) y tema de ventana oscuro en `themes.xml` para evitar destello blanco al arrancar | Componentes compartidos migrados |
+| **1** (hecha) | Sustituir `ui/Components.kt` por `Tc*` (mapeo en `COMPONENTS.md` §3); definir la fila clave–valor; **preferencia de tema** (claro/oscuro/sistema, persistida en DataStore) y tema de ventana oscuro en `themes.xml` para evitar destello blanco al arrancar | Componentes compartidos migrados |
 | **2** | `BasicScreens` (selector de perfil/PIN, Home, Más): `AlertDialog` → `TcConfirmationDialog`, `OutlinedTextField` → `TcTextField`, botones → `Tc*Button` | Entrada de la app consistente |
 | **3** | **Navegación por capacidad**: filtrar la barra inferior y *Más* con `profile.can(...)`, guard de rutas protegidas (incl. deep link), centralizar labels | Cierra la brecha de `UX.md` §4 |
 | **4** | `OperationScreens` y `MovementScreens`: `TcOperationCard`, `TcMovementCard`, transiciones solo si son válidas según `OperationStatus` | Núcleo operativo |
@@ -63,6 +65,6 @@ Tamaño de lo que falta migrar (líneas de `ui/screens/`): `RateAdminScreens` 11
 
 ## 5. Riesgos conocidos
 
-- **Tema oscuro por defecto** (`ThemeController.current = DARK`): hasta la Fase 1 no hay interruptor para el usuario y el tema de ventana del manifiesto sigue siendo claro (`Theme.Material.Light.NoActionBar`), por lo que puede verse un destello claro al arrancar y los íconos de la barra de estado pueden no contrastar.
+- **Tema de ventana según el sistema, no según la preferencia de la app**: `windowBackground` se resuelve por `values-night` (configuración del dispositivo). Si el usuario fuerza LIGHT en un sistema oscuro (o viceversa), puede verse un destello del color del sistema durante el primer frame; Compose corrige al instante. Límite aceptado de Android sin splash screen custom.
 - **Contraste verificado solo por construcción**: las parejas texto/fondo se eligieron con la razón WCAG, pero los tests actuales comprueban valores, no contraste. Un test de contraste automático queda para la Fase 7.
 - **Marca**: `TcBrandColor` contiene placeholders heredados (ver `TOKENS.md` §Marca).

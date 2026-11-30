@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Oscuro: equivale a DarkColorScheme.background (#161616, Carbon g100). -->
+    <color name="tc_window_background">#161616</color>
+</resources>

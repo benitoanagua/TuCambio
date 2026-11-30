@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tucambio.app.domain.model.*
 import com.tucambio.app.ui.*
+import com.tucambio.app.ui.theme.ThemeMode
 import kotlinx.coroutines.launch
 
 // ── Selección de perfil con PIN local (G-IDP-01; libre solo en debug) ──
@@ -181,6 +182,7 @@ fun MoreScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
     var remoteEmail by remember { mutableStateOf("") }
     var remotePassword by remember { mutableStateOf("") }
     var linkedRemoteId by remember { mutableStateOf<String?>(null) }
+    val themeMode by vm.themeMode.collectAsStateWithLifecycle()
     LaunchedEffect(me.id) { linkedRemoteId = vm.remoteIdentityForCurrentProfile() }
     val items = buildList {
         add("notifications" to "Notificaciones")
@@ -209,6 +211,27 @@ fun MoreScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
                     Button(onClick = { showRemoteLink = true }) { Text("Vincular cuenta Supabase") }
                 } else {
                     Text("Supabase Auth no está configurado en esta compilación. El acceso local sigue disponible.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        item {
+            SectionCard("Apariencia") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ThemeMode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = themeMode == mode,
+                            onClick = { vm.setThemeMode(mode) },
+                            label = {
+                                Text(
+                                    when (mode) {
+                                        ThemeMode.LIGHT -> "Claro"
+                                        ThemeMode.DARK -> "Oscuro"
+                                        ThemeMode.SYSTEM -> "Sistema"
+                                    },
+                                )
+                            },
+                        )
+                    }
                 }
             }
         }

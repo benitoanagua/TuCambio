@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tema de ventana de arranque (antes de Compose): evita el destello
+         blanco del splash en modo oscuro (Fase 1, ADR-028). El contenido
+         real lo dibuja Compose con TcTheme edge-to-edge. -->
+    <style name="Theme.TuCambio" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/tc_window_background</item>
+    </style>
+</resources>

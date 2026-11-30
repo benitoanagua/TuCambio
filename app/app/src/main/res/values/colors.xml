@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fondo de ventana previo a Compose: equivale a TcColor.FondoBase
+         (TcColor.kt, LightColorScheme.background). -->
+    <color name="tc_window_background">#FFFFFF</color>
+</resources>

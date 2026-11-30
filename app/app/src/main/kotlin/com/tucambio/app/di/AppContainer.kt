@@ -218,6 +218,9 @@ class AppContainer(context: Context) {
     /** ADR-018: último DispatchReport para la pantalla de sincronización. */
     val syncStatusStore = SyncStatusStore(appContext)
 
+    /** Preferencia de tema claro/oscuro/sistema (Fase 1, ADR-028). */
+    val themePreferenceStore = ThemePreferenceStore(appContext)
+
     /** PR-31 UI: casos de uso de la pantalla "Sincronización". */
     val syncUseCases = SyncUseCases(
         outboxRepository, auditRepository, syncStatusStore,

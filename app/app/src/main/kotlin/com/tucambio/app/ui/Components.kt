@@ -1,94 +1,117 @@
 package com.tucambio.app.ui
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import com.tucambio.app.domain.model.*
+import com.tucambio.app.domain.model.Money
+import com.tucambio.app.ui.components.MoneyDisplay
+import com.tucambio.app.ui.components.MoneySize
+import com.tucambio.app.ui.components.TcCard
+import com.tucambio.app.ui.components.TcKvRow
+import com.tucambio.app.ui.components.TcLoading
+import com.tucambio.app.ui.components.TcStatusChip
+import com.tucambio.app.ui.theme.TcColor
+import com.tucambio.app.ui.theme.TcSpacing
+import com.tucambio.app.ui.theme.TcType
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+// Componentes compartidos legados (pre-Tc*). Se conservan deprecados hasta
+// que cada pantalla migre en su fase de ADOPCION.md; delegan en los
+// componentes del design system para no duplicar implementación.
+// Mapeo: docs/design-system/COMPONENTS.md §3.
+
+@Deprecated(
+    "Usar TcCard + TcSection/TcType.HeadingCompact02 (COMPONENTS.md §3).",
+    ReplaceWith("TcCard"),
+)
 @Composable
 fun SectionCard(
     title: String? = null,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Card(modifier = modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (title != null) {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.semantics { heading() })
-            }
+    TcCard(modifier = modifier.fillMaxWidth()) {
+        if (title != null) {
+            Text(
+                title,
+                style = TcType.HeadingCompact02,
+                color = TcColor.TextPrimary,
+                modifier = Modifier.semantics { heading() },
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
             content()
         }
     }
 }
 
+@Deprecated(
+    "Usar MoneyDisplay (MoneySize.Medium) conservando «—» para nulo (COMPONENTS.md §3).",
+    ReplaceWith("MoneyDisplay"),
+)
 @Composable
 fun MoneyText(money: Money?, modifier: Modifier = Modifier, label: String? = null) {
     if (money == null) {
-        Text("—", modifier = modifier, style = MaterialTheme.typography.bodyMedium)
+        Text("—", modifier = modifier, style = TcType.Body01, color = TcColor.TextPrimary)
         return
     }
     Column(modifier) {
-        if (label != null) Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
+        if (label != null) {
+            Text(label, style = TcType.Label01, color = TcColor.TextSecondary)
+        }
+        MoneyDisplay(
             "${money.toPlainString()} ${money.currencyCode}",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
+            size = MoneySize.Medium,
         )
     }
 }
 
+@Deprecated(
+    "Usar TcStatusChip con color semántico (COMPONENTS.md §3). G-AUX-03: chip informativo.",
+    ReplaceWith("TcStatusChip"),
+)
 @Composable
 fun StatusChip(status: String, label: String? = null) {
-    val (container, content) = when (status) {
-        "FINALIZADA", "VALIDA", "CONFIRMADO", "COMPLETADO", "RESUELTA" ->
-            MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
-        "RECHAZADA", "CANCELADA", "NO_CONFIRMADO", "OBSERVADA", "ERROR", "DESCARTADA" ->
-            MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
-        "EXPIRADA" -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
-        else -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+    // Mismo criterio que la versión anterior: tono semántico por estado,
+    // sin anunciar acción a TalkBack (TcStatusChip es Surface+Text).
+    val color = when (status) {
+        "FINALIZADA", "VALIDA", "CONFIRMADO", "COMPLETADO", "RESUELTA" -> TcColor.Success
+        "RECHAZADA", "CANCELADA", "NO_CONFIRMADO", "OBSERVADA", "ERROR", "DESCARTADA" -> TcColor.Error
+        "EXPIRADA" -> TcColor.TextSecondary
+        else -> TcColor.Info
     }
-    // G-AUX-03: chip puramente informativo (sin acción) — Surface+Text en
-    // lugar de AssistChip, que anunciaba una acción inexistente a TalkBack.
-    Surface(color = container, shape = MaterialTheme.shapes.small) {
-        Text(
-            label ?: status,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.labelMedium,
-            color = content,
-        )
-    }
+    TcStatusChip(label = label ?: status, color = color)
 }
 
+@Deprecated("Usar TcKvRow (COMPONENTS.md §3).", ReplaceWith("TcKvRow"))
 @Composable
 fun KvRow(label: String, value: String, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-    }
+    TcKvRow(label, value, modifier)
 }
 
+@Deprecated(
+    "Usar Text con TcColor.Error/TcType.HelperText01 o TcErrorState (COMPONENTS.md §3).",
+    ReplaceWith("Text"),
+)
 @Composable
 fun ErrorText(message: String?) {
     if (!message.isNullOrBlank()) {
-        Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        Text(message, color = TcColor.Error, style = TcType.HelperText01)
     }
 }
 
+@Deprecated("Usar TcLoading (COMPONENTS.md §3).", ReplaceWith("TcLoading"))
 @Composable
 fun LoadingBox() {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator()
-    }
+    TcLoading()
 }
 
 fun formatInstant(millis: Long): String =

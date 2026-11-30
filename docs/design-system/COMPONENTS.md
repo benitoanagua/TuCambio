@@ -23,6 +23,7 @@ Los nombres y APIs son propios de TuCambio. La referencia externa orienta compor
 | `TcStatePanel` | `TcStatePanel.kt` | Estado vacío / informativo |
 | `TcTileGrid` | `TcTileGrid.kt` | Dashboard |
 | `TcOfflineBanner` | `TcOfflineBanner.kt` | Estado de conectividad |
+| `TcKvRow` | `TcKvRow.kt` | Fila clave–valor (etiqueta secundaria + valor con peso medio) |
 | `MoneyDisplay` | `MoneyDisplay.kt` | Montos con jerarquía tipográfica (Mono tabular) |
 | `TcPage`, `TcPageHeader`, `TcSection`, `TcStack`, `TcInline` | `layout/TcLayouts.kt` | Geometría de pantalla |
 | `TcComponentTokens` | `theme/TcComponentTokens.kt` | Anatomía geométrica derivada de foundation tokens |
@@ -51,12 +52,14 @@ Regla: se crean cuando la fase correspondiente de `ADOPCION.md` los necesita, no
 
 | Actual | Objetivo | Nota |
 |---|---|---|
-| `SectionCard` | `TcCard` + `TcSection` | |
-| `MoneyText` | `MoneyDisplay` | conservar `—` para importe nulo |
-| `StatusChip` | `TcStatusChip` | conservar la decisión G-AUX-03: chip **informativo**, sin acción anunciada a TalkBack |
-| `KvRow` | fila clave–valor del sistema | pendiente de definir en Fase 1 |
-| `ErrorText` | `TcTextField` (error) / `TcErrorState` | |
-| `LoadingBox` | `TcLoading` | |
+| `SectionCard` | `TcCard` + `TcSection` | wrapper deprecado |
+| `MoneyText` | `MoneyDisplay` | wrapper deprecado; conserva `—` para importe nulo |
+| `StatusChip` | `TcStatusChip` | wrapper deprecado con `color` semántico; G-AUX-03: chip **informativo**, sin acción anunciada a TalkBack |
+| `KvRow` | `TcKvRow` | implementado en Fase 1 (`TcKvRow.kt`) |
+| `ErrorText` | `TcTextField` (error) / `TcErrorState` | wrapper deprecado con `TcColor.Error` |
+| `LoadingBox` | `TcLoading` | wrapper deprecado |
+
+Los wrappers de `ui/Components.kt` están marcados `@Deprecated` y se eliminan cuando la última pantalla migre (fases 2–6 de `ADOPCION.md`).
 
 ## 4. Variantes de tasa y operación
 

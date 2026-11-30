@@ -10,6 +10,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tucambio.app.TuCambioApplication
 import com.tucambio.app.di.AppContainer
 import com.tucambio.app.domain.model.*
+import com.tucambio.app.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -225,6 +226,16 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
     val syncLastReportFlow = container.syncStatusStore.observe()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val syncUnavailableReason: String? get() = container.syncUnavailableReason()
+
+    // Preferencia de tema persistida (Fase 1): sin valor guardado → DARK,
+    // el modo primario del sistema de diseño.
+    val themeMode: StateFlow<ThemeMode> = container.themePreferenceStore.observe()
+        .map { name -> ThemeMode.entries.firstOrNull { it.name == name } ?: ThemeMode.DARK }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.DARK)
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { container.themePreferenceStore.set(mode.name) }
+    }
 
     fun retrySyncEntry(entryId: String) = run {
         profile.value?.let { syncUC.retryEntry(it, entryId); notify("Reintento programado") }

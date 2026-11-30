@@ -36,8 +36,9 @@ private val navItems = listOf(
 fun TuCambioApp(container: com.tucambio.app.di.AppContainer,
                 initialDeepLink: Uri? = null,
                 sharedImage: SharedImage? = null) {
-    TcTheme {
-        val vm = appViewModel()
+    val vm = appViewModel()
+    val themeMode by vm.themeMode.collectAsState()
+    TcTheme(themeMode = themeMode) {
         val profile by vm.profile.collectAsState()
         val snackbarHostState = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
