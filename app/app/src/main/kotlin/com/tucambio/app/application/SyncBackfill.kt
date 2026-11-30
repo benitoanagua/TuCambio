@@ -36,6 +36,7 @@ class SyncBackfill(
     private val rates: RateRepository,
     private val operations: OperationRepository,
     private val movements: MovementRepository,
+    private val settlements: SettlementRepository,
 ) {
 
     /**
@@ -137,21 +138,21 @@ class SyncBackfill(
                 .mapNotNull { transitionTarget(it) }
                 .toMutableSet()
             var previousKey: String? = null
-            required.forEachIndexed { index, remote ->
+            required.forEach { remote ->
                 if (remote in covered) {
                     // El paso ya existe: su clave encadena el siguiente paso.
                     previousKey = transitionEntriesByMovement[m.id].orEmpty()
                         .firstOrNull { transitionTarget(it) == remote }?.idempotencyKey
                         ?: previousKey
-                    return@forEachIndexed
+                    return@forEach
                 }
                 val localStatus = when (remote) {
                     "IN_VERIFICATION" -> MovementStatus.EN_VERIFICACION
                     "CONFIRMED" -> MovementStatus.CONFIRMADO
                     else -> MovementStatus.NO_CONFIRMADO
                 }
-                val command = SyncPayloads.transitionMovement(m, localStatus, index.toLong())
-                    ?: return@forEachIndexed
+                val command = SyncPayloads.transitionMovement(m, localStatus)
+                    ?: return@forEach
                 val deps = listOfNotNull(previousKey ?: "sync-mov-${m.id}")
                 val chained = command.copy(dependsOnKeys = deps)
                 if (enqueue(chained)) {
@@ -182,6 +183,21 @@ class SyncBackfill(
                 enqueue(SyncPayloads.associateMovement(m, role))
             }
             enqueueTransitions(m)
+        }
+
+        // Pagos de destino y finalizaciones preexistentes (ADR-023). El
+        // create/associate del movimiento ya quedó cubierto arriba; aquí
+        // solo se encolan pay-settlement y, si la operación está
+        // FINALIZADA, finalize-settlement.
+        settlements.payouts().forEach { payout ->
+            val op = operations.operation(payout.operationId)
+                ?.takeIf { !it.isSeed() } ?: return@forEach
+            val mov = movements.movement(op.destinationMovementId ?: "")
+                ?.takeIf { !it.isSeed() } ?: return@forEach
+            enqueue(SyncPayloads.paySettlement(payout, mov))
+            if (op.status == OperationStatus.FINALIZADA) {
+                enqueue(SyncPayloads.finalizeSettlement(op, payout, mov))
+            }
         }
         return enqueued
     }

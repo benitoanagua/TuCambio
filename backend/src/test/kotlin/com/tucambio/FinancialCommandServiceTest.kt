@@ -38,6 +38,23 @@ class FinancialCommandServiceTest {
         assertNotEquals(firstHash.toList(), repository.lastHash!!.toList())
     }
 
+    @Test
+    fun settlementCommandsForwardKeyAndHash() {
+        val opId = "30000000-0000-0000-0000-0000000000aa"
+        service.paySettlement(actor, tenant, PaySettlementRequest(
+            operationId = opId, amount = "696.00",
+            paidAt = "2026-06-15T12:00:00Z", reference = "PAY-1",
+            institution = "Banco X",
+        ), "pay-1")
+        assertEquals("pay-1", repository.lastKey)
+        assertEquals(32, repository.lastHash!!.size)
+
+        service.finalizeSettlement(actor, tenant,
+            FinalizeSettlementRequest(operationId = opId), "fin-1")
+        assertEquals("fin-1", repository.lastKey)
+        assertEquals(32, repository.lastHash!!.size)
+    }
+
     private class CapturingRepository : FinancialCommandRepository {
         var lastHash: ByteArray? = null
         var lastKey: String? = null
@@ -58,5 +75,7 @@ class FinancialCommandServiceTest {
         override fun createMovement(actorId: UUID, tenantId: UUID, request: CreateExternalMovementRequest, key: String, hash: ByteArray) = capture(key, hash)
         override fun associateMovement(actorId: UUID, tenantId: UUID, request: AssociateExternalMovementRequest, key: String, hash: ByteArray) = capture(key, hash)
         override fun transitionMovement(actorId: UUID, tenantId: UUID, movementId: String, request: TransitionExternalMovementRequest, key: String, hash: ByteArray) = capture(key, hash)
+        override fun paySettlement(actorId: UUID, tenantId: UUID, request: PaySettlementRequest, key: String, hash: ByteArray) = capture(key, hash)
+        override fun finalizeSettlement(actorId: UUID, tenantId: UUID, request: FinalizeSettlementRequest, key: String, hash: ByteArray) = capture(key, hash)
     }
 }

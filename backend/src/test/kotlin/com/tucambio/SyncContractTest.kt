@@ -56,6 +56,8 @@ class SyncContractTest {
                 "create-movement" -> json.decodeFromString<CreateExternalMovementRequest>(payload)
                 "associate-movement" -> json.decodeFromString<AssociateExternalMovementRequest>(payload)
                 "transition-movement" -> json.decodeFromString<TransitionExternalMovementRequest>(payload)
+                "pay-settlement" -> json.decodeFromString<PaySettlementRequest>(payload)
+                "finalize-settlement" -> json.decodeFromString<FinalizeSettlementRequest>(payload)
                 else -> error("commandType desconocido en vectores: $type")
             }
         }
@@ -105,6 +107,16 @@ class SyncContractTest {
                     val endpoint = v["endpoint"]!!.jsonPrimitive.content
                     val movementId = endpoint.split("/")[1]
                     assertDoesNotThrow { UUID.fromString(movementId) }
+                }
+                "pay-settlement" -> {
+                    val operationId = json.decodeFromString<PaySettlementRequest>(
+                        v["payload"].toString()).operationId
+                    assertDoesNotThrow { UUID.fromString(operationId) }
+                }
+                "finalize-settlement" -> {
+                    val operationId = json.decodeFromString<FinalizeSettlementRequest>(
+                        v["payload"].toString()).operationId
+                    assertDoesNotThrow { UUID.fromString(operationId) }
                 }
             }
         }
@@ -174,6 +186,11 @@ class SyncContractTest {
                 "create-movement" -> {
                     val req = json.decodeFromString<CreateExternalMovementRequest>(v["payload"].toString())
                     assertDoesNotThrow { OffsetDateTime.parse(req.effectiveAt) }
+                }
+                "pay-settlement" -> {
+                    val req = json.decodeFromString<PaySettlementRequest>(v["payload"].toString())
+                    assertDoesNotThrow { OffsetDateTime.parse(req.paidAt) }
+                    assertDoesNotThrow { BigDecimal(req.amount) }
                 }
             }
         }

@@ -48,6 +48,7 @@ class SyncHardeningTest {
     private lateinit var syncUC: SyncUseCases
     private lateinit var opUC: OperationUseCases
     private lateinit var movUC: MovementUseCases
+    private lateinit var settleUC: SettlementUseCases
 
     private val orgId = "22222222-2222-2222-2222-222222222222"
     private val remoteId = "99999999-9999-9999-9999-999999999999"
@@ -81,7 +82,8 @@ class SyncHardeningTest {
             RemoteMembershipVerifier { _, _ -> remoteVerified },
         )
         outboxRecorder = OutboxRecorder(outbox, orgRepo)
-        syncBackfill = SyncBackfill(outbox, catalog, rates, operations, movements)
+        val settlements = SettlementRepositoryImpl(db.settlementDao())
+        syncBackfill = SyncBackfill(outbox, catalog, rates, operations, movements, settlements)
         val txRunner: suspend (suspend () -> Unit) -> Unit = { block ->
             db.withTransaction { block() }
         }
@@ -91,12 +93,15 @@ class SyncHardeningTest {
         val counterparties = CounterpartyRepositoryImpl(db.counterpartyDao())
         opUC = OperationUseCases(operations, movements, rates, catalog,
             DestinationRepositoryImpl(db.destinationDao()),
-            SettlementRepositoryImpl(db.settlementDao()),
+            settlements,
             IncidenceRepositoryImpl(db.incidenceDao()), audit, notifications,
             noteUC, orgRepo, evidences, outboxRecorder, txRunner)
         movUC = MovementUseCases(movements, operations, evidences,
             IncidenceRepositoryImpl(db.incidenceDao()), audit, notifications,
             opUC, counterparties, outboxRecorder, txRunner)
+        settleUC = SettlementUseCases(settlements, operations, movements,
+            DestinationRepositoryImpl(db.destinationDao()), audit, notifications,
+            opUC, noteUC, outboxRecorder, txRunner)
         syncUC = SyncUseCases(
             outbox = outbox, audit = audit,
             statusStore = SyncStatusStore(context),
@@ -499,5 +504,118 @@ class SyncHardeningTest {
             outbox.editPayloadIfUnsent("sync-disc", "{}"))
         assertEquals(PayloadEditResult.NOT_FOUND,
             outbox.editPayloadIfUnsent("sync-inexistente", "{}"))
+    }
+
+    // ── ADR-023: comandos de liquidación ─────────────────────────────
+
+    @Test
+    fun `registerPayout encola create-movement associate y pay-settlement`() = runTest {
+        val now = System.currentTimeMillis()
+        operations.upsertOperation(Operation(
+            id = "op-pay-1", type = CommercialType.COMPRA, pairId = "pair-usd-bob",
+            sourceCurrencyCode = "USD", targetCurrencyCode = "BOB",
+            requestedAmount = Money.of("USD", "100.00"),
+            estimatedTargetAmount = null, estimateRateId = null,
+            appliedRateId = "rate-1", appliedRateValue = BigDecimal("6.96"),
+            appliedRateAt = now,
+            sourceMovementId = "mov-1", destinationMovementId = null,
+            destinationId = null, destinationSnapshot = null,
+            finalTargetAmount = Money.of("BOB", "696.00"),
+            status = OperationStatus.EN_LIQUIDACION,
+            ownerId = "u-socio", createdBy = "u-socio", createdAt = now, updatedAt = now,
+            expiresAt = null, cancelReason = null, rejectReason = null,
+        ))
+        val payout = settleUC.registerPayout(admin, "op-pay-1",
+            Money.of("BOB", "696.00"), now, "PAY-1", "Banco X", "pay-key-1")
+
+        val movId = operations.operation("op-pay-1")!!.destinationMovementId!!
+        val byKey = outbox.all().associateBy { it.idempotencyKey }
+        assertEquals("create-movement", byKey.getValue("sync-mov-$movId").commandType)
+        val assoc = byKey.getValue("sync-assoc-$movId-op-pay-1-DESTINATION")
+        assertEquals("associate-movement", assoc.commandType)
+        val pay = byKey.getValue("sync-pay-${payout.id}")
+        assertEquals("pay-settlement", pay.commandType)
+        assertEquals("settlement-payments", pay.endpoint)
+        assertTrue(pay.payloadJson.contains("\"operationId\":\"op-pay-1\""))
+        assertTrue(pay.payloadJson.contains("\"amount\":\"696.00\""))
+        assertTrue(pay.dependsOnKeys.containsAll(
+            listOf("sync-op-op-pay-1", "sync-mov-$movId",
+                "sync-assoc-$movId-op-pay-1-DESTINATION")))
+        // La asociación declara sus propios padres.
+        assertTrue(assoc.dependsOnKeys.containsAll(
+            listOf("sync-op-op-pay-1", "sync-mov-$movId")))
+    }
+
+    @Test
+    fun `pay-settlement y finalize-settlement resuelven operationId remoto`() = runTest {
+        authorizeContext(admin)
+        enqueueRaw("sync-pay-x")
+        // Encola los comandos reales y verifica la reescritura del payload.
+        val mov = Movement(
+            id = "mov-pay-1", currencyCode = "BOB", amount = Money.of("BOB", "696.00"),
+            direction = MovementDirection.EGRESO, effectiveAt = 1L,
+            institution = "Banco X", reference = "PAY-1", accountLabel = null,
+            operationId = "op-pay-1", operationRole = MovementOperationRole.DESTINO,
+            status = MovementStatus.CONFIRMADO, verifiedAt = 1L, verifiedBy = "u-2",
+            notes = null, createdBy = "u-1", createdAt = 1L, idempotencyKey = null,
+        )
+        val payout = PayoutRecord(
+            id = "pay-1", operationId = "op-pay-1", destinationId = null,
+            amount = Money.of("BOB", "696.00"), paidAt = 1781524800000L,
+            reference = "PAY-1", institution = "Banco X",
+            registeredBy = "u-1", registeredAt = 1L,
+            idempotencyKey = "pay-key-1", batchId = null,
+        )
+        val op = Operation(
+            id = "op-pay-1", type = CommercialType.COMPRA, pairId = "pair-usd-bob",
+            sourceCurrencyCode = "USD", targetCurrencyCode = "BOB",
+            requestedAmount = Money.of("USD", "100.00"),
+            estimatedTargetAmount = null, estimateRateId = null,
+            appliedRateId = null, appliedRateValue = null, appliedRateAt = null,
+            sourceMovementId = null, destinationMovementId = mov.id,
+            destinationId = null, destinationSnapshot = null,
+            finalTargetAmount = null, status = OperationStatus.FINALIZADA,
+            ownerId = "u-1", createdBy = "u-1", createdAt = 1L, updatedAt = 1L,
+            expiresAt = null, cancelReason = null, rejectReason = null,
+        )
+        outbox.enqueue(OutboxEntry(
+            id = "obx-pay", commandType = "pay-settlement",
+            endpoint = "settlement-payments",
+            payloadJson = SyncPayloads.paySettlement(payout, mov).payloadJson,
+            idempotencyKey = "sync-pay-pay-1", organizationId = orgId,
+            status = OutboxStatus.PENDING, attempts = 0, lastError = null,
+            createdAt = 1L, updatedAt = 1L, dependsOnKeys = emptyList(),
+            resourceEntityType = null, resourceLocalId = null,
+            actorProfileId = admin.id,
+        ))
+        outbox.enqueue(OutboxEntry(
+            id = "obx-fin", commandType = "finalize-settlement",
+            endpoint = "settlement-finalizations",
+            payloadJson = SyncPayloads.finalizeSettlement(op, payout, mov).payloadJson,
+            idempotencyKey = "sync-fin-op-pay-1", organizationId = orgId,
+            status = OutboxStatus.PENDING, attempts = 0, lastError = null,
+            createdAt = 1L, updatedAt = 1L,
+            dependsOnKeys = listOf("sync-pay-pay-1"),
+            resourceEntityType = null, resourceLocalId = null,
+            actorProfileId = admin.id,
+        ))
+        // Sin mapeo remoto de la operación ambos quedan BLOCKED.
+        dispatcher().dispatchPending()
+        assertEquals(OutboxStatus.BLOCKED,
+            outbox.findByIdempotencyKey("sync-pay-pay-1")!!.status)
+        assertEquals(OutboxStatus.BLOCKED,
+            outbox.findByIdempotencyKey("sync-fin-op-pay-1")!!.status)
+        // Con el mapeo, pay-settlement viaja con el operationId remoto;
+        // finalize queda BLOCKED por la dependencia sync-pay-pay-1? No:
+        // pay quedó SENT en este mismo ciclo (multi-pase), así que ambos
+        // se envían.
+        db.remoteIdMapDao().upsert(RemoteIdMapEntity(
+            SyncEntityTypes.OPERATION, "op-pay-1", orgId, "remote-op-pay-1", 1L))
+        sent.clear()
+        dispatcher().dispatchPending()
+        val paySent = sent.single { it.idempotencyKey == "sync-pay-pay-1" }
+        assertTrue(paySent.payloadJson.contains("\"operationId\":\"remote-op-pay-1\""))
+        val finSent = sent.single { it.idempotencyKey == "sync-fin-op-pay-1" }
+        assertTrue(finSent.payloadJson.contains("\"operationId\":\"remote-op-pay-1\""))
     }
 }

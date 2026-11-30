@@ -67,7 +67,8 @@ class SyncContractTest {
                 createdAt = 1L, updatedAt = 1L,
                 expiresAt = null, cancelReason = null, rejectReason = null,
             ))
-        "create-movement", "associate-movement", "transition-movement" -> {
+        "create-movement", "associate-movement", "transition-movement",
+        "pay-settlement", "finalize-settlement" -> {
             val movement = Movement(
                 id = movId, currencyCode = "USD",
                 amount = Money.of("USD", "50.00"), direction = MovementDirection.INGRESO,
@@ -81,16 +82,52 @@ class SyncContractTest {
             when (commandType) {
                 "create-movement" -> SyncPayloads.createMovement(movement)
                 "associate-movement" -> SyncPayloads.associateMovement(movement, MovementOperationRole.ORIGEN)
-                else -> SyncPayloads.transitionMovement(movement, MovementStatus.CONFIRMADO, 1L)!!
+                "transition-movement" -> SyncPayloads.transitionMovement(movement, MovementStatus.CONFIRMADO)!!
+                "pay-settlement" -> SyncPayloads.paySettlement(settlementPayout(), payoutMovement())
+                else -> SyncPayloads.finalizeSettlement(
+                    settlementOperation(), settlementPayout(), payoutMovement())
             }
         }
         else -> error("commandType sin fixture: $commandType")
     }
 
+    private fun settlementOperation() = Operation(
+        id = opId, type = CommercialType.COMPRA, pairId = pairId,
+        sourceCurrencyCode = "USD", targetCurrencyCode = "BOB",
+        requestedAmount = Money.of("USD", "100.00"),
+        estimatedTargetAmount = null, estimateRateId = null,
+        appliedRateId = rateId, appliedRateValue = BigDecimal("6.96"), appliedRateAt = 1L,
+        sourceMovementId = movId, destinationMovementId = "ffffffff-0000-4000-8000-000000000006",
+        destinationId = null, destinationSnapshot = null,
+        finalTargetAmount = Money.of("BOB", "696.00"), status = OperationStatus.FINALIZADA,
+        ownerId = "u-1", createdBy = "u-1",
+        createdAt = 1L, updatedAt = 1L,
+        expiresAt = null, cancelReason = null, rejectReason = null,
+    )
+
+    private fun settlementPayout() = PayoutRecord(
+        id = "eeeeeeee-0000-4000-8000-000000000005", operationId = opId,
+        destinationId = null, amount = Money.of("BOB", "696.00"),
+        paidAt = 1781524800000L, reference = "PAY-1", institution = "Banco Nacional",
+        registeredBy = "u-1", registeredAt = 1L,
+        idempotencyKey = "pay-key", batchId = null,
+    )
+
+    private fun payoutMovement() = Movement(
+        id = "ffffffff-0000-4000-8000-000000000006", currencyCode = "BOB",
+        amount = Money.of("BOB", "696.00"), direction = MovementDirection.EGRESO,
+        effectiveAt = 1781524800000L, institution = "Banco Nacional",
+        reference = "PAY-1", accountLabel = null,
+        operationId = opId, operationRole = MovementOperationRole.DESTINO,
+        status = MovementStatus.CONFIRMADO, verifiedAt = 1L, verifiedBy = "u-2",
+        notes = "Pago de liquidación", createdBy = "u-1", createdAt = 1L,
+        idempotencyKey = "payout-pay-key",
+    )
+
     @Test
-    fun `los 7 comandos coinciden con los vectores de contrato`() {
+    fun `los 9 comandos coinciden con los vectores de contrato`() {
         val commands = vectors()["commands"]!!.jsonArray
-        assertEquals(7, commands.size)
+        assertEquals(9, commands.size)
         for (vector in commands) {
             val v = vector.jsonObject
             val type = v["commandType"]!!.jsonPrimitive.content
@@ -123,6 +160,6 @@ class SyncContractTest {
             verifiedAt = null, verifiedBy = null, notes = null,
             createdBy = "u", createdAt = 1L, idempotencyKey = null,
         )
-        assertNull(SyncPayloads.transitionMovement(movement, MovementStatus.DECLARADO, 1L))
+        assertNull(SyncPayloads.transitionMovement(movement, MovementStatus.DECLARADO))
     }
 }

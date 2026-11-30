@@ -148,7 +148,7 @@ class CommandSyncDependencyTest {
         enqueue(SyncPayloads.createOperation(operation))
         enqueue(SyncPayloads.createMovement(movement))
         enqueue(SyncPayloads.associateMovement(movement, MovementOperationRole.ORIGEN))
-        enqueue(SyncPayloads.transitionMovement(movement, MovementStatus.CONFIRMADO, 1L)!!)
+        enqueue(SyncPayloads.transitionMovement(movement, MovementStatus.CONFIRMADO)!!)
         dispatcher().dispatchPending()
 
         val byKey = sent.associateBy { it.idempotencyKey }
@@ -166,7 +166,7 @@ class CommandSyncDependencyTest {
         assertTrue(assocSent.payloadJson, assocSent.payloadJson.contains("\"operationId\":\"remote-op-1\""))
         assertTrue(assocSent.payloadJson, assocSent.payloadJson.contains("\"movementId\":\"remote-mov-1\""))
         // Transición con el movementId remoto en el endpoint.
-        val transSent = byKey.getValue("sync-trans-mov-1-CONFIRMED-1")
+        val transSent = byKey.getValue("sync-trans-mov-1-CONFIRMED")
         assertEquals("movements/remote-mov-1/transitions", transSent.endpoint)
         assertEquals(6, sent.size)
         assertTrue(outbox.pending().isEmpty())

@@ -126,7 +126,7 @@ class AppContainer(context: Context) {
     val settlementUseCases = SettlementUseCases(
         settlementRepository, operationRepository, movementRepository,
         destinationRepository, auditRepository, notificationRepository, operationUseCases,
-        operationNoteUseCases,
+        operationNoteUseCases, outboxRecorder, txRunner,
     )
     val cajaUseCases = CajaUseCases(
         movementRepository, cajaRepository, catalogRepository, auditRepository, notificationRepository,
@@ -195,7 +195,7 @@ class AppContainer(context: Context) {
     /** ADR-019: backfill idempotente de datos preexistentes por organización. */
     val syncBackfill = SyncBackfill(
         outboxRepository, catalogRepository, rateRepository,
-        operationRepository, movementRepository,
+        operationRepository, movementRepository, settlementRepository,
     )
 
     /** ADR-018: último DispatchReport para la pantalla de sincronización. */

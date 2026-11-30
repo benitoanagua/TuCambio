@@ -151,16 +151,62 @@ object SyncPayloads {
     /**
      * Transición de estado remoto. Devuelve null cuando el estado local no
      * tiene equivalente remoto (DECLARADO): en ese caso no se encola nada.
+     * La clave es determinista por movimiento+estado: el payload solo
+     * contiene `targetStatus`, así que una segunda transición al mismo
+     * estado remoto es un replay idempotente, no un comando distinto.
      */
-    fun transitionMovement(m: Movement, targetStatus: MovementStatus, seq: Long): SyncCommand? {
+    fun transitionMovement(m: Movement, targetStatus: MovementStatus): SyncCommand? {
         val remote = remoteTargetStatus(targetStatus) ?: return null
         return SyncCommand(
             "transition-movement", "movements/${m.id}/transitions",
             buildJsonObject { put("targetStatus", remote) }.toString(),
-            "sync-trans-${m.id}-$remote-$seq",
+            "sync-trans-${m.id}-$remote",
             dependsOnKeys = listOf("sync-mov-${m.id}"),
         )
     }
+
+    /**
+     * Pago de destino (ADR-023): registra el PayoutRecord remoto. El
+     * movimiento de destino ya viaja por create-movement +
+     * associate-movement; este comando exige que ambos estén SENT.
+     * El servidor valida importe/moneda contra ese movimiento declarado.
+     */
+    fun paySettlement(payout: PayoutRecord, movement: Movement): SyncCommand = SyncCommand(
+        "pay-settlement", "settlement-payments",
+        buildJsonObject {
+            put("operationId", payout.operationId)
+            put("amount", payout.amount.amount.toPlainString())
+            put("paidAt", java.time.Instant.ofEpochMilli(payout.paidAt).toString())
+            payout.reference?.let { put("reference", it) }
+            payout.institution?.let { put("institution", it) }
+        }.toString(),
+        "sync-pay-${payout.id}",
+        dependsOnKeys = listOf(
+            "sync-op-${payout.operationId}",
+            "sync-mov-${movement.id}",
+            "sync-assoc-${movement.id}-${payout.operationId}-DESTINATION",
+        ),
+    )
+
+    /**
+     * Finalización de la operación (ADR-023): el servidor exige el pago
+     * registrado y el movimiento de destino CONFIRMED con importe y
+     * moneda coincidentes. Depende del pago y de la transición CONFIRMED
+     * del movimiento de destino.
+     */
+    fun finalizeSettlement(
+        op: Operation,
+        payout: PayoutRecord,
+        destinationMovement: Movement,
+    ): SyncCommand = SyncCommand(
+        "finalize-settlement", "settlement-finalizations",
+        buildJsonObject { put("operationId", op.id) }.toString(),
+        "sync-fin-${op.id}",
+        dependsOnKeys = listOf(
+            "sync-pay-${payout.id}",
+            "sync-trans-${destinationMovement.id}-CONFIRMED",
+        ),
+    )
 }
 
 /**

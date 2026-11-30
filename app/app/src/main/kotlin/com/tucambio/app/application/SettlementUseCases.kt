@@ -24,6 +24,8 @@ class SettlementUseCases(
     private val notifications: NotificationRepository,
     private val operationUseCases: OperationUseCases,
     private val noteUC: OperationNoteUseCases,
+    private val outbox: OutboxRecorder? = null,
+    private val txRunner: suspend (suspend () -> Unit) -> Unit = { it() },
 ) {
 
     fun observeBatches(): Flow<List<SettlementBatch>> = settlements.observeBatches()
@@ -108,6 +110,7 @@ class SettlementUseCases(
                     updatedAt = System.currentTimeMillis(),
                 ))
             }
+            recordSettlementCommands(actor, existing, movement)
 
             val operationEvents = audit.eventsFor("Operation", operationId)
             if (operationEvents.none { it.action == "PAYOUT_REGISTERED" }) {
@@ -177,6 +180,7 @@ class SettlementUseCases(
         operations.upsertOperation(
             op.copy(destinationMovementId = movement.id, updatedAt = System.currentTimeMillis())
         )
+        recordSettlementCommands(actor, payout, movement)
         audit.audit("Operation", operationId, "PAYOUT_REGISTERED", actor,
             "amount=${amount.toPlainString()} ${amount.currencyCode} ref=${reference ?: "-"}")
         audit.audit("Payout", payout.id, "PAYOUT_CREATED", actor, "op=$operationId")
@@ -186,6 +190,24 @@ class SettlementUseCases(
             "Pago de liquidación registrado: ${amount.toPlainString()} ${amount.currencyCode} " +
                 "ref=${reference?.takeIf { it.isNotBlank() } ?: "-"} inst=${institution?.takeIf { it.isNotBlank() } ?: "-"}")
         return payout
+    }
+
+    /**
+     * ADR-023: encola los comandos remotos del pago — el movimiento de
+     * destino (create + associate) y el registro del pago — en la misma
+     * transacción que los cambios locales. El servidor valida el pago
+     * contra el movimiento declarado; las dependencias garantizan el orden.
+     */
+    private suspend fun recordSettlementCommands(
+        actor: UserProfile,
+        payout: PayoutRecord,
+        movement: Movement,
+    ) {
+        txRunner {
+            outbox?.record(actor, SyncPayloads.createMovement(movement))
+            outbox?.record(actor, SyncPayloads.associateMovement(movement, MovementOperationRole.DESTINO))
+            outbox?.record(actor, SyncPayloads.paySettlement(payout, movement))
+        }
     }
 
     /**

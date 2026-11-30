@@ -790,13 +790,21 @@ class OperationUseCases(
                 "abiertas; OPERACIONES debe resolverlas con motivo"
         }
         // Captura del hecho externo verificado (PR-07, como el servidor).
-        return transition(op, OperationStatus.FINALIZADA, actor, Capability.OPERAR,
-            "OPERATION_FINALIZED", expectedVersion = expectedVersion) {
-            it.copy(
-                destinationConfirmedAt = System.currentTimeMillis(),
-                destinationConfirmedAmount = destinationMovement.amount,
-            )
+        // ADR-023: en la misma transacción se encola finalize-settlement,
+        // que el servidor solo acepta con el destino CONFIRMED y el pago
+        // registrado (la evidencia mínima sigue siendo regla local hasta
+        // la sincronización de evidencias).
+        txRunner {
+            transition(op, OperationStatus.FINALIZADA, actor, Capability.OPERAR,
+                "OPERATION_FINALIZED", expectedVersion = expectedVersion) {
+                it.copy(
+                    destinationConfirmedAt = System.currentTimeMillis(),
+                    destinationConfirmedAmount = destinationMovement.amount,
+                )
+            }
+            outbox?.record(actor, SyncPayloads.finalizeSettlement(op, payout, destinationMovement))
         }
+        return operations.operation(op.id) ?: op
     }
 
     /**

@@ -289,7 +289,7 @@ class MovementUseCases(
             movements.upsertMovement(updated)
             // DECLARADO no tiene transición remota: transitionMovement
             // devuelve null y no se encola comando (ADR-017).
-            SyncPayloads.transitionMovement(updated, status, System.currentTimeMillis())
+            SyncPayloads.transitionMovement(updated, status)
                 ?.let { outbox?.record(actor, it) }
         }
         audit.audit("Movement", movementId, "MOVEMENT_${status.name}", actor, "prev=${movement.status.name}")
