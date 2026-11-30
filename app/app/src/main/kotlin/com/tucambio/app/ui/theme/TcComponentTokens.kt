@@ -1,0 +1,50 @@
+package com.tucambio.app.ui.theme
+
+/**
+ * Component-level tokens derived from the foundation and semantic layers.
+ *
+ * Product components consume these values instead of defining their own
+ * geometry. This keeps component anatomy consistent without introducing a
+ * second design-system namespace.
+ */
+object TcComponentTokens {
+    object Button {
+        val MinHeight = TcSpacing.ControlLarge
+        val HorizontalPadding = TcSpacing.MD
+        val LoadingIndicator = TcIcons.Sm
+    }
+
+    object Card {
+        val Padding = TcSpacing.MD
+        val BorderWidth = TcBorders.BorderThin
+        val Shape = TcShapes.CardCompact
+    }
+
+    object StatusChip {
+        val MinHeight = TcSpacing.XL
+        val HorizontalPadding = TcSpacing.SM
+        val VerticalPadding = TcSpacing.XXS
+        val IconSize = TcIcons.Sm
+    }
+
+    object Field {
+        val MinHeight = TcSpacing.ControlLarge
+        val HorizontalPadding = TcSpacing.MD
+        val BorderWidth = TcBorders.BorderThin
+        val FocusWidth = TcBorders.BorderFocus
+    }
+
+    object Divider {
+        val Hairline = TcBorders.BorderHairline
+    }
+
+    object Modal {
+        val MaxWidth = TcGrid.ModalMaxWidth
+        val HorizontalMargin = TcSpacing.Screen.Compact
+        val Padding = TcSpacing.XL
+    }
+
+    object TileGrid {
+        val Gap = TcSpacing.MD
+    }
+}
