@@ -45,7 +45,7 @@ Tamaño de lo que falta migrar (líneas de `ui/screens/`): `RateAdminScreens` 11
 | **0** (hecha) | Tokens, tema, fuentes, layout, componentes base, tests y `TcTheme` conectado | ADR-028 |
 | **1** (hecha) | Sustituir `ui/Components.kt` por `Tc*` (mapeo en `COMPONENTS.md` §3); definir la fila clave–valor; **preferencia de tema** (claro/oscuro/sistema, persistida en DataStore) y tema de ventana oscuro en `themes.xml` para evitar destello blanco al arrancar | Componentes compartidos migrados |
 | **2** | `BasicScreens` (selector de perfil/PIN, Home, Más): `AlertDialog` → `TcConfirmationDialog`, `OutlinedTextField` → `TcTextField`, botones → `Tc*Button` | Entrada de la app consistente |
-| **3** | **Navegación por capacidad**: filtrar la barra inferior y *Más* con `profile.can(...)`, guard de rutas protegidas (incl. deep link), centralizar labels | Cierra la brecha de `UX.md` §4 |
+| **3** (hecha) | **Navegación por capacidad**: filtrar la barra inferior y *Más* con `profile.can(...)`, guard de rutas protegidas (incl. deep link), centralizar labels | Cierra la brecha de `UX.md` §4 |
 | **4** | `OperationScreens` y `MovementScreens`: `TcOperationCard`, `TcMovementCard`, transiciones solo si son válidas según `OperationStatus` | Núcleo operativo |
 | **5** | `RateAdminScreens`, `SettlementCajaScreens`: `TcRateCard`, indicador de diferencia de caja, flujo de liquidación y lote, cierre forzado con motivo | Tasas, liquidación y caja |
 | **6** | `SyncScreens` (`TcSyncChip`, acciones solo Administrador), evidencias, widget y exportación de reportes | Offline y salidas |

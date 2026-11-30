@@ -66,7 +66,7 @@ Los detalles preservan el contexto de origen: filtros, selección y estado de la
 
 Ocultar una opción no es una autorización. Las rutas protegidas se validan también al navegar (deep link `tucambio://operation/{id}`, restauración de back-stack, navegación programática): si el perfil no tiene la capacidad, la pantalla no se renderiza y se redirige a Home. Las reglas reales siguen aplicándose en los casos de uso y en el servidor (RLS); la UI nunca es la barrera de seguridad.
 
-> **Estado actual:** la barra inferior muestra los 7 destinos a todos los perfiles y las rutas no tienen guard; solo las acciones dentro de cada pantalla se filtran con `me.can(...)`. Cerrar esta brecha es la Fase 3 de `ADOPCION.md`.
+> **Estado actual (Fase 3, implementada):** la barra inferior y *Más* se filtran con `profile.can(...)` vía `NavGraph` (`ui/NavGraph.kt`, única fuente de labels y capacidades por ruta); cada destino pasa por `GuardedDestination`, que redirige a Home si el perfil no tiene la capacidad — cubre deep links, back-stack y navegación programática. La matriz capacidad × ruta vive en `NavGraph.requiredCapability` y está cubierta por `NavGraphTest`.
 
 ## 5. Feedback
 

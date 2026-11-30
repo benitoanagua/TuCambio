@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
@@ -21,14 +22,14 @@ import kotlinx.coroutines.launch
 
 private data class NavItem(val route: String, val label: String, val icon: ImageVector)
 
-private val navItems = listOf(
-    NavItem("home", "Inicio", Icons.Default.Home),
-    NavItem("operations", "Operaciones", Icons.Default.SwapHoriz),
-    NavItem("movements", "Movimientos", Icons.Default.AccountBalance),
-    NavItem("rates", "Tasas", Icons.AutoMirrored.Filled.TrendingUp),
-    NavItem("liquidations", "Liquidaciones", Icons.Default.Payments),
-    NavItem("caja", "Caja", Icons.Default.Savings),
-    NavItem("more", "Más", Icons.Default.Menu),
+private val navIcons = mapOf(
+    "home" to Icons.Default.Home,
+    "operations" to Icons.Default.SwapHoriz,
+    "movements" to Icons.Default.AccountBalance,
+    "rates" to Icons.AutoMirrored.Filled.TrendingUp,
+    "liquidations" to Icons.Default.Payments,
+    "caja" to Icons.Default.Savings,
+    "more" to Icons.Default.Menu,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -51,6 +52,7 @@ fun TuCambioApp(container: com.tucambio.app.di.AppContainer,
             ProfileSelectScreen(vm = vm)
             return@TcTheme
         }
+        val me = profile ?: return@TcTheme
 
         // G-EVI-02: imagen compartida → bandeja de evidencias.
         LaunchedEffect(sharedImage) {
@@ -82,6 +84,11 @@ fun TuCambioApp(container: com.tucambio.app.di.AppContainer,
             ) {
                 notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             }
+        }
+        // Fase 3 (UX.md §4): la barra inferior solo muestra destinos que el
+        // perfil puede ver; «Más» siempre está disponible.
+        val navItems = NavGraph.visibleBottomBar(me).map { route ->
+            NavItem(route, NavGraph.labels.getValue(route), navIcons.getValue(route))
         }
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -115,37 +122,67 @@ fun TuCambioApp(container: com.tucambio.app.di.AppContainer,
                 modifier = Modifier.padding(padding),
             ) {
                 composable("home") { HomeScreen(vm) }
-                composable("operations") { OperationsScreen(vm, onOpen = { navController.navigate("operation/$it") }, onCreate = { navController.navigate("operation/new") }) }
-                composable("operation/new") { OperationCreateScreen(vm, onDone = { navController.popBackStack() }) }
+                composable("operations") { GuardedDestination("operations", me, navController) { OperationsScreen(vm, onOpen = { navController.navigate("operation/$it") }, onCreate = { navController.navigate("operation/new") }) } }
+                composable("operation/new") { GuardedDestination("operation/new", me, navController) { OperationCreateScreen(vm, onDone = { navController.popBackStack() }) } }
                 composable(
                     "operation/{id}",
                     arguments = listOf(navArgument("id") { type = NavType.StringType }),
                     deepLinks = listOf(navDeepLink { uriPattern = "tucambio://operation/{id}" }),
                 ) { entry ->
-                    OperationDetailScreen(vm, entry.arguments?.getString("id") ?: "")
+                    GuardedDestination("operation/{id}", me, navController) {
+                        OperationDetailScreen(vm, entry.arguments?.getString("id") ?: "")
+                    }
                 }
-                composable("movements") { MovementsScreen(vm, onOpen = { navController.navigate("movement/$it") }, onCreate = { navController.navigate("movement/new") }) }
-                composable("movement/new") { RegisterMovementScreen(vm, onDone = { navController.popBackStack() }) }
+                composable("movements") { GuardedDestination("movements", me, navController) { MovementsScreen(vm, onOpen = { navController.navigate("movement/$it") }, onCreate = { navController.navigate("movement/new") }) } }
+                composable("movement/new") { GuardedDestination("movement/new", me, navController) { RegisterMovementScreen(vm, onDone = { navController.popBackStack() }) } }
                 composable(
                     "movement/{id}",
                     arguments = listOf(navArgument("id") { type = NavType.StringType }),
                 ) { entry ->
-                    MovementDetailScreen(vm, entry.arguments?.getString("id") ?: "", onOpenOperation = { navController.navigate("operation/$it") })
+                    GuardedDestination("movement/{id}", me, navController) {
+                        MovementDetailScreen(vm, entry.arguments?.getString("id") ?: "", onOpenOperation = { navController.navigate("operation/$it") })
+                    }
                 }
-                composable("rates") { RatesScreen(vm) }
-                composable("liquidations") { LiquidationsScreen(vm) }
-                composable("caja") { CajaScreen(vm) }
+                composable("rates") { GuardedDestination("rates", me, navController) { RatesScreen(vm) } }
+                composable("liquidations") { GuardedDestination("liquidations", me, navController) { LiquidationsScreen(vm) } }
+                composable("caja") { GuardedDestination("caja", me, navController) { CajaScreen(vm) } }
                 composable("more") { MoreScreen(vm, onNavigate = { navController.navigate(it) }) }
-                composable("admin") { AdminScreen(vm) }
-                composable("incidences") { IncidencesScreen(vm) }
-                composable("reports") { ReportsScreen(vm) }
-                composable("notifications") { NotificationsScreen(vm) }
-                composable("evidences") { EvidencesScreen(vm) }
-                composable("myDestinations") { MyDestinationsScreen(vm) }
-                composable("sync") { SyncStatusScreen(vm) }
+                composable("admin") { GuardedDestination("admin", me, navController) { AdminScreen(vm) } }
+                composable("incidences") { GuardedDestination("incidences", me, navController) { IncidencesScreen(vm) } }
+                composable("reports") { GuardedDestination("reports", me, navController) { ReportsScreen(vm) } }
+                composable("notifications") { GuardedDestination("notifications", me, navController) { NotificationsScreen(vm) } }
+                composable("evidences") { GuardedDestination("evidences", me, navController) { EvidencesScreen(vm) } }
+                composable("myDestinations") { GuardedDestination("myDestinations", me, navController) { MyDestinationsScreen(vm) } }
+                composable("sync") { GuardedDestination("sync", me, navController) { SyncStatusScreen(vm) } }
             }
         }
     }
 }
 
-private val MORE_ROUTES = setOf("more", "admin", "incidences", "reports", "notifications", "evidences", "myDestinations", "sync")
+private val MORE_ROUTES = (listOf(NavGraph.MORE) + NavGraph.moreRoutes).toSet()
+
+/**
+ * Guardia de rutas (Fase 3): si el perfil no tiene la capacidad del
+ * destino, la pantalla no se renderiza y se redirige a Home. Se evalúa al
+ * componer cada destino, así que cubre deep links (`tucambio://…`),
+ * restauración de back-stack y navegación programática.
+ */
+@Composable
+private fun GuardedDestination(
+    route: String,
+    profile: UserProfile,
+    navController: NavHostController,
+    content: @Composable () -> Unit,
+) {
+    val redirect = NavGraph.guardRedirect(route, profile)
+    if (redirect == null) {
+        content()
+    } else {
+        LaunchedEffect(route, profile.id) {
+            navController.navigate(redirect) {
+                popUpTo(navController.graph.findStartDestination().id) { inclusive = false }
+                launchSingleTop = true
+            }
+        }
+    }
+}
