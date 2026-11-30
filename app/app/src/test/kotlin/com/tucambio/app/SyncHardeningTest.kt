@@ -1,0 +1,503 @@
+package com.tucambio.app
+
+import android.content.Context
+import androidx.room.Room
+import androidx.room.withTransaction
+import androidx.test.core.app.ApplicationProvider
+import com.tucambio.app.application.*
+import com.tucambio.app.data.local.*
+import com.tucambio.app.data.repository.*
+import com.tucambio.app.domain.model.*
+import com.tucambio.app.domain.repository.*
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.math.BigDecimal
+
+/**
+ * Endurecimiento de sincronización (ADR-019 a ADR-022):
+ * - H1: backfill idempotente de datos preexistentes (sin seed), con
+ *   transiciones encadenadas y despacho completo en un ciclo.
+ * - H2: adopción de entradas sin organización solo para su perfil.
+ * - H3: descarte en cascada de padres y restauración.
+ * - H4: reemplazo de payload solo si nunca pudo llegar al servidor.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class SyncHardeningTest {
+
+    private lateinit var db: TuCambioDatabase
+    private lateinit var context: Context
+    private lateinit var outbox: OutboxRepository
+    private lateinit var catalog: CatalogRepository
+    private lateinit var rates: RateRepository
+    private lateinit var operations: OperationRepository
+    private lateinit var movements: MovementRepository
+    private lateinit var orgRepo: OrganizationRepository
+    private lateinit var profileRepo: ProfileRepository
+    private lateinit var audit: AuditRepository
+    private lateinit var notifications: NotificationRepository
+    private lateinit var organizationUseCases: OrganizationUseCases
+    private lateinit var outboxRecorder: OutboxRecorder
+    private lateinit var syncBackfill: SyncBackfill
+    private lateinit var syncUC: SyncUseCases
+    private lateinit var opUC: OperationUseCases
+    private lateinit var movUC: MovementUseCases
+
+    private val orgId = "22222222-2222-2222-2222-222222222222"
+    private val remoteId = "99999999-9999-9999-9999-999999999999"
+    private val admin = UserProfile("u-admin", "Admin", Role.ADMIN)
+    private val socio = UserProfile("u-socio", "Socio", Role.SOCIO)
+    private val other = UserProfile("u-other", "Otro", Role.OPERACIONES)
+
+    private var token: String? = "token"
+    private var remoteVerified = true
+    private val sent = mutableListOf<OutboxEntry>()
+    private val outcomes = mutableMapOf<String, SendOutcome>()
+    private var backfillRuns = 0
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext()
+        db = Room.inMemoryDatabaseBuilder(context, TuCambioDatabase::class.java).build()
+        outbox = OutboxRepositoryImpl(db)
+        catalog = CatalogRepositoryImpl(db.currencyDao(), db.pairDao(),
+            db.pairConfigurationDao(), db.appSettingsDao())
+        rates = RateRepositoryImpl(db.exchangeRateDao())
+        operations = OperationRepositoryImpl(db.operationDao())
+        movements = MovementRepositoryImpl(db.movementDao())
+        orgRepo = OrganizationRepositoryImpl(context, db.organizationDao(),
+            db.organizationMembershipDao(), db.organizationSettingsDao())
+        profileRepo = ProfileRepositoryImpl(context, db.userProfileDao())
+        audit = AuditRepositoryImpl(db.auditDao())
+        notifications = NotificationRepositoryImpl(db.notificationDao())
+        organizationUseCases = OrganizationUseCases(
+            orgRepo, profileRepo,
+            RemoteMembershipVerifier { _, _ -> remoteVerified },
+        )
+        outboxRecorder = OutboxRecorder(outbox, orgRepo)
+        syncBackfill = SyncBackfill(outbox, catalog, rates, operations, movements)
+        val txRunner: suspend (suspend () -> Unit) -> Unit = { block ->
+            db.withTransaction { block() }
+        }
+        val noteUC = OperationNoteUseCases(
+            OperationNoteRepositoryImpl(db.operationNoteDao()), operations, audit)
+        val evidences = EvidenceRepositoryImpl(db.evidenceDao())
+        val counterparties = CounterpartyRepositoryImpl(db.counterpartyDao())
+        opUC = OperationUseCases(operations, movements, rates, catalog,
+            DestinationRepositoryImpl(db.destinationDao()),
+            SettlementRepositoryImpl(db.settlementDao()),
+            IncidenceRepositoryImpl(db.incidenceDao()), audit, notifications,
+            noteUC, orgRepo, evidences, outboxRecorder, txRunner)
+        movUC = MovementUseCases(movements, operations, evidences,
+            IncidenceRepositoryImpl(db.incidenceDao()), audit, notifications,
+            opUC, counterparties, outboxRecorder, txRunner)
+        syncUC = SyncUseCases(
+            outbox = outbox, audit = audit,
+            statusStore = SyncStatusStore(context),
+            enqueueSyncNow = {}, unavailableReason = { null },
+            runBackfill = { orgId, profileId -> backfillRuns++; syncBackfill.run(orgId, profileId) },
+            activeOrganizationId = { orgRepo.activeOrganizationId(it) },
+        )
+        sent.clear(); outcomes.clear()
+        token = "token"; remoteVerified = true; backfillRuns = 0
+    }
+
+    @After
+    fun tearDown() { db.close() }
+
+    private suspend inline fun <reified T : Throwable> expectThrows(
+        noinline block: suspend () -> Unit,
+    ): T {
+        try {
+            block()
+        } catch (e: Throwable) {
+            if (e is T) return e
+            throw e
+        }
+        throw AssertionError("Se esperaba ${T::class.simpleName}")
+    }
+
+    private fun dispatcher() = CommandDispatcher(
+        outbox = outbox,
+        organizationUseCases = organizationUseCases,
+        sender = RemoteCommandSender { e, _, _ ->
+            sent += e
+            outcomes[e.idempotencyKey]
+                ?: SendOutcome.Accepted("remote-${e.resourceLocalId ?: e.idempotencyKey}")
+        },
+        accessToken = { token },
+        enabled = { true },
+        audit = audit,
+    )
+
+    private suspend fun authorizeContext(profile: UserProfile = admin) {
+        profileRepo.upsertProfile(profile)
+        profileRepo.selectProfile(profile.id)
+        profileRepo.linkRemoteIdentity(profile.id, remoteId)
+        val now = System.currentTimeMillis()
+        orgRepo.upsertOrganization(Organization(orgId, "Org", "org",
+            OrganizationStatus.ACTIVE, now))
+        orgRepo.upsertMembership(OrganizationMembership(
+            "mem-1", orgId, remoteId, MembershipStatus.ACTIVE, now, now))
+        orgRepo.selectActiveOrganization(profile.id, orgId)
+    }
+
+    private suspend fun enqueueRaw(
+        key: String, org: String? = orgId, actor: String? = null,
+        status: OutboxStatus = OutboxStatus.PENDING, attempts: Int = 0,
+        dependsOn: List<String> = emptyList(),
+    ) = outbox.enqueue(OutboxEntry(
+        id = "obx-$key", commandType = "create-currency", endpoint = "currencies",
+        payloadJson = "{\"code\":\"USD\"}", idempotencyKey = key, organizationId = org,
+        status = status, attempts = attempts, lastError = null,
+        createdAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis(),
+        dependsOnKeys = dependsOn, actorProfileId = actor,
+    ))
+
+    private suspend fun seedLocalData() {
+        val now = System.currentTimeMillis()
+        catalog.upsertCurrency(Currency("USD", "Dólar", "$", 2))
+        catalog.upsertCurrency(Currency("BOB", "Boliviano", "Bs", 2))
+        catalog.upsertPair(CurrencyPair.directed("pair-usd-bob", "USD", "BOB"))
+        catalog.upsertPairConfiguration(PairConfiguration(pairId = "pair-usd-bob"))
+        rates.publishRate(ExchangeRate("rate-1", "pair-usd-bob",
+            BigDecimal("6.95"), BigDecimal("7.00"), now - 1000, null, now, "u-1"))
+        operations.upsertOperation(Operation(
+            id = "op-1", type = CommercialType.COMPRA, pairId = "pair-usd-bob",
+            sourceCurrencyCode = "USD", targetCurrencyCode = "BOB",
+            requestedAmount = Money.of("USD", "100.00"),
+            estimatedTargetAmount = null, estimateRateId = null,
+            appliedRateId = null, appliedRateValue = null, appliedRateAt = null,
+            sourceMovementId = null, destinationMovementId = null,
+            destinationId = null, destinationSnapshot = null,
+            finalTargetAmount = null, status = OperationStatus.PENDIENTE,
+            ownerId = "u-socio", createdBy = "u-socio", createdAt = now, updatedAt = now,
+            expiresAt = null, cancelReason = null, rejectReason = null,
+        ))
+        movements.upsertMovement(Movement(
+            id = "mov-1", currencyCode = "USD", amount = Money.of("USD", "50.00"),
+            direction = MovementDirection.INGRESO, effectiveAt = now - 60_000,
+            institution = null, reference = "R1", accountLabel = null,
+            operationId = "op-1", operationRole = MovementOperationRole.ORIGEN,
+            status = MovementStatus.CONFIRMADO, verifiedAt = now, verifiedBy = "u-op",
+            notes = null, createdBy = "u-socio", createdAt = now, idempotencyKey = "k1",
+        ))
+        // Datos demo del seed: nunca deben subirse.
+        catalog.upsertPair(CurrencyPair.directed("pair-eur-usd", "USD", "EUR"))
+        catalog.upsertCurrency(Currency("EUR", "Euro", "€", 2))
+        rates.publishRate(ExchangeRate("rate-seed", "pair-eur-usd",
+            BigDecimal("1.0"), BigDecimal("1.1"), now - 1000, null, now, "seed"))
+        operations.upsertOperation(Operation(
+            id = "op-seed-001", type = CommercialType.COMPRA, pairId = "pair-usd-bob",
+            sourceCurrencyCode = "USD", targetCurrencyCode = "BOB",
+            requestedAmount = Money.of("USD", "10.00"),
+            estimatedTargetAmount = null, estimateRateId = null,
+            appliedRateId = null, appliedRateValue = null, appliedRateAt = null,
+            sourceMovementId = null, destinationMovementId = null,
+            destinationId = null, destinationSnapshot = null,
+            finalTargetAmount = null, status = OperationStatus.FINALIZADA,
+            ownerId = "seed", createdBy = "seed", createdAt = now, updatedAt = now,
+            expiresAt = null, cancelReason = null, rejectReason = null,
+        ))
+        movements.upsertMovement(Movement(
+            id = "mov-seed-001", currencyCode = "USD", amount = Money.of("USD", "10.00"),
+            direction = MovementDirection.INGRESO, effectiveAt = now - 60_000,
+            institution = null, reference = null, accountLabel = null,
+            operationId = "op-seed-001", operationRole = MovementOperationRole.ORIGEN,
+            status = MovementStatus.CONFIRMADO, verifiedAt = now, verifiedBy = "seed",
+            notes = null, createdBy = "seed", createdAt = now, idempotencyKey = "seed-mov-001",
+        ))
+    }
+
+    // ── H1 / ADR-019: backfill ──────────────────────────────────────
+
+    @Test
+    fun `backfill encola datos preexistentes con dependencias y sin seed`() = runTest {
+        seedLocalData()
+        val n = syncBackfill.run(orgId, admin.id)
+        assertTrue(n > 0)
+        val keys = outbox.all().map { it.idempotencyKey }.toSet()
+        // Monedas y par reales; el par seed y sus tasas no.
+        assertTrue(keys.contains("sync-currency-USD"))
+        assertTrue(keys.contains("sync-currency-BOB"))
+        assertTrue(keys.contains("sync-pair-pair-usd-bob"))
+        assertTrue(keys.contains("sync-rate-rate-1"))
+        assertTrue(keys.contains("sync-op-op-1"))
+        assertTrue(keys.contains("sync-mov-mov-1"))
+        assertTrue(keys.contains("sync-assoc-mov-1-op-1-ORIGIN"))
+        // CONFIRMADO requiere IN_VERIFICATION y luego CONFIRMED encadenados.
+        val transitions = outbox.all().filter { it.commandType == "transition-movement" }
+        assertEquals(2, transitions.size)
+        val inVer = transitions.first { it.payloadJson.contains("IN_VERIFICATION") }
+        val conf = transitions.first { it.payloadJson.contains("CONFIRMED") }
+        assertEquals(listOf("sync-mov-mov-1"), inVer.dependsOnKeys)
+        assertEquals(listOf(inVer.idempotencyKey), conf.dependsOnKeys)
+        // Nada del seed.
+        assertFalse(keys.any { it.contains("seed") || it.contains("op-seed") || it.contains("mov-seed") })
+        assertFalse(keys.contains("sync-pair-pair-eur-usd"))
+        assertFalse(keys.contains("sync-rate-rate-seed"))
+        assertFalse(keys.contains("sync-op-op-seed-001"))
+        assertFalse(keys.contains("sync-mov-mov-seed-001"))
+        // Todas las entradas quedan con la org verificada y el actor.
+        assertTrue(outbox.all().all { it.organizationId == orgId && it.actorProfileId == admin.id })
+    }
+
+    @Test
+    fun `backfill es idempotente y no duplica ni salta pasos`() = runTest {
+        seedLocalData()
+        syncBackfill.run(orgId, admin.id)
+        val first = outbox.all().size
+        val second = syncBackfill.run(orgId, admin.id)
+        assertEquals(0, second)
+        assertEquals(first, outbox.all().size)
+    }
+
+    @Test
+    fun `backfill mas dispatcher envia la cadena completa en un ciclo`() = runTest {
+        seedLocalData()
+        authorizeContext(admin)
+        // Sin backfill el outbox está vacío: el dispatcher no encola nada.
+        val report = dispatcher().dispatchPending()
+        assertEquals("outbox_empty", report.skippedReason)
+        assertTrue(outbox.all().isEmpty())
+        // El hook beforeDispatch del dispatcher de producción ejecuta el
+        // backfill una vez por org; aquí lo invocamos explícitamente.
+        syncBackfill.run(orgId, admin.id)
+        val report2 = dispatcher().dispatchPending()
+        assertEquals(0, report2.blocked)
+        assertTrue(report2.failed == 0)
+        // Todo enviado: monedas, par, tasa, op, movimiento, asociación,
+        // transiciones — el hijo de un padre preexistente ya no queda BLOCKED.
+        assertTrue(outbox.pending().isEmpty())
+        assertEquals(OutboxStatus.SENT,
+            outbox.findByIdempotencyKey("sync-op-op-1")!!.status)
+        assertEquals(OutboxStatus.SENT,
+            outbox.findByIdempotencyKey("sync-assoc-mov-1-op-1-ORIGIN")!!.status)
+        assertEquals("remote-mov-1",
+            outbox.remoteId(SyncEntityTypes.MOVEMENT, "mov-1", orgId))
+    }
+
+    // ── H2 / ADR-020: adopción de entradas sin organización ─────────
+
+    @Test
+    fun `entrada sin organizacion se adopta solo para su perfil`() = runTest {
+        authorizeContext(admin)
+        enqueueRaw("sync-op-mia", org = null, actor = admin.id)
+        enqueueRaw("sync-op-otra", org = null, actor = other.id)
+        enqueueRaw("sync-op-legado", org = null, actor = null)
+        enqueueRaw("sync-op-otraorg", org = "org-ajena", actor = admin.id)
+        dispatcher().dispatchPending()
+        // Las del perfil verificado (y la legada sin actor) se adoptaron y enviaron.
+        assertEquals(OutboxStatus.SENT, outbox.findByIdempotencyKey("sync-op-mia")!!.status)
+        assertEquals(orgId, outbox.findByIdempotencyKey("sync-op-mia")!!.organizationId)
+        assertEquals(OutboxStatus.SENT, outbox.findByIdempotencyKey("sync-op-legado")!!.status)
+        // La de otro perfil nunca se reasigna: sigue sin organización.
+        val ajena = outbox.findByIdempotencyKey("sync-op-otra")!!
+        assertNull(ajena.organizationId)
+        assertEquals(OutboxStatus.PENDING, ajena.status)
+        // La de otra organización conserva la suya y no se envía.
+        val otraOrg = outbox.findByIdempotencyKey("sync-op-otraorg")!!
+        assertEquals("org-ajena", otraOrg.organizationId)
+        assertEquals(OutboxStatus.PENDING, otraOrg.status)
+        // La adopción quedó auditada.
+        assertTrue(db.auditDao().forEntity("Outbox", orgId).any { it.action == "OUTBOX_ADOPT" })
+    }
+
+    // ── H3 / ADR-021: cascada y restauración ────────────────────────
+
+    @Test
+    fun `descarte en cascada transitivo y restauracion del padre`() = runTest {
+        enqueueRaw("sync-padre", status = OutboxStatus.FAILED, attempts = 9)
+        enqueueRaw("sync-hijo", status = OutboxStatus.BLOCKED, dependsOn = listOf("sync-padre"))
+        enqueueRaw("sync-nieto", status = OutboxStatus.PENDING,
+            dependsOn = listOf("sync-hijo"))
+        enqueueRaw("sync-enviado", status = OutboxStatus.SENT, dependsOn = listOf("sync-padre"))
+
+        syncUC.discardEntry(admin, "obx-sync-padre", "duplicado")
+
+        val padre = outbox.findByIdempotencyKey("sync-padre")!!
+        val hijo = outbox.findByIdempotencyKey("sync-hijo")!!
+        val nieto = outbox.findByIdempotencyKey("sync-nieto")!!
+        val enviado = outbox.findByIdempotencyKey("sync-enviado")!!
+        assertEquals(OutboxStatus.DISCARDED, padre.status)
+        assertEquals(OutboxStatus.DISCARDED, hijo.status)
+        assertEquals(OutboxStatus.DISCARDED, nieto.status)
+        assertEquals("sync-padre", hijo.discardedByCascadeOf)
+        assertEquals("sync-padre", nieto.discardedByCascadeOf)
+        assertTrue(hijo.lastError!!.contains("cascada"))
+        // El hijo ya SENT no se toca.
+        assertEquals(OutboxStatus.SENT, enviado.status)
+
+        // No se puede restaurar el nieto mientras el padre siga descartado.
+        expectThrows<IllegalArgumentException> {
+            syncUC.restoreEntry(admin, "obx-sync-nieto", "error")
+        }
+        // Restaurar el padre restaura toda la cascada.
+        syncUC.restoreEntry(admin, "obx-sync-padre", "corregido")
+        assertEquals(OutboxStatus.PENDING, outbox.findByIdempotencyKey("sync-padre")!!.status)
+        assertEquals(0, outbox.findByIdempotencyKey("sync-padre")!!.attempts)
+        assertEquals(OutboxStatus.PENDING, outbox.findByIdempotencyKey("sync-hijo")!!.status)
+        assertEquals(OutboxStatus.PENDING, outbox.findByIdempotencyKey("sync-nieto")!!.status)
+        assertTrue(db.auditDao().forEntity("OutboxEntry", "obx-sync-padre")
+            .any { it.action == "SYNC_RESTORE" })
+    }
+
+    @Test
+    fun `padre descartado no envia hijos y blocked es descartable`() = runTest {
+        authorizeContext(admin)
+        enqueueRaw("sync-padre2", org = orgId, actor = admin.id,
+            status = OutboxStatus.FAILED, attempts = 9)
+        enqueueRaw("sync-hijo2", org = orgId, actor = admin.id,
+            status = OutboxStatus.BLOCKED, dependsOn = listOf("sync-padre2"))
+        // BLOCKED también es descartable.
+        syncUC.discardEntry(admin, "obx-sync-hijo2", "ya no aplica")
+        val hijo = outbox.findByIdempotencyKey("sync-hijo2")!!
+        assertEquals(OutboxStatus.DISCARDED, hijo.status)
+        // El padre descartado hace irresoluble la dependencia de cualquier
+        // otro hijo: no se envía aunque quede PENDING/BLOCKED.
+        syncUC.discardEntry(admin, "obx-sync-padre2", "descartado")
+        dispatcher().dispatchPending()
+        assertTrue(sent.none { it.idempotencyKey == "sync-hijo2" })
+        assertTrue(sent.none { it.idempotencyKey == "sync-padre2" })
+    }
+
+    @Test
+    fun `socios y operaciones no pueden descartar ni restaurar`() = runTest {
+        enqueueRaw("sync-x", status = OutboxStatus.FAILED, attempts = 9)
+        expectThrows<IllegalArgumentException> {
+            syncUC.discardEntry(socio, "obx-sync-x", "motivo")
+        }
+        expectThrows<IllegalArgumentException> {
+            syncUC.restoreEntry(other, "obx-sync-x", "motivo")
+        }
+        expectThrows<IllegalArgumentException> {
+            syncUC.rescanLocalData(socio)
+        }
+    }
+
+    @Test
+    fun `re-escanear datos locales ejecuta backfill auditado`() = runTest {
+        seedLocalData()
+        authorizeContext(admin)
+        syncUC.rescanLocalData(admin)
+        assertEquals(1, backfillRuns)
+        assertTrue(outbox.all().any { it.idempotencyKey == "sync-op-op-1" })
+        assertTrue(db.auditDao().forEntity("Outbox", orgId).any { it.action == "SYNC_RESCAN" })
+        // Segunda llamada no duplica (idempotente).
+        syncUC.rescanLocalData(admin)
+        assertEquals(outbox.all().size, outbox.all().distinctBy { it.idempotencyKey }.size)
+    }
+
+    // ── H4 / ADR-022: payload congelado tras envío ──────────────────
+
+    @Test
+    fun `edicion antes del envio actualiza el payload y el servidor recibe el valor nuevo`() = runTest {
+        authorizeContext(admin)
+        val now = System.currentTimeMillis()
+        catalog.upsertCurrency(Currency("USD", "Dólar", "$", 2))
+        catalog.upsertCurrency(Currency("BOB", "Boliviano", "Bs", 2))
+        catalog.upsertPair(CurrencyPair.directed("pair-usd-bob", "USD", "BOB"))
+        catalog.upsertPairConfiguration(PairConfiguration(pairId = "pair-usd-bob"))
+        rates.publishRate(ExchangeRate("rate-1", "pair-usd-bob",
+            BigDecimal("6.95"), BigDecimal("7.00"), now - 1000, null, now, "u-1"))
+
+        val op = opUC.createOperation(admin, CommercialType.COMPRA, "pair-usd-bob",
+            "USD", "BOB", Money.of("USD", "100"))
+        // La entrada create-operation existe (actor=admin, org activa).
+        val entry = outbox.findByIdempotencyKey("sync-op-${op.id}")!!
+        assertEquals(OutboxStatus.PENDING, entry.status)
+
+        // Editar el borrador antes del envío: el payload se reemplaza.
+        opUC.updateDraft(admin, op.id, Money.of("USD", "250"))
+        val updated = outbox.findByIdempotencyKey("sync-op-${op.id}")!!
+        assertTrue(updated.payloadJson.contains("250"))
+        assertFalse(updated.payloadJson.contains("\"100\""))
+        assertEquals(entry.idempotencyKey, updated.idempotencyKey)
+
+        // El backfill encola los padres que faltan (monedas, par, tasa).
+        syncBackfill.run(orgId, admin.id)
+        // El servidor simulado recibe el valor nuevo.
+        dispatcher().dispatchPending()
+        val sentOp = sent.first { it.idempotencyKey == "sync-op-${op.id}" }
+        assertTrue(sentOp.payloadJson.contains("250"))
+    }
+
+    @Test
+    fun `edicion tras sent o con intentos es rechazada sin efectos`() = runTest {
+        authorizeContext(admin)
+        val now = System.currentTimeMillis()
+        catalog.upsertCurrency(Currency("USD", "Dólar", "$", 2))
+        catalog.upsertCurrency(Currency("BOB", "Boliviano", "Bs", 2))
+        catalog.upsertPair(CurrencyPair.directed("pair-usd-bob", "USD", "BOB"))
+        catalog.upsertPairConfiguration(PairConfiguration(pairId = "pair-usd-bob"))
+        rates.publishRate(ExchangeRate("rate-1", "pair-usd-bob",
+            BigDecimal("6.95"), BigDecimal("7.00"), now - 1000, null, now, "u-1"))
+        val op = opUC.createOperation(admin, CommercialType.COMPRA, "pair-usd-bob",
+            "USD", "BOB", Money.of("USD", "100"))
+        val entry = outbox.findByIdempotencyKey("sync-op-${op.id}")!!
+
+        // attempts > 0 (fallo transitorio previo): bloqueado.
+        outbox.markRetry(entry.id, 1, "timeout")
+        expectThrows<IllegalStateException> {
+            opUC.updateDraft(admin, op.id, Money.of("USD", "250"))
+        }
+        assertTrue(outbox.findByIdempotencyKey("sync-op-${op.id}")!!.payloadJson.contains("100"))
+
+        // SENT: bloqueado y la operación local no cambia.
+        outbox.retry(entry.id)
+        outbox.markSent(entry.id)
+        expectThrows<IllegalStateException> {
+            opUC.updateDraft(admin, op.id, Money.of("USD", "250"))
+        }
+        assertEquals(0, Money.of("USD", "100")
+            .compareTo(operations.operation(op.id)!!.requestedAmount))
+    }
+
+    @Test
+    fun `edicion de movimiento declarado actualiza payload create-movement`() = runTest {
+        authorizeContext(admin)
+        val now = System.currentTimeMillis()
+        catalog.upsertCurrency(Currency("USD", "Dólar", "$", 2))
+        val mov = movUC.registerMovement(admin, "USD", Money.of("USD", "40"),
+            MovementDirection.INGRESO, effectiveAt = now - 60_000, institution = null,
+            reference = null, accountLabel = null, notes = null, idempotencyKey = null)
+        val entry = outbox.findByIdempotencyKey("sync-mov-${mov.id}")!!
+        movUC.editDeclaredMovement(admin, mov.id, Money.of("USD", "75"), now - 30_000)
+        val updated = outbox.findByIdempotencyKey("sync-mov-${mov.id}")!!
+        assertTrue(updated.payloadJson.contains("75"))
+        assertEquals(entry.idempotencyKey, updated.idempotencyKey)
+    }
+
+    @Test
+    fun `payload failed sin intentos vuelve a pending al editar`() = runTest {
+        // FAILED con attempts == 0 solo es posible si se insertó así
+        // (markFailed real usa MAX_VALUE); el repo lo cubre igual.
+        enqueueRaw("sync-edit", status = OutboxStatus.FAILED, attempts = 0)
+        val result = outbox.editPayloadIfUnsent("sync-edit", "{\"nuevo\":true}")
+        assertEquals(PayloadEditResult.REPLACED, result)
+        val e = outbox.findByIdempotencyKey("sync-edit")!!
+        assertEquals(OutboxStatus.PENDING, e.status)
+        assertEquals("{\"nuevo\":true}", e.payloadJson)
+    }
+
+    @Test
+    fun `editPayloadIfUnsent bloquea sent y attempted`() = runTest {
+        enqueueRaw("sync-sent", status = OutboxStatus.SENT)
+        assertEquals(PayloadEditResult.LOCKED,
+            outbox.editPayloadIfUnsent("sync-sent", "{}"))
+        enqueueRaw("sync-int", status = OutboxStatus.PENDING, attempts = 2)
+        assertEquals(PayloadEditResult.LOCKED,
+            outbox.editPayloadIfUnsent("sync-int", "{}"))
+        enqueueRaw("sync-disc", status = OutboxStatus.DISCARDED)
+        assertEquals(PayloadEditResult.NOT_FOUND,
+            outbox.editPayloadIfUnsent("sync-disc", "{}"))
+        assertEquals(PayloadEditResult.NOT_FOUND,
+            outbox.editPayloadIfUnsent("sync-inexistente", "{}"))
+    }
+}

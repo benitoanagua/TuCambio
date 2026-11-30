@@ -185,22 +185,19 @@ class CommandSyncDependencyTest {
     }
 
     @Test
-    fun `dependencia PENDING bloquea al hijo aunque el createdAt sea menor`() = runTest {
+    fun `cadena de dependencias se envia completa en un solo despacho`() = runTest {
         authorizeContext()
         // Hijo encolado ANTES que el padre (createdAt menor): el orden por
-        // dependencias prima sobre el orden de llegada.
+        // dependencias prima sobre el orden de llegada y el despacho por
+        // pases resuelve la cadena en el mismo ciclo.
         enqueue(SyncPayloads.createCurrencyRate(rate))
         enqueue(SyncPayloads.createCurrencyPair(pair))
-        dispatcher().dispatchPending()
-        val rateEntry = outbox.findByIdempotencyKey("sync-rate-rate-1")!!
-        assertEquals(OutboxStatus.BLOCKED, rateEntry.status)
-        assertTrue(rateEntry.lastError!!.contains("sync-pair-pair-1"))
-        // El padre sí se envió.
-        assertEquals(listOf("sync-pair-pair-1"), sent.map { it.idempotencyKey })
-        // En el siguiente despacho el hijo se desbloquea y envía.
-        dispatcher().dispatchPending()
+        val report = dispatcher().dispatchPending()
+        assertEquals(2, report.dispatched)
+        assertEquals(0, report.blocked)
         assertEquals("remote-rate-1",
             outbox.remoteId(SyncEntityTypes.RATE, "rate-1", orgId))
+        assertTrue(outbox.pending().isEmpty())
     }
 
     @Test
