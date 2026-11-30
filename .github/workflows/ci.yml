@@ -12,7 +12,7 @@ on:
 
 jobs:
   unit-and-visual-tests:
-    name: Tests unitarios + Robolectric + regresión visual
+    name: Tests unitarios + Robolectric + regresión visual + E2E
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -31,11 +31,32 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('app/**/*.gradle.kts', 'app/gradle/libs.versions.toml', 'app/gradle/wrapper/gradle-wrapper.properties') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('app/**/*.gradle.kts', 'app/**/*.gradle', 'app/gradle/libs.versions.toml', 'app/gradle/wrapper/gradle-wrapper.properties', 'app/build-logic/**/*.kt', 'app/build-logic/**/*.kts') }}
           restore-keys: gradle-${{ runner.os }}-
 
-      - name: Build + unit tests + Room/DataStore + Compose snapshots verify
-        run: ./gradlew --console=plain :app:assembleDebug :app:testDebugUnitTest :app:verifyRoborazziDebug :app:jacocoTestReport
+      # Los goldens de regresión visual no se versionan: se cachean por el
+      # hash del código de UI. Si la clave no existe (primera ejecución o
+      # cambio de UI), se graban con visualRecord en el propio job.
+      - name: Cache de goldens visuales
+        id: visual-cache
+        uses: actions/cache@v4
+        with:
+          path: app/app/build/roborazzi/goldens
+          key: roborazzi-${{ runner.os }}-${{ hashFiles('app/app/src/main/**/*.kt', 'app/app/src/main/res/**', 'app/gradle/libs.versions.toml') }}
+
+      - name: Grabar goldens si no hay caché
+        if: steps.visual-cache.outputs.cache-hit != 'true'
+        run: ./gradlew --console=plain visualRecord
+
+      - name: Suite completa sin emulador
+        run: ./gradlew --console=plain testAll
+
+      - name: Guardar goldens en caché
+        if: steps.visual-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: app/app/build/roborazzi/goldens
+          key: roborazzi-${{ runner.os }}-${{ hashFiles('app/app/src/main/**/*.kt', 'app/app/src/main/res/**', 'app/gradle/libs.versions.toml') }}
 
       - name: Upload test reports
         if: always()
@@ -43,8 +64,8 @@ jobs:
         with:
           name: test-reports
           path: |
-            app/app/build/reports/tests/testDebugUnitTest/
-            app/app/build/test-results/testDebugUnitTest/
+            app/app/build/reports/tests/
+            app/app/build/test-results/
           if-no-files-found: ignore
 
       - name: Upload coverage reports
@@ -55,14 +76,22 @@ jobs:
           path: app/app/build/reports/jacoco/jacocoTestReport/
           if-no-files-found: ignore
 
-      - name: Upload Roborazzi results (actual + diff)
+      - name: Upload galería E2E y capturas de flujo
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-gallery
+          path: |
+            app/app/build/reports/e2e-gallery/
+            app/app/build/outputs/e2e-screens/
+          if-no-files-found: ignore
+
+      - name: Upload resultados Roborazzi (actual + diff)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: roborazzi-results
-          path: |
-            app/app/build/outputs/roborazzi/
-            app/app/src/test/screenshots/
+          path: app/app/build/outputs/roborazzi/
           if-no-files-found: ignore
 
   instrumented-tests:
@@ -91,7 +120,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('app/**/*.gradle.kts', 'app/gradle/libs.versions.toml', 'app/gradle/wrapper/gradle-wrapper.properties') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('app/**/*.gradle.kts', 'app/**/*.gradle', 'app/gradle/libs.versions.toml', 'app/gradle/wrapper/gradle-wrapper.properties', 'app/build-logic/**/*.kt', 'app/build-logic/**/*.kts') }}
           restore-keys: gradle-${{ runner.os }}-
 
       - name: Connected Android tests (emulador)

@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.roborazzi)
     id("jacoco")
+    id("com.tucambio.tucambio-testing")
 }
 
 import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
@@ -132,9 +133,10 @@ tasks.register<JacocoReport>("jacocoTestReport") {
     }
 }
 
-// Golden files de Roborazzi bajo src/test/screenshots (convención del plugin).
+// Goldens de regresión visual bajo build/ (nunca versionados; ver ADR de
+// regresión visual sin baseline en git). Se graban con ./gradlew visualRecord.
 roborazzi {
-    outputDir.set(layout.projectDirectory.dir("src/test/screenshots"))
+    outputDir.set(layout.buildDirectory.dir("roborazzi/goldens"))
 }
 
 dependencies {
