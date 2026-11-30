@@ -277,13 +277,25 @@ class OperationUseCases(
             // ADR-022: si el create-operation ya está encolado, el payload
             // debe reflejar la edición; si ya pudo llegar al servidor la
             // edición se rechaza (el servidor es la autoridad).
+            // ADR-027: excepción acotada — si el create-operation está SENT
+            // pero la operación remota sigue siendo borrador (PENDING, sin
+            // movimientos ni tasa), la edición viaja como comando
+            // update-operation-draft con expected_version; si el servidor
+            // ya la hizo avanzar, el comando es rechazado y queda FAILED.
             if (outbox?.replacePayloadIfUnsent(SyncPayloads.createOperation(updated)) ==
                 PayloadEditResult.LOCKED
             ) {
-                throw IllegalStateException(
-                    "La operación ya fue enviada al servidor: " +
-                        "el servidor es la autoridad sobre este hecho"
-                )
+                val recorder = outbox
+                if (recorder?.entryStatus("sync-op-${op.id}") == OutboxStatus.SENT) {
+                    val ctx = recorder.draftEditContext(op.id)
+                    recorder.record(actor, SyncPayloads.updateOperationDraft(
+                        updated, ctx.seq, ctx.expectedVersion, ctx.previousKey))
+                } else {
+                    throw IllegalStateException(
+                        "La operación ya fue enviada al servidor: " +
+                            "el servidor es la autoridad sobre este hecho"
+                    )
+                }
             }
             operations.upsertOperation(updated)
         }

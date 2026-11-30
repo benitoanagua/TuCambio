@@ -240,8 +240,8 @@ class CommandDispatcher(
                     }
                 ).toString())
             }
-            "pay-settlement", "finalize-settlement" -> {
-                // Ambos referencian la operación por `operationId` local.
+            "pay-settlement", "finalize-settlement", "update-operation-draft" -> {
+                // Referencian la operación por `operationId` local.
                 val obj = runCatching {
                     Json.parseToJsonElement(entry.payloadJson).jsonObject
                 }.getOrNull() ?: return null
@@ -290,6 +290,17 @@ class CommandDispatcher(
                         put("evidenceId", JsonPrimitive(remoteEvidence))
                         put("targetId", JsonPrimitive(remoteTarget))
                     }
+                ).toString())
+            }
+            "unassociate-movement" -> {
+                // Referencia el movimiento por `movementId` local (ADR-027).
+                val obj = runCatching {
+                    Json.parseToJsonElement(entry.payloadJson).jsonObject
+                }.getOrNull() ?: return null
+                val localMov = obj["movementId"]?.jsonPrimitive?.content ?: return null
+                val remoteMov = remote(SyncEntityTypes.MOVEMENT, localMov) ?: return null
+                entry.copy(payloadJson = JsonObject(
+                    obj.toMutableMap().apply { put("movementId", JsonPrimitive(remoteMov)) }
                 ).toString())
             }
             "transition-movement" -> {

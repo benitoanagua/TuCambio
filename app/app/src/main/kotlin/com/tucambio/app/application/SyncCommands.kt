@@ -264,6 +264,54 @@ object SyncPayloads {
     }
 
     /**
+     * Desasociación remota (ADR-027): espejo de `unassociate` local. Solo
+     * se encola cuando el movimiento tenía asociación local (el servidor
+     * rechaza desasociar un movimiento no asociado). Depende del
+     * create-movement y del associate-movement que la originó: si la
+     * asociación nunca llegó al servidor, el servidor es la autoridad y
+     * el comando falla de forma visible, nunca en silencio.
+     */
+    fun unassociateMovement(m: Movement): SyncCommand? {
+        val opId = m.operationId ?: return null
+        val role = m.operationRole ?: return null
+        return SyncCommand(
+            "unassociate-movement", "movement-unassociations",
+            buildJsonObject { put("movementId", m.id) }.toString(),
+            "sync-unassoc-${m.id}-$opId-${remoteMovementRole(role)}",
+            dependsOnKeys = listOf(
+                "sync-mov-${m.id}",
+                "sync-assoc-${m.id}-$opId-${remoteMovementRole(role)}",
+            ),
+        )
+    }
+
+    /**
+     * Edición de borrador remoto (ADR-027): solo se encola cuando el
+     * create-operation ya está SENT pero la operación local sigue en
+     * BORRADOR. `expectedVersion` es la versión remota esperada
+     * (1 + ediciones de borrador vivas previas) y `seq` desambigua la
+     * clave de idempotencia por edición. Si el servidor ya hizo avanzar
+     * la operación (movimientos, tasa, liquidación), el comando es
+     * rechazado con conflicto y queda FAILED visible — nunca
+     * last-write-wins.
+     */
+    fun updateOperationDraft(
+        op: Operation,
+        seq: Int,
+        expectedVersion: Int,
+        previousKey: String?,
+    ): SyncCommand = SyncCommand(
+        "update-operation-draft", "operation-draft-updates",
+        buildJsonObject {
+            put("operationId", op.id)
+            put("requestedAmount", op.requestedAmount.amount.toPlainString())
+            put("expectedVersion", expectedVersion)
+        }.toString(),
+        "sync-draft-${op.id}-$seq",
+        dependsOnKeys = listOfNotNull("sync-op-${op.id}", previousKey),
+    )
+
+    /**
      * Subida de evidencia (ADR-025): NO es un comando JSON — el gateway
      * ejecuta el flujo de tres pasos del backend (POST /evidence → PUT a
      * la URL firmada → POST /evidence/{id}/complete) y solo marca SENT si
@@ -354,4 +402,39 @@ class OutboxRecorder(
      */
     suspend fun replacePayloadIfUnsent(command: SyncCommand): PayloadEditResult =
         outbox.editPayloadIfUnsent(command.idempotencyKey, command.payloadJson)
+
+    /** Estado actual de una entrada del outbox por su clave de idempotencia. */
+    suspend fun entryStatus(idempotencyKey: String): OutboxStatus? =
+        outbox.findByIdempotencyKey(idempotencyKey)?.status
+
+    /**
+     * ADR-027: contexto para encolar `update-operation-draft`.
+     * - `seq`: total de comandos de borrador jamás encolados + 1 (único
+     *   aunque los descartados reutilicen numeración).
+     * - `expectedVersion`: 1 + comandos vivos (no DISCARDED); si uno
+     *   queda FAILED, las ediciones siguientes fallan por versión en el
+     *   servidor de forma visible — nunca se reescribe en silencio.
+     * - `previousKey`: clave del último comando de borrador vivo, para
+     *   encadenar el orden de envío.
+     */
+    suspend fun draftEditContext(operationId: String): DraftEditContext {
+        val prefix = "sync-draft-$operationId-"
+        val entries = outbox.all().filter {
+            it.commandType == "update-operation-draft" &&
+                it.idempotencyKey.startsWith(prefix)
+        }
+        val live = entries.filter { it.status != OutboxStatus.DISCARDED }
+        val lastLive = live.maxByOrNull { it.createdAt }
+        return DraftEditContext(
+            seq = entries.size + 1,
+            expectedVersion = live.size + 1,
+            previousKey = lastLive?.idempotencyKey,
+        )
+    }
 }
+
+data class DraftEditContext(
+    val seq: Int,
+    val expectedVersion: Int,
+    val previousKey: String?,
+)

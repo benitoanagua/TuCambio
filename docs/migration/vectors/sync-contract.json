@@ -128,6 +128,24 @@
     "targetType": "OPERATION",
     "targetId": "bbbbbbbb-0000-4000-8000-000000000002"
    }
+  },
+  {
+   "commandType": "unassociate-movement",
+   "endpoint": "movement-unassociations",
+   "idempotencyKey": "sync-unassoc-cccccccc-0000-4000-8000-000000000003-bbbbbbbb-0000-4000-8000-000000000002-ORIGIN",
+   "payload": {
+    "movementId": "cccccccc-0000-4000-8000-000000000003"
+   }
+  },
+  {
+   "commandType": "update-operation-draft",
+   "endpoint": "operation-draft-updates",
+   "idempotencyKey": "sync-draft-bbbbbbbb-0000-4000-8000-000000000002-1",
+   "payload": {
+    "operationId": "bbbbbbbb-0000-4000-8000-000000000002",
+    "requestedAmount": "150.00",
+    "expectedVersion": 1
+   }
   }
  ],
  "invalid": [

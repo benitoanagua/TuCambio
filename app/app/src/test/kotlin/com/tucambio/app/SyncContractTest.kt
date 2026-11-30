@@ -68,6 +68,7 @@ class SyncContractTest {
                 expiresAt = null, cancelReason = null, rejectReason = null,
             ))
         "create-movement", "associate-movement", "transition-movement",
+        "unassociate-movement",
         "pay-settlement", "pay-settlement-batch", "finalize-settlement" -> {
             val movement = Movement(
                 id = movId, currencyCode = "USD",
@@ -83,6 +84,7 @@ class SyncContractTest {
                 "create-movement" -> SyncPayloads.createMovement(movement)
                 "associate-movement" -> SyncPayloads.associateMovement(movement, MovementOperationRole.ORIGEN)
                 "transition-movement" -> SyncPayloads.transitionMovement(movement, MovementStatus.CONFIRMADO)!!
+                "unassociate-movement" -> SyncPayloads.unassociateMovement(movement)!!
                 "pay-settlement" -> SyncPayloads.paySettlement(settlementPayout(), payoutMovement())
                 "pay-settlement-batch" -> SyncPayloads.paySettlementBatch(
                     settlementBatch(), settlementBatchPayouts(), settlementBatchOps())!!
@@ -90,6 +92,8 @@ class SyncContractTest {
                     settlementOperation(), settlementPayout(), payoutMovement())
             }
         }
+        "update-operation-draft" -> SyncPayloads.updateOperationDraft(
+            draftOperation(), seq = 1, expectedVersion = 1, previousKey = null)
         "upload-evidence" -> SyncPayloads.uploadEvidence(contractEvidence())
         "link-evidence" -> SyncPayloads.linkEvidence(
             contractEvidence(), "OPERATION", opId)
@@ -107,6 +111,20 @@ class SyncContractTest {
         operationId = opId, movementId = null, notes = null,
         uploadedBy = "u-1", uploadedAt = 1L,
         reviewedBy = null, reviewedAt = null, reviewNote = null,
+    )
+
+    private fun draftOperation() = Operation(
+        id = opId, type = CommercialType.COMPRA, pairId = pairId,
+        sourceCurrencyCode = "USD", targetCurrencyCode = "BOB",
+        requestedAmount = Money.of("USD", "150.00"),
+        estimatedTargetAmount = null, estimateRateId = null,
+        appliedRateId = null, appliedRateValue = null, appliedRateAt = null,
+        sourceMovementId = null, destinationMovementId = null,
+        destinationId = null, destinationSnapshot = null,
+        finalTargetAmount = null, status = OperationStatus.BORRADOR,
+        ownerId = "u-1", createdBy = "u-1",
+        createdAt = 1L, updatedAt = 1L,
+        expiresAt = null, cancelReason = null, rejectReason = null,
     )
 
     private fun settlementOperation() = Operation(
@@ -177,9 +195,9 @@ class SyncContractTest {
     )
 
     @Test
-    fun `los 12 comandos coinciden con los vectores de contrato`() {
+    fun `los 14 comandos coinciden con los vectores de contrato`() {
         val commands = vectors()["commands"]!!.jsonArray
-        assertEquals(12, commands.size)
+        assertEquals(14, commands.size)
         for (vector in commands) {
             val v = vector.jsonObject
             val type = v["commandType"]!!.jsonPrimitive.content

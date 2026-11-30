@@ -460,15 +460,127 @@ class SyncHardeningTest {
         }
         assertTrue(outbox.findByIdempotencyKey("sync-op-${op.id}")!!.payloadJson.contains("100"))
 
-        // SENT: bloqueado y la operación local no cambia.
+        // SENT con la operación remota aún en borrador (ADR-027): la
+        // edición local procede y viaja como update-operation-draft con
+        // expected_version, no como reemplazo del create-operation.
         outbox.retry(entry.id)
         outbox.markSent(entry.id)
-        expectThrows<IllegalStateException> {
-            opUC.updateDraft(admin, op.id, Money.of("USD", "250"))
-        }
-        assertEquals(0, Money.of("USD", "100")
-            .compareTo(operations.operation(op.id)!!.requestedAmount))
+        opUC.updateDraft(admin, op.id, Money.of("USD", "250"))
+        val draft = outbox.findByIdempotencyKey("sync-draft-${op.id}-1")!!
+        assertEquals("update-operation-draft", draft.commandType)
+        assertEquals("operation-draft-updates", draft.endpoint)
+        assertTrue(draft.payloadJson.contains("\"expectedVersion\":1"))
+        assertTrue(draft.dependsOnKeys.contains("sync-op-${op.id}"))
+        assertEquals("250",
+            operations.operation(op.id)!!.requestedAmount.amount.toPlainString())
+
+        // Segunda edición: seq y expectedVersion avanzan y se encadena
+        // a la anterior para preservar el orden de aplicación remota.
+        opUC.updateDraft(admin, op.id, Money.of("USD", "300"))
+        val draft2 = outbox.findByIdempotencyKey("sync-draft-${op.id}-2")!!
+        assertTrue(draft2.payloadJson.contains("\"expectedVersion\":2"))
+        assertTrue(draft2.dependsOnKeys.contains("sync-draft-${op.id}-1"))
     }
+
+    @Test
+    fun `unassociate encola unassociate-movement solo si habia asociacion`() = runTest {
+        authorizeContext(admin)
+        val now = System.currentTimeMillis()
+        catalog.upsertCurrency(Currency("USD", "Dólar", "$", 2))
+        catalog.upsertCurrency(Currency("BOB", "Boliviano", "Bs", 2))
+        catalog.upsertPair(CurrencyPair.directed("pair-usd-bob", "USD", "BOB"))
+        catalog.upsertPairConfiguration(PairConfiguration(pairId = "pair-usd-bob"))
+        rates.publishRate(ExchangeRate("rate-1", "pair-usd-bob",
+            BigDecimal("6.95"), BigDecimal("7.00"), now - 1000, null, now, "u-1"))
+        val op = opUC.createOperation(admin, CommercialType.COMPRA, "pair-usd-bob",
+            "USD", "BOB", Money.of("USD", "100"))
+        val mov = movUC.registerMovement(admin, "USD", Money.of("USD", "30"),
+            MovementDirection.INGRESO, effectiveAt = now - 60_000, institution = null,
+            reference = null, accountLabel = null, notes = null, idempotencyKey = null)
+        movUC.associate(admin, mov.id, op.id, MovementOperationRole.ORIGEN)
+
+        movUC.unassociate(admin, mov.id)
+
+        val entry = outbox.findByIdempotencyKey(
+            "sync-unassoc-${mov.id}-${op.id}-ORIGIN")!!
+        assertEquals("unassociate-movement", entry.commandType)
+        assertEquals("movement-unassociations", entry.endpoint)
+        assertTrue(entry.payloadJson.contains("\"movementId\":\"${mov.id}\""))
+        assertTrue(entry.dependsOnKeys.containsAll(
+            listOf("sync-mov-${mov.id}", "sync-assoc-${mov.id}-${op.id}-ORIGIN")))
+        assertNull(movements.movement(mov.id)!!.operationId)
+
+        // Un movimiento nunca asociado no genera comando de desasociación.
+        val mov2 = movUC.registerMovement(admin, "USD", Money.of("USD", "10"),
+            MovementDirection.INGRESO, effectiveAt = now - 50_000, institution = null,
+            reference = null, accountLabel = null, notes = null, idempotencyKey = null)
+        movUC.unassociate(admin, mov2.id)
+        assertNull(outbox.findByIdempotencyKey("sync-unassoc-${mov2.id}-none"))
+        assertTrue(outbox.all().none {
+            it.commandType == "unassociate-movement" && it.payloadJson.contains(mov2.id)
+        })
+    }
+
+    @Test
+    fun `unassociate y update-draft resuelven ids remotos en el dispatcher`() = runTest {
+        authorizeContext(admin)
+        val mov = Movement(
+            id = "mov-un-1", currencyCode = "USD", amount = Money.of("USD", "30.00"),
+            direction = MovementDirection.INGRESO, effectiveAt = 1L,
+            institution = null, reference = null, accountLabel = null,
+            operationId = "op-un-1", operationRole = MovementOperationRole.ORIGEN,
+            status = MovementStatus.DECLARADO, verifiedAt = null, verifiedBy = null,
+            notes = null, createdBy = "u-1", createdAt = 1L, idempotencyKey = null,
+        )
+        val draft = draftOperationForSync()
+        outbox.enqueue(OutboxEntry(
+            id = "obx-un", commandType = "unassociate-movement",
+            endpoint = "movement-unassociations",
+            payloadJson = SyncPayloads.unassociateMovement(mov)!!.payloadJson,
+            idempotencyKey = "sync-unassoc-mov-un-1-op-un-1-ORIGIN",
+            organizationId = orgId, status = OutboxStatus.PENDING, attempts = 0,
+            lastError = null, createdAt = 1L, updatedAt = 1L,
+            dependsOnKeys = emptyList(), resourceEntityType = null,
+            resourceLocalId = null, actorProfileId = admin.id,
+        ))
+        outbox.enqueue(OutboxEntry(
+            id = "obx-draft", commandType = "update-operation-draft",
+            endpoint = "operation-draft-updates",
+            payloadJson = SyncPayloads.updateOperationDraft(
+                draft, seq = 1, expectedVersion = 1, previousKey = null).payloadJson,
+            idempotencyKey = "sync-draft-op-un-1-1",
+            organizationId = orgId, status = OutboxStatus.PENDING, attempts = 0,
+            lastError = null, createdAt = 2L, updatedAt = 2L,
+            dependsOnKeys = listOf("sync-op-op-un-1"),
+            resourceEntityType = null, resourceLocalId = null,
+            actorProfileId = admin.id,
+        ))
+        db.remoteIdMapDao().upsert(RemoteIdMapEntity(
+            SyncEntityTypes.MOVEMENT, "mov-un-1", orgId, "remote-mov-un-1", 1L))
+        db.remoteIdMapDao().upsert(RemoteIdMapEntity(
+            SyncEntityTypes.OPERATION, "op-un-1", orgId, "remote-op-un-1", 1L))
+
+        dispatcher().dispatchPending()
+
+        val unSent = sent.single { it.commandType == "unassociate-movement" }
+        assertTrue(unSent.payloadJson.contains("\"movementId\":\"remote-mov-un-1\""))
+        val draftSent = sent.single { it.commandType == "update-operation-draft" }
+        assertTrue(draftSent.payloadJson.contains("\"operationId\":\"remote-op-un-1\""))
+        assertTrue(draftSent.payloadJson.contains("\"expectedVersion\":1"))
+    }
+
+    private fun draftOperationForSync() = Operation(
+        id = "op-un-1", type = CommercialType.COMPRA, pairId = "pair-usd-bob",
+        sourceCurrencyCode = "USD", targetCurrencyCode = "BOB",
+        requestedAmount = Money.of("USD", "150.00"),
+        estimatedTargetAmount = null, estimateRateId = null,
+        appliedRateId = null, appliedRateValue = null, appliedRateAt = null,
+        sourceMovementId = null, destinationMovementId = null,
+        destinationId = null, destinationSnapshot = null,
+        finalTargetAmount = null, status = OperationStatus.BORRADOR,
+        ownerId = "u-1", createdBy = "u-1", createdAt = 1L, updatedAt = 1L,
+        expiresAt = null, cancelReason = null, rejectReason = null,
+    )
 
     @Test
     fun `edicion de movimiento declarado actualiza payload create-movement`() = runTest {

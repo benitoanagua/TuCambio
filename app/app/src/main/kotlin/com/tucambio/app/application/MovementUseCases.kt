@@ -232,7 +232,15 @@ class MovementUseCases(
             operations.operation(opId)?.let { actor.requireOperationOwnership(it) }
         }
         val updated = movement.copy(operationId = null, operationRole = null)
-        movements.upsertMovement(updated)
+        txRunner {
+            movements.upsertMovement(updated)
+            // ADR-027: la desasociación también es un hecho remoto; se
+            // encola con el movimiento pre-desasociación (rol y operación
+            // que el servidor debe desvincular). Sin asociación local no
+            // hay comando que enviar.
+            SyncPayloads.unassociateMovement(movement)
+                ?.let { outbox?.record(actor, it) }
+        }
         audit.audit("Movement", movementId, "MOVEMENT_UNASSOCIATED", actor)
         return updated
     }
