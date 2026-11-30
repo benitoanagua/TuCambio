@@ -73,6 +73,16 @@ data class PaySettlementRequest(
 data class FinalizeSettlementRequest(val operationId: String)
 
 @Serializable
+data class PaySettlementBatchRequest(
+    val operationIds: List<String>,
+    val amount: String,
+    val currencyCode: String,
+    val paidAt: String,
+    val reference: String,
+    val institution: String
+)
+
+@Serializable
 data class FinancialCommandResponse(val resourceId: String, val replayed: Boolean, val code: String? = null, val status: String? = null)
 
 class FinancialCommandValidationException(val errorCode: String) : RuntimeException(errorCode)
@@ -86,6 +96,7 @@ interface FinancialCommandRepository : AutoCloseable {
     fun associateMovement(actorId: UUID, tenantId: UUID, request: AssociateExternalMovementRequest, key: String, hash: ByteArray): JsonObject
     fun transitionMovement(actorId: UUID, tenantId: UUID, movementId: String, request: TransitionExternalMovementRequest, key: String, hash: ByteArray): JsonObject
     fun paySettlement(actorId: UUID, tenantId: UUID, request: PaySettlementRequest, key: String, hash: ByteArray): JsonObject
+    fun paySettlementBatch(actorId: UUID, tenantId: UUID, request: PaySettlementBatchRequest, key: String, hash: ByteArray): JsonObject
     fun finalizeSettlement(actorId: UUID, tenantId: UUID, request: FinalizeSettlementRequest, key: String, hash: ByteArray): JsonObject
     override fun close() {}
 }
@@ -154,6 +165,19 @@ class PostgresFinancialCommandRepository private constructor(private val dataSou
             setString(7, request.institution)
         }
 
+    override fun paySettlementBatch(actorId: UUID, tenantId: UUID, request: PaySettlementBatchRequest, key: String, hash: ByteArray): JsonObject {
+        if (request.operationIds.isEmpty()) throw FinancialCommandValidationException("empty_batch")
+        return execute("select public.command_pay_settlement_batch(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", actorId, tenantId, key, hash) {
+            val ids = connection.createArrayOf("uuid", request.operationIds.map { uuid(it) }.toTypedArray())
+            setArray(3, ids)
+            setBigDecimal(4, decimal(request.amount))
+            setString(5, request.currencyCode)
+            setObject(6, timestamp(request.paidAt))
+            setString(7, request.reference)
+            setString(8, request.institution)
+        }
+    }
+
     override fun finalizeSettlement(actorId: UUID, tenantId: UUID, request: FinalizeSettlementRequest, key: String, hash: ByteArray) =
         execute("select public.command_finalize_settlement(?, ?, ?, ?, ?)", actorId, tenantId, key, hash) {
             setObject(3, uuid(request.operationId))
@@ -179,6 +203,7 @@ class PostgresFinancialCommandRepository private constructor(private val dataSou
                     "select public.command_create_financial_operation(?, ?, ?, ?, ?, ?, ?, ?)" -> 7
                     "select public.command_create_external_movement(?, ?, ?, ?, ?, ?, ?, ?, ?)" -> 8
                     "select public.command_pay_settlement(?, ?, ?, ?, ?, ?, ?, ?, ?)" -> 8
+                    "select public.command_pay_settlement_batch(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)" -> 9
                     "select public.command_finalize_settlement(?, ?, ?, ?, ?)" -> 4
                     else -> 5
                 }
@@ -262,6 +287,9 @@ class FinancialCommandService(private val repository: FinancialCommandRepository
 
     fun paySettlement(actor: UUID, tenant: UUID, request: PaySettlementRequest, key: String) =
         repository.paySettlement(actor, tenant, request, key, hash(request))
+
+    fun paySettlementBatch(actor: UUID, tenant: UUID, request: PaySettlementBatchRequest, key: String) =
+        repository.paySettlementBatch(actor, tenant, request, key, hash(request))
 
     fun finalizeSettlement(actor: UUID, tenant: UUID, request: FinalizeSettlementRequest, key: String) =
         repository.finalizeSettlement(actor, tenant, request, key, hash(request))

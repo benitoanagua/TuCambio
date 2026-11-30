@@ -53,6 +53,15 @@ class FinancialCommandServiceTest {
             FinalizeSettlementRequest(operationId = opId), "fin-1")
         assertEquals("fin-1", repository.lastKey)
         assertEquals(32, repository.lastHash!!.size)
+
+        service.paySettlementBatch(actor, tenant, PaySettlementBatchRequest(
+            operationIds = listOf(opId, "30000000-0000-0000-0000-0000000000bb"),
+            amount = "1392.00", currencyCode = "BOB",
+            paidAt = "2026-06-15T12:00:00Z", reference = "PAY-B1",
+            institution = "Banco X",
+        ), "batch-1")
+        assertEquals("batch-1", repository.lastKey)
+        assertEquals(32, repository.lastHash!!.size)
     }
 
     private class CapturingRepository : FinancialCommandRepository {
@@ -76,6 +85,7 @@ class FinancialCommandServiceTest {
         override fun associateMovement(actorId: UUID, tenantId: UUID, request: AssociateExternalMovementRequest, key: String, hash: ByteArray) = capture(key, hash)
         override fun transitionMovement(actorId: UUID, tenantId: UUID, movementId: String, request: TransitionExternalMovementRequest, key: String, hash: ByteArray) = capture(key, hash)
         override fun paySettlement(actorId: UUID, tenantId: UUID, request: PaySettlementRequest, key: String, hash: ByteArray) = capture(key, hash)
+        override fun paySettlementBatch(actorId: UUID, tenantId: UUID, request: PaySettlementBatchRequest, key: String, hash: ByteArray) = capture(key, hash)
         override fun finalizeSettlement(actorId: UUID, tenantId: UUID, request: FinalizeSettlementRequest, key: String, hash: ByteArray) = capture(key, hash)
     }
 }

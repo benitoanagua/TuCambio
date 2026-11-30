@@ -93,6 +93,22 @@
    "payload": {
     "operationId": "bbbbbbbb-0000-4000-8000-000000000002"
    }
+  },
+  {
+   "commandType": "pay-settlement-batch",
+   "endpoint": "settlement-batch-payments",
+   "idempotencyKey": "sync-bpay-99999999-0000-4000-8000-000000000007",
+   "payload": {
+    "operationIds": [
+     "bbbbbbbb-0000-4000-8000-000000000002",
+     "bbbbbbbb-0000-4000-8000-000000000008"
+    ],
+    "amount": "1044.00",
+    "currencyCode": "BOB",
+    "paidAt": "2026-06-15T12:00:00Z",
+    "reference": "PAY-B1",
+    "institution": "Banco Nacional"
+   }
   }
  ],
  "invalid": [

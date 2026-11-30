@@ -618,4 +618,49 @@ class SyncHardeningTest {
         val finSent = sent.single { it.idempotencyKey == "sync-fin-op-pay-1" }
         assertTrue(finSent.payloadJson.contains("\"operationId\":\"remote-op-pay-1\""))
     }
+
+    @Test
+    fun `processBatch encola un solo pay-settlement-batch sin pay-settlement por item`() = runTest {
+        authorizeContext(admin)
+        val now = System.currentTimeMillis()
+        fun op(id: String, amount: String) = Operation(
+            id = id, type = CommercialType.COMPRA, pairId = "pair-usd-bob",
+            sourceCurrencyCode = "USD", targetCurrencyCode = "BOB",
+            requestedAmount = Money.of("USD", "100.00"),
+            estimatedTargetAmount = null, estimateRateId = null,
+            appliedRateId = "rate-1", appliedRateValue = BigDecimal("6.96"),
+            appliedRateAt = now,
+            sourceMovementId = "mov-1", destinationMovementId = null,
+            destinationId = "dest-1", destinationSnapshot = null,
+            finalTargetAmount = Money.of("BOB", amount),
+            status = OperationStatus.EN_LIQUIDACION,
+            ownerId = "u-socio", createdBy = "u-socio", createdAt = now, updatedAt = now,
+            expiresAt = null, cancelReason = null, rejectReason = null,
+        )
+        operations.upsertOperation(op("op-b1", "696.00"))
+        operations.upsertOperation(op("op-b2", "348.00"))
+
+        val batch = settleUC.createBatch(admin, listOf("op-b1", "op-b2"), null)
+        settleUC.processBatch(admin, batch.id, BatchPayment(
+            amount = Money.of("BOB", "1044.00"), paidAt = now,
+            reference = "PAY-B1", institution = "Banco X",
+            idempotencyKey = "batch-pay-1"))
+
+        val entries = outbox.all()
+        val batchCmd = entries.single { it.commandType == "pay-settlement-batch" }
+        assertEquals("sync-bpay-${batch.id}", batchCmd.idempotencyKey)
+        assertEquals("settlement-batch-payments", batchCmd.endpoint)
+        assertTrue(batchCmd.payloadJson.contains("\"1044.00\""))
+        assertTrue(batchCmd.payloadJson.contains("\"op-b1\"") ||
+            batchCmd.payloadJson.contains("op-b1"))
+        // Ningún pago individual: el lote los cubre todos con un comando.
+        assertTrue(entries.none { it.commandType == "pay-settlement" })
+        // Sí viajan los movimientos de destino y sus asociaciones.
+        assertEquals(2, entries.count { it.commandType == "create-movement" })
+        assertEquals(2, entries.count { it.commandType == "associate-movement" })
+        // El comando de lote depende de las operaciones y movimientos.
+        assertTrue(batchCmd.dependsOnKeys.any { it.startsWith("sync-op-op-b") })
+        assertTrue(batchCmd.dependsOnKeys.any { it.startsWith("sync-mov-") })
+        assertTrue(batchCmd.dependsOnKeys.any { it.contains("-DESTINATION") })
+    }
 }

@@ -110,7 +110,7 @@ class SettlementUseCases(
                     updatedAt = System.currentTimeMillis(),
                 ))
             }
-            recordSettlementCommands(actor, existing, movement)
+            recordSettlementCommands(actor, existing, movement, includePayment = batchId == null)
 
             val operationEvents = audit.eventsFor("Operation", operationId)
             if (operationEvents.none { it.action == "PAYOUT_REGISTERED" }) {
@@ -180,7 +180,7 @@ class SettlementUseCases(
         operations.upsertOperation(
             op.copy(destinationMovementId = movement.id, updatedAt = System.currentTimeMillis())
         )
-        recordSettlementCommands(actor, payout, movement)
+        recordSettlementCommands(actor, payout, movement, includePayment = batchId == null)
         audit.audit("Operation", operationId, "PAYOUT_REGISTERED", actor,
             "amount=${amount.toPlainString()} ${amount.currencyCode} ref=${reference ?: "-"}")
         audit.audit("Payout", payout.id, "PAYOUT_CREATED", actor, "op=$operationId")
@@ -202,11 +202,17 @@ class SettlementUseCases(
         actor: UserProfile,
         payout: PayoutRecord,
         movement: Movement,
+        includePayment: Boolean = true,
     ) {
         txRunner {
             outbox?.record(actor, SyncPayloads.createMovement(movement))
             outbox?.record(actor, SyncPayloads.associateMovement(movement, MovementOperationRole.DESTINO))
-            outbox?.record(actor, SyncPayloads.paySettlement(payout, movement))
+            // En un lote el pago remoto es el comando único
+            // pay-settlement-batch (ADR-024): no se encola pay-settlement
+            // por ítem o el servidor rechazaría el segundo por duplicado.
+            if (includePayment) {
+                outbox?.record(actor, SyncPayloads.paySettlement(payout, movement))
+            }
         }
     }
 
@@ -351,10 +357,11 @@ class SettlementUseCases(
         settlements.upsertBatch(batch.copy(status = SettlementBatchStatus.PROCESANDO))
         var errors = 0
         val now = System.currentTimeMillis()
+        val paidItems = mutableListOf<Pair<PayoutRecord, Operation>>()
         for (op in pending) {
             val item = items.getValue(op.id)
             try {
-                registerPayout(
+                val payout = registerPayout(
                     actor = actor,
                     operationId = op.id,
                     amount = op.finalTargetAmount!!,
@@ -364,6 +371,9 @@ class SettlementUseCases(
                     idempotencyKey = "${payment.idempotencyKey}:${op.id}",
                     batchId = batch.id,
                 )
+                // registerPayout deja la operación con destinationMovementId;
+                // el comando de lote lo necesita para las dependencias.
+                paidItems += payout to (operations.operation(op.id) ?: op)
                 settlements.upsertItem(item.copy(
                     status = SettlementBatchItemStatus.LIQUIDADA,
                     error = null, processedAt = now,
@@ -377,6 +387,16 @@ class SettlementUseCases(
                     error = e.message?.take(300), processedAt = now,
                 ))
             }
+        }
+
+        // ADR-024: un único comando remoto pay-settlement-batch por el
+        // pago externo del lote, con los ítems liquidados en local. Los
+        // ítems con error no viajan (su pago individual sí puede
+        // encolarse luego de forma individual si se corrige).
+        if (paidItems.isNotEmpty()) {
+            SyncPayloads.paySettlementBatch(
+                batch, paidItems.map { it.first }, paidItems.map { it.second },
+            )?.let { command -> txRunner { outbox?.record(actor, command) } }
         }
 
         val finalItems = settlements.itemsForBatch(batchId)

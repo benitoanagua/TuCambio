@@ -57,6 +57,7 @@ class SyncContractTest {
                 "associate-movement" -> json.decodeFromString<AssociateExternalMovementRequest>(payload)
                 "transition-movement" -> json.decodeFromString<TransitionExternalMovementRequest>(payload)
                 "pay-settlement" -> json.decodeFromString<PaySettlementRequest>(payload)
+                "pay-settlement-batch" -> json.decodeFromString<PaySettlementBatchRequest>(payload)
                 "finalize-settlement" -> json.decodeFromString<FinalizeSettlementRequest>(payload)
                 else -> error("commandType desconocido en vectores: $type")
             }
@@ -112,6 +113,15 @@ class SyncContractTest {
                     val operationId = json.decodeFromString<PaySettlementRequest>(
                         v["payload"].toString()).operationId
                     assertDoesNotThrow { UUID.fromString(operationId) }
+                }
+                "pay-settlement-batch" -> {
+                    val req = json.decodeFromString<PaySettlementBatchRequest>(
+                        v["payload"].toString())
+                    assertTrue(req.operationIds.isNotEmpty(),
+                        "el lote exige al menos una operación")
+                    req.operationIds.forEach {
+                        assertDoesNotThrow { UUID.fromString(it) }
+                    }
                 }
                 "finalize-settlement" -> {
                     val operationId = json.decodeFromString<FinalizeSettlementRequest>(
@@ -189,6 +199,11 @@ class SyncContractTest {
                 }
                 "pay-settlement" -> {
                     val req = json.decodeFromString<PaySettlementRequest>(v["payload"].toString())
+                    assertDoesNotThrow { OffsetDateTime.parse(req.paidAt) }
+                    assertDoesNotThrow { BigDecimal(req.amount) }
+                }
+                "pay-settlement-batch" -> {
+                    val req = json.decodeFromString<PaySettlementBatchRequest>(v["payload"].toString())
                     assertDoesNotThrow { OffsetDateTime.parse(req.paidAt) }
                     assertDoesNotThrow { BigDecimal(req.amount) }
                 }

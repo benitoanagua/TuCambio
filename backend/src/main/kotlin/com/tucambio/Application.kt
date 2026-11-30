@@ -117,6 +117,7 @@ fun Application.module(
             post("/api/v1/tenants/{tenantId}/movement-associations") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
             post("/api/v1/tenants/{tenantId}/movements/{movementId}/transitions") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
             post("/api/v1/tenants/{tenantId}/settlement-payments") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
+            post("/api/v1/tenants/{tenantId}/settlement-batch-payments") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
             post("/api/v1/tenants/{tenantId}/settlement-finalizations") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
             get("/api/v1/tenants/{tenantId}/operations") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
             get("/api/v1/tenants/{tenantId}/movements") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
@@ -303,6 +304,12 @@ fun Application.module(
                     if (financialCommands == null) call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_commands_not_configured"))
                     else call.executeFinancialCommand { actor, tenant, key ->
                         financialCommands.paySettlement(actor, tenant, call.receive<PaySettlementRequest>(), key)
+                    }
+                }
+                post("/api/v1/tenants/{tenantId}/settlement-batch-payments") {
+                    if (financialCommands == null) call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_commands_not_configured"))
+                    else call.executeFinancialCommand { actor, tenant, key ->
+                        financialCommands.paySettlementBatch(actor, tenant, call.receive<PaySettlementBatchRequest>(), key)
                     }
                 }
                 post("/api/v1/tenants/{tenantId}/settlement-finalizations") {

@@ -68,7 +68,7 @@ class SyncContractTest {
                 expiresAt = null, cancelReason = null, rejectReason = null,
             ))
         "create-movement", "associate-movement", "transition-movement",
-        "pay-settlement", "finalize-settlement" -> {
+        "pay-settlement", "pay-settlement-batch", "finalize-settlement" -> {
             val movement = Movement(
                 id = movId, currencyCode = "USD",
                 amount = Money.of("USD", "50.00"), direction = MovementDirection.INGRESO,
@@ -84,6 +84,8 @@ class SyncContractTest {
                 "associate-movement" -> SyncPayloads.associateMovement(movement, MovementOperationRole.ORIGEN)
                 "transition-movement" -> SyncPayloads.transitionMovement(movement, MovementStatus.CONFIRMADO)!!
                 "pay-settlement" -> SyncPayloads.paySettlement(settlementPayout(), payoutMovement())
+                "pay-settlement-batch" -> SyncPayloads.paySettlementBatch(
+                    settlementBatch(), settlementBatchPayouts(), settlementBatchOps())!!
                 else -> SyncPayloads.finalizeSettlement(
                     settlementOperation(), settlementPayout(), payoutMovement())
             }
@@ -113,6 +115,40 @@ class SyncContractTest {
         idempotencyKey = "pay-key", batchId = null,
     )
 
+    private fun settlementBatch() = SettlementBatch(
+        id = "99999999-0000-4000-8000-000000000007",
+        operationIds = listOf(opId, "bbbbbbbb-0000-4000-8000-000000000008"),
+        status = SettlementBatchStatus.CREADO, createdBy = "u-1",
+        createdAt = 1L, processedAt = null, note = null,
+    )
+
+    private fun settlementBatchPayouts() = listOf(
+        PayoutRecord(
+            id = "eeeeeeee-0000-4000-8000-00000000000a", operationId = opId,
+            destinationId = null, amount = Money.of("BOB", "696.00"),
+            paidAt = 1781524800000L, reference = "PAY-B1", institution = "Banco Nacional",
+            registeredBy = "u-1", registeredAt = 1L,
+            idempotencyKey = "pay-b-key:op-1", batchId = settlementBatch().id,
+        ),
+        PayoutRecord(
+            id = "eeeeeeee-0000-4000-8000-00000000000b",
+            operationId = "bbbbbbbb-0000-4000-8000-000000000008",
+            destinationId = null, amount = Money.of("BOB", "348.00"),
+            paidAt = 1781524800000L, reference = "PAY-B1", institution = "Banco Nacional",
+            registeredBy = "u-1", registeredAt = 1L,
+            idempotencyKey = "pay-b-key:op-2", batchId = settlementBatch().id,
+        ),
+    )
+
+    private fun settlementBatchOps() = listOf(
+        settlementOperation(),
+        settlementOperation().copy(
+            id = "bbbbbbbb-0000-4000-8000-000000000008",
+            destinationMovementId = "ffffffff-0000-4000-8000-000000000009",
+            finalTargetAmount = Money.of("BOB", "348.00"),
+        ),
+    )
+
     private fun payoutMovement() = Movement(
         id = "ffffffff-0000-4000-8000-000000000006", currencyCode = "BOB",
         amount = Money.of("BOB", "696.00"), direction = MovementDirection.EGRESO,
@@ -125,9 +161,9 @@ class SyncContractTest {
     )
 
     @Test
-    fun `los 9 comandos coinciden con los vectores de contrato`() {
+    fun `los 10 comandos coinciden con los vectores de contrato`() {
         val commands = vectors()["commands"]!!.jsonArray
-        assertEquals(9, commands.size)
+        assertEquals(10, commands.size)
         for (vector in commands) {
             val v = vector.jsonObject
             val type = v["commandType"]!!.jsonPrimitive.content

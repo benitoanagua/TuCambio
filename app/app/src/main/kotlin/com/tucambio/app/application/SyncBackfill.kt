@@ -185,11 +185,14 @@ class SyncBackfill(
             enqueueTransitions(m)
         }
 
-        // Pagos de destino y finalizaciones preexistentes (ADR-023). El
-        // create/associate del movimiento ya quedó cubierto arriba; aquí
-        // solo se encolan pay-settlement y, si la operación está
-        // FINALIZADA, finalize-settlement.
-        settlements.payouts().forEach { payout ->
+        // Pagos de destino y finalizaciones preexistentes (ADR-023/024).
+        // El create/associate del movimiento ya quedó cubierto arriba;
+        // aquí solo se encolan pay-settlement (individuales),
+        // pay-settlement-batch (lotes, un solo comando por lote) y, si la
+        // operación está FINALIZADA, finalize-settlement.
+        val allPayouts = settlements.payouts()
+        val batchesById = settlements.batches().associateBy { it.id }
+        allPayouts.filter { it.batchId == null }.forEach { payout ->
             val op = operations.operation(payout.operationId)
                 ?.takeIf { !it.isSeed() } ?: return@forEach
             val mov = movements.movement(op.destinationMovementId ?: "")
@@ -199,6 +202,29 @@ class SyncBackfill(
                 enqueue(SyncPayloads.finalizeSettlement(op, payout, mov))
             }
         }
+        // Lotes: un comando por lote con los ítems no-seed. Los payouts de
+        // lote no encolan pay-settlement individual (el batch los cubre).
+        allPayouts.filter { it.batchId != null }
+            .groupBy { it.batchId!! }
+            .forEach { (batchId, payouts) ->
+                val batch = batchesById[batchId] ?: return@forEach
+                val items = payouts.mapNotNull { payout ->
+                    val op = operations.operation(payout.operationId)
+                        ?.takeIf { !it.isSeed() } ?: return@mapNotNull null
+                    payout to op
+                }
+                if (items.isEmpty()) return@forEach
+                SyncPayloads.paySettlementBatch(
+                    batch, items.map { it.first }, items.map { it.second },
+                )?.let { enqueue(it) }
+                items.forEach { (payout, op) ->
+                    if (op.status == OperationStatus.FINALIZADA) {
+                        val mov = movements.movement(op.destinationMovementId ?: "")
+                            ?.takeIf { !it.isSeed() } ?: return@forEach
+                        enqueue(SyncPayloads.finalizeSettlement(op, payout, mov))
+                    }
+                }
+            }
         return enqueued
     }
 

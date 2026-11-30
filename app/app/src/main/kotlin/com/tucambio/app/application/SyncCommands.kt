@@ -6,6 +6,7 @@ import com.tucambio.app.domain.repository.OutboxRepository
 import com.tucambio.app.domain.repository.PayloadEditResult
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 
 /**
  * Comandos de sincronización con paridad real en el backend (PR-31):
@@ -198,15 +199,68 @@ object SyncPayloads {
         op: Operation,
         payout: PayoutRecord,
         destinationMovement: Movement,
-    ): SyncCommand = SyncCommand(
-        "finalize-settlement", "settlement-finalizations",
-        buildJsonObject { put("operationId", op.id) }.toString(),
-        "sync-fin-${op.id}",
-        dependsOnKeys = listOf(
-            "sync-pay-${payout.id}",
-            "sync-trans-${destinationMovement.id}-CONFIRMED",
-        ),
-    )
+    ): SyncCommand {
+        // En un lote el pago remoto es pay-settlement-batch (ADR-024): la
+        // finalización depende del comando de lote, no de un pay-settlement
+        // por ítem (que no existe para payouts con batchId).
+        val paymentKey = payout.batchId?.let { "sync-bpay-$it" }
+            ?: "sync-pay-${payout.id}"
+        return SyncCommand(
+            "finalize-settlement", "settlement-finalizations",
+            buildJsonObject { put("operationId", op.id) }.toString(),
+            "sync-fin-${op.id}",
+            dependsOnKeys = listOf(
+                paymentKey,
+                "sync-trans-${destinationMovement.id}-CONFIRMED",
+            ),
+        )
+    }
+
+    /**
+     * Pago externo único de un lote (ADR-024): un solo hecho bancario por
+     * `Σ` de los pagos por operación. El servidor reparte creando una
+     * fila `settlement_payments` por operación pendiente con `batch_id`;
+     * nunca pagos sintéticos. `payouts`/`operations` deben contener solo
+     * los ítems efectivamente liquidados en local (los que tienen su
+     * movimiento de destino); los ítems con error local no viajan en el
+     * comando y quedan como divergencia visible, no como pago remoto.
+     * Devuelve null si no hay nada que enviar o las monedas difieren.
+     */
+    fun paySettlementBatch(
+        batch: SettlementBatch,
+        payouts: List<PayoutRecord>,
+        operations: List<Operation>,
+    ): SyncCommand? {
+        if (payouts.isEmpty()) return null
+        val currency = payouts.first().amount.currencyCode
+        if (payouts.any { it.amount.currencyCode != currency }) return null
+        val opsById = operations.associateBy { it.id }
+        val deps = mutableListOf<String>()
+        for (p in payouts) {
+            val op = opsById[p.operationId] ?: return null
+            val movId = op.destinationMovementId ?: return null
+            deps += "sync-op-${op.id}"
+            deps += "sync-mov-$movId"
+            deps += "sync-assoc-$movId-${op.id}-DESTINATION"
+        }
+        val total = payouts.map { it.amount }.reduce { a, b -> a + b }
+        return SyncCommand(
+            "pay-settlement-batch", "settlement-batch-payments",
+            buildJsonObject {
+                putJsonArray("operationIds") {
+                    payouts.forEach { add(kotlinx.serialization.json.JsonPrimitive(it.operationId)) }
+                }
+                put("amount", total.amount.toPlainString())
+                put("currencyCode", currency)
+                put("paidAt",
+                    java.time.Instant.ofEpochMilli(payouts.first().paidAt).toString())
+                payouts.first().reference?.let { put("reference", it) }
+                payouts.first().institution?.let { put("institution", it) }
+            }.toString(),
+            "sync-bpay-${batch.id}",
+            dependsOnKeys = deps,
+        )
+    }
 }
 
 /**

@@ -7,8 +7,11 @@ import com.tucambio.app.domain.model.UserProfile
 import com.tucambio.app.domain.repository.AuditRepository
 import com.tucambio.app.domain.repository.OutboxRepository
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -246,6 +249,24 @@ class CommandDispatcher(
                 val remoteOp = remote(SyncEntityTypes.OPERATION, localOp) ?: return null
                 entry.copy(payloadJson = JsonObject(
                     obj.toMutableMap().apply { put("operationId", JsonPrimitive(remoteOp)) }
+                ).toString())
+            }
+            "pay-settlement-batch" -> {
+                // `operationIds` es un array de ids locales de operación.
+                val obj = runCatching {
+                    Json.parseToJsonElement(entry.payloadJson).jsonObject
+                }.getOrNull() ?: return null
+                val ids = obj["operationIds"]?.jsonArray ?: return null
+                val resolved = mutableListOf<JsonElement>()
+                for (el in ids) {
+                    val local = el.jsonPrimitive.content
+                    val remoteOp = remote(SyncEntityTypes.OPERATION, local) ?: return null
+                    resolved += JsonPrimitive(remoteOp)
+                }
+                entry.copy(payloadJson = JsonObject(
+                    obj.toMutableMap().apply {
+                        put("operationIds", JsonArray(resolved))
+                    }
                 ).toString())
             }
             "transition-movement" -> {
