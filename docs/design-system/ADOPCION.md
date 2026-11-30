@@ -15,6 +15,17 @@
 | Pantallas usando componentes `Tc*` | **Ninguna todavía**; usan Material3 + `ui/Components.kt` |
 | Guardrails | `DesignSystemTokensTest`, `CarbonFoundationContractTest`, `InteractiveIconAccessibilityTest` |
 
+### Evidencia del gate (Fase 0, 2026-11-30)
+
+Ejecutado sobre `feat/design-system-tc` tras `git apply` del patch:
+
+- `./gradlew :app:assembleDebug` — **BUILD SUCCESSFUL**
+- `./gradlew :app:lintDebug` — **BUILD SUCCESSFUL** (sin errores)
+- `./gradlew :app:testDebugUnitTest` — **232 tests, 0 fallos**
+- `./gradlew :app:testReleaseUnitTest` — **232 tests, 0 fallos**
+
+No se requirieron correcciones: recursos `R.font.*`, imports de íconos, APIs de Compose/BOM 2024.12.01 y los tests guardrail compilaron y pasaron sin cambios. La línea base previa al patch no se midió porque el árbol ya contenía la Fase 0 en el commit `9f356fb`.
+
 Tamaño de lo que falta migrar (líneas de `ui/screens/`): `RateAdminScreens` 1145 · `SettlementCajaScreens` 986 · `OperationScreens` 609 · `MovementScreens` 498 · `BasicScreens` 275 · `SyncScreens` 272 · `ui/Components.kt` 97.
 
 ## 2. Reglas de la migración
