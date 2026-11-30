@@ -106,5 +106,5 @@ Se añadió AuthPort, vínculo de identidad remota en DataStore, proveedor Supab
 ### Pendiente de validación (no ejecutado)
 
 - Validación de extremo a extremo de la sincronización contra backend+Supabase reales (PR-33, opcional y manual): requiere `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TUCAMBIO_API_URL` y fixtures de identidad/tenant. Los tests usan sender/gateway simulados con el contrato verificado por vectores; no se simuló una ejecución real.
-- Run de CI remoto sobre el HEAD de la rama: pendiente de push/confirmación (ver evidencia de CI más abajo).
+- Run de CI remoto: la rama `feat/sync-contract-ids` se subió por SSH (push OK, HEAD `00d22f5`), pero `gh` no puede consultar api.github.com desde esta red (TLS handshake timeout, firewall). **Run de CI pendiente de confirmar** — no se da por verde; verificar en GitHub Actions los runs de `android-app-ci` y `backend-ci` sobre `00d22f5` cuando haya acceso.
 - Ratificación formal de los ADR-007 a ADR-018.
