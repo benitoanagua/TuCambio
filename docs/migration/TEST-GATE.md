@@ -138,3 +138,18 @@ Se añadió AuthPort, vínculo de identidad remota en DataStore, proveedor Supab
 - Validación E2E contra backend+Supabase reales (PR-33, opcional y manual).
 - Run de CI remoto: pendiente de confirmar en GitHub Actions los runs de `android-app-ci` y `backend-ci` sobre el HEAD de `feat/pay-settlement`; no se da por verde sin URL/SHA/resultado.
 - Ratificación formal de los ADR-007 a ADR-023.
+
+## Reejecución — liquidación por lote C2 (rama `feat/pay-settlement-batch`, 2026-11-30)
+
+- Migración SQL nueva: `supabase/migrations/20261130000200_settlement_batch.sql` (`settlement_batches` + `settlement_payments.batch_id` + `command_pay_settlement_batch`). Assert nuevo: `supabase/tests/assert_settlement_batch.sql` (**escrito, no ejecutado**: requiere Supabase local/PostgreSQL — pendiente de PR-33).
+- Sin cambios de esquema Room (sigue v17).
+- Comandos ejecutados: `cd app && ./gradlew --no-daemon :app:testDebugUnitTest --tests '*SyncHardeningTest*' --tests '*SyncContractTest*'` → verde (SyncHardeningTest 16 tests, SyncContractTest 2, 0 fallos); `cd backend && gradle test` (Gradle 8.13 wrapper dist) → **BUILD SUCCESSFUL, 60 tests, 0 fallos**.
+- Gate Android completo `cd app && ./gradlew --no-daemon :app:testDebugUnitTest :app:testReleaseUnitTest :app:lintDebug :app:assembleDebug` → **BUILD SUCCESSFUL**. Tests reales contados desde `app/app/build/test-results`: **212 tests por variante (debug y release), 0 fallos, 0 errores** (1 skipped por assumption de variante en debug).
+- Vectores `docs/migration/vectors/sync-contract.json`: 10 comandos.
+
+### Pendiente de validación (no ejecutado)
+
+- `supabase/tests/assert_settlement_batch.sql` contra PostgreSQL/Supabase local (Docker).
+- Validación E2E contra backend+Supabase reales (PR-33, opcional y manual).
+- Run de CI remoto: pendiente de confirmar en GitHub Actions los runs de `android-app-ci` y `backend-ci` sobre el HEAD de `feat/pay-settlement-batch`; no se da por verde sin URL/SHA/resultado.
+- Ratificación formal de los ADR-007 a ADR-024.
