@@ -269,6 +269,29 @@ class CommandDispatcher(
                     }
                 ).toString())
             }
+            "link-evidence" -> {
+                // evidenceId y targetId viajan como ids locales; el tipo
+                // de destino decide qué mapeo remoto aplicar.
+                val obj = runCatching {
+                    Json.parseToJsonElement(entry.payloadJson).jsonObject
+                }.getOrNull() ?: return null
+                val localEvidence = obj["evidenceId"]?.jsonPrimitive?.content ?: return null
+                val remoteEvidence = remote(SyncEntityTypes.EVIDENCE, localEvidence) ?: return null
+                val localTarget = obj["targetId"]?.jsonPrimitive?.content ?: return null
+                val targetType = obj["targetType"]?.jsonPrimitive?.content ?: return null
+                val targetEntity = when (targetType) {
+                    "OPERATION" -> SyncEntityTypes.OPERATION
+                    "MOVEMENT" -> SyncEntityTypes.MOVEMENT
+                    else -> return null
+                }
+                val remoteTarget = remote(targetEntity, localTarget) ?: return null
+                entry.copy(payloadJson = JsonObject(
+                    obj.toMutableMap().apply {
+                        put("evidenceId", JsonPrimitive(remoteEvidence))
+                        put("targetId", JsonPrimitive(remoteTarget))
+                    }
+                ).toString())
+            }
             "transition-movement" -> {
                 // Endpoint "movements/{movementId}/transitions".
                 val segments = entry.endpoint.split("/")

@@ -145,7 +145,7 @@ Se añadió AuthPort, vínculo de identidad remota en DataStore, proveedor Supab
 - Sin cambios de esquema Room (sigue v17).
 - Comandos ejecutados: `cd app && ./gradlew --no-daemon :app:testDebugUnitTest --tests '*SyncHardeningTest*' --tests '*SyncContractTest*'` → verde (SyncHardeningTest 16 tests, SyncContractTest 2, 0 fallos); `cd backend && gradle test` (Gradle 8.13 wrapper dist) → **BUILD SUCCESSFUL, 60 tests, 0 fallos**.
 - Gate Android completo `cd app && ./gradlew --no-daemon :app:testDebugUnitTest :app:testReleaseUnitTest :app:lintDebug :app:assembleDebug` → **BUILD SUCCESSFUL**. Tests reales contados desde `app/app/build/test-results`: **212 tests por variante (debug y release), 0 fallos, 0 errores** (1 skipped por assumption de variante en debug).
-- Vectores `docs/migration/vectors/sync-contract.json`: 10 comandos.
+- Vectores `docs/migration/vectors/sync-contract.json`: 12 comandos (C3 añade `upload-evidence` y `link-evidence`, ADR-025).
 
 ### Pendiente de validación (no ejecutado)
 

@@ -26,6 +26,7 @@ object SeedMarkers {
     const val OPERATION_ID_PREFIX = "op-seed-"
     const val MOVEMENT_ID_PREFIX = "mov-seed-"
     const val MOVEMENT_KEY_PREFIX = "seed-mov-"
+    const val EVIDENCE_ID_PREFIX = "ev-seed-"
 }
 
 /**

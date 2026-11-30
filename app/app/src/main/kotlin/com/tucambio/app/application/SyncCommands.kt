@@ -48,6 +48,7 @@ object SyncEntityTypes {
     const val RATE = "RATE"
     const val OPERATION = "OPERATION"
     const val MOVEMENT = "MOVEMENT"
+    const val EVIDENCE = "EVIDENCE"
 }
 
 object SyncPayloads {
@@ -261,6 +262,50 @@ object SyncPayloads {
             dependsOnKeys = deps,
         )
     }
+
+    /**
+     * Subida de evidencia (ADR-025): NO es un comando JSON — el gateway
+     * ejecuta el flujo de tres pasos del backend (POST /evidence → PUT a
+     * la URL firmada → POST /evidence/{id}/complete) y solo marca SENT si
+     * el servidor dejó el objeto `available`. El payload es la
+     * declaración que consume `CreateEvidenceRequest`; los bytes se leen
+     * localmente por `resourceLocalId` en el momento del envío, nunca se
+     * transportan en el outbox. Un fallo de subida deja la entrada en
+     * FAILED/reintento, nunca SENT.
+     */
+    fun uploadEvidence(evidence: Evidence): SyncCommand = SyncCommand(
+        "upload-evidence", "evidence-upload",
+        buildJsonObject {
+            put("mimeType", evidence.mimeType)
+            put("sizeBytes", evidence.sizeBytes)
+        }.toString(),
+        "sync-evidence-${evidence.id}",
+        resourceEntityType = SyncEntityTypes.EVIDENCE,
+        resourceLocalId = evidence.id,
+    )
+
+    /**
+     * Vínculo evidencia→hecho financiero (ADR-025): comando JSON normal
+     * hacia `evidence-links` (`command_link_financial_evidence`,append-only
+     * en servidor). Exige la evidencia `available` remota, así que depende
+     * de `sync-evidence-{id}`; el `evidenceId`/`targetId` locales se
+     * resuelven a remotos en el dispatcher. La app permite evidencia con
+     * operación Y movimiento: se encola un vínculo por destino.
+     */
+    fun linkEvidence(
+        evidence: Evidence,
+        targetType: String,
+        targetId: String,
+    ): SyncCommand = SyncCommand(
+        "link-evidence", "evidence-links",
+        buildJsonObject {
+            put("evidenceId", evidence.id)
+            put("targetType", targetType)
+            put("targetId", targetId)
+        }.toString(),
+        "sync-evlink-${evidence.id}-$targetType-$targetId",
+        dependsOnKeys = listOf("sync-evidence-${evidence.id}"),
+    )
 }
 
 /**

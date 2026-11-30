@@ -59,6 +59,8 @@ class SyncContractTest {
                 "pay-settlement" -> json.decodeFromString<PaySettlementRequest>(payload)
                 "pay-settlement-batch" -> json.decodeFromString<PaySettlementBatchRequest>(payload)
                 "finalize-settlement" -> json.decodeFromString<FinalizeSettlementRequest>(payload)
+                "upload-evidence" -> json.decodeFromString<CreateEvidenceRequest>(payload)
+                "link-evidence" -> json.decodeFromString<LinkFinancialEvidenceRequest>(payload)
                 else -> error("commandType desconocido en vectores: $type")
             }
         }
@@ -127,6 +129,14 @@ class SyncContractTest {
                     val operationId = json.decodeFromString<FinalizeSettlementRequest>(
                         v["payload"].toString()).operationId
                     assertDoesNotThrow { UUID.fromString(operationId) }
+                }
+                "link-evidence" -> {
+                    val req = json.decodeFromString<LinkFinancialEvidenceRequest>(
+                        v["payload"].toString())
+                    assertDoesNotThrow { UUID.fromString(req.evidenceId) }
+                    assertDoesNotThrow { UUID.fromString(req.targetId) }
+                    assertTrue(req.targetType in setOf("OPERATION", "MOVEMENT"),
+                        "targetType fuera de contrato: ${req.targetType}")
                 }
             }
         }

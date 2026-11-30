@@ -82,6 +82,100 @@ class SupabaseSyncGateway(
         }
     }
 
+    /**
+     * ADR-025: flujo de tres pasos para `upload-evidence` —
+     * 1) POST /tenants/{t}/evidence con la declaración (`mimeType`,
+     *    `sizeBytes`) → `EvidenceUploadGrant` con URL firmada;
+     * 2) PUT de los bytes locales a la URL firmada;
+     * 3) POST /tenants/{t}/evidence/{id}/complete, que verifica
+     *    tamaño/MIME/SHA-256 en servidor y deja el objeto `available`.
+     *
+     * Cualquier fallo devuelve `Permanent` (FAILED en outbox): una
+     * subida incompleta nunca se marca como enviada. Reintentar exige
+     * restaurar la entrada, lo que repite el flujo completo — el
+     * `evidenceId` remoto puede cambiar entre intentos (el servidor no
+     * deduplica la declaración) y `remote_id_map` conserva el último.
+     */
+    suspend fun sendEvidenceUpload(
+        entry: OutboxEntry,
+        organizationId: String,
+        accessToken: String,
+        evidenceBytes: suspend (localId: String) -> ByteArray?,
+    ): SendOutcome = withContext(Dispatchers.IO) {
+        val localId = entry.resourceLocalId
+        val bytes = localId?.let { runCatching { evidenceBytes(it) }.getOrNull() }
+        if (localId == null || bytes == null) {
+            return@withContext SendOutcome.Permanent("evidence_bytes_unavailable")
+        }
+        val base = "${apiBaseUrl.trimEnd('/')}/api/v1/tenants/$organizationId"
+        try {
+            val (declareStatus, declareBody) = http(
+                method = "POST", url = "$base/evidence", bearer = accessToken,
+                apikey = null, body = entry.payloadJson, idempotencyKey = entry.idempotencyKey,
+            )
+            if (declareStatus !in 200..299) {
+                return@withContext SendOutcome.Permanent(
+                    "evidence_declare_http_$declareStatus: ${declareBody.take(200)}")
+            }
+            val grant = runCatching {
+                json.parseToJsonElement(declareBody).jsonObject
+            }.getOrNull()
+                ?: return@withContext SendOutcome.Permanent("evidence_declare_invalid_response")
+            val remoteId = grant["evidenceId"]?.jsonPrimitive?.content
+            val uploadUrl = grant["uploadUrl"]?.jsonPrimitive?.content
+            val contentType = grant["contentType"]?.jsonPrimitive?.content
+            if (remoteId == null || uploadUrl == null || contentType == null) {
+                return@withContext SendOutcome.Permanent("evidence_grant_incomplete")
+            }
+            val maxSize = grant["maxSizeBytes"]?.jsonPrimitive?.content?.toLongOrNull()
+            if (maxSize != null && bytes.size.toLong() > maxSize) {
+                return@withContext SendOutcome.Permanent("evidence_too_large")
+            }
+            val (putStatus, _) = httpBytes("PUT", uploadUrl, bytes, contentType)
+            if (putStatus !in 200..299) {
+                return@withContext SendOutcome.Permanent("evidence_put_http_$putStatus")
+            }
+            val (completeStatus, completeBody) = http(
+                method = "POST", url = "$base/evidence/$remoteId/complete",
+                bearer = accessToken, apikey = null, body = "{}",
+                idempotencyKey = entry.idempotencyKey,
+            )
+            if (completeStatus !in 200..299) {
+                return@withContext SendOutcome.Permanent(
+                    "evidence_complete_http_$completeStatus: ${completeBody.take(200)}")
+            }
+            SendOutcome.Accepted(remoteId)
+        } catch (e: IOException) {
+            SendOutcome.Permanent("evidence_upload_failed: ${e.message}")
+        }
+    }
+
+    /** PUT binario a la URL firmada de Storage (sin cabeceras de auth). */
+    private fun httpBytes(
+        method: String,
+        url: String,
+        bytes: ByteArray,
+        contentType: String,
+    ): Pair<Int, String> {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        connection.requestMethod = method
+        connection.connectTimeout = 10_000
+        connection.readTimeout = 60_000
+        connection.setRequestProperty("Accept", "application/json")
+        connection.setRequestProperty("Content-Type", contentType)
+        connection.doOutput = true
+        try {
+            connection.outputStream.use { it.write(bytes) }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val payload = stream?.bufferedReader(StandardCharsets.UTF_8)
+                ?.use { it.readText() }.orEmpty()
+            return status to payload
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     /** Membresías del usuario autenticado (todos los estados) vía RPC. */
     suspend fun fetchMemberships(accessToken: String): List<RemoteMembershipRow>? =
         withContext(Dispatchers.IO) {

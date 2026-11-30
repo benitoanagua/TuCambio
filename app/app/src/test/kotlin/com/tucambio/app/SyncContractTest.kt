@@ -90,8 +90,24 @@ class SyncContractTest {
                     settlementOperation(), settlementPayout(), payoutMovement())
             }
         }
+        "upload-evidence" -> SyncPayloads.uploadEvidence(contractEvidence())
+        "link-evidence" -> SyncPayloads.linkEvidence(
+            contractEvidence(), "OPERATION", opId)
         else -> error("commandType sin fixture: $commandType")
     }
+
+    private val evidenceId = "12121212-0000-4000-8000-00000000000c"
+
+    private fun contractEvidence() = Evidence(
+        id = evidenceId, kind = EvidenceKind.COMPROBANTE_BANCARIO,
+        fileName = "comprobante.jpg", mimeType = "image/jpeg",
+        sizeBytes = 48213, sha256 = "a".repeat(64),
+        storagePath = "ev/$evidenceId.jpg",
+        reviewStatus = EvidenceReviewStatus.PRESENTADA,
+        operationId = opId, movementId = null, notes = null,
+        uploadedBy = "u-1", uploadedAt = 1L,
+        reviewedBy = null, reviewedAt = null, reviewNote = null,
+    )
 
     private fun settlementOperation() = Operation(
         id = opId, type = CommercialType.COMPRA, pairId = pairId,
@@ -161,9 +177,9 @@ class SyncContractTest {
     )
 
     @Test
-    fun `los 10 comandos coinciden con los vectores de contrato`() {
+    fun `los 12 comandos coinciden con los vectores de contrato`() {
         val commands = vectors()["commands"]!!.jsonArray
-        assertEquals(10, commands.size)
+        assertEquals(12, commands.size)
         for (vector in commands) {
             val v = vector.jsonObject
             val type = v["commandType"]!!.jsonPrimitive.content

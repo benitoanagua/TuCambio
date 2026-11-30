@@ -21,6 +21,8 @@ class EvidenceUseCases(
     private val movements: MovementRepository,
     private val audit: AuditRepository,
     private val notifications: NotificationRepository,
+    private val outbox: OutboxRecorder? = null,
+    private val txRunner: suspend (suspend () -> Unit) -> Unit = { it() },
 ) {
 
     fun observeEvidences(): Flow<List<Evidence>> = evidences.observeEvidences()
@@ -76,9 +78,30 @@ class EvidenceUseCases(
             reviewNote = null,
         )
         evidences.upsertEvidence(evidence)
+        // ADR-025: subida + vínculos en la misma transacción; el gateway
+        // solo marca SENT tras el complete del servidor.
+        recordEvidenceCommands(actor, evidence)
         audit.audit("Evidence", evidence.id, "EVIDENCE_PRESENTED", actor,
             "kind=${kind.name} file=$fileName sha=$sha op=$operationId mov=$movementId")
         return evidence
+    }
+
+    /**
+     * ADR-025: encola upload-evidence y un link-evidence por destino
+     * (operación y/o movimiento). Idempotente por clave: reejecutar no
+     * duplica. Los vínculos son append-only también en el servidor.
+     */
+    private suspend fun recordEvidenceCommands(actor: UserProfile, evidence: Evidence) {
+        if (outbox == null) return
+        txRunner {
+            outbox.record(actor, SyncPayloads.uploadEvidence(evidence))
+            evidence.operationId?.let {
+                outbox.record(actor, SyncPayloads.linkEvidence(evidence, "OPERATION", it))
+            }
+            evidence.movementId?.let {
+                outbox.record(actor, SyncPayloads.linkEvidence(evidence, "MOVEMENT", it))
+            }
+        }
     }
 
     /** Transición del ciclo de revisión. Requiere VERIFICAR. */
@@ -123,6 +146,11 @@ class EvidenceUseCases(
         if (movementId != null) movements.movement(movementId) ?: error("Movimiento inexistente")
         val updated = evidence.copy(operationId = operationId, movementId = movementId)
         evidences.upsertEvidence(updated)
+        // ADR-025: la nueva asociación encola su vínculo (append-only);
+        // la subida se reintenta por clave por si la evidencia es previa
+        // al outbox. El vínculo anterior no se elimina en servidor
+        // (no existe comando de desvínculo — limitación documentada).
+        recordEvidenceCommands(actor, updated)
         audit.audit("Evidence", evidenceId, "EVIDENCE_ASSOCIATED", actor,
             "op=$operationId mov=$movementId")
         return updated

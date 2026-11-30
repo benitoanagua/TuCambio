@@ -109,6 +109,25 @@
     "reference": "PAY-B1",
     "institution": "Banco Nacional"
    }
+  },
+  {
+   "commandType": "upload-evidence",
+   "endpoint": "evidence-upload",
+   "idempotencyKey": "sync-evidence-12121212-0000-4000-8000-00000000000c",
+   "payload": {
+    "mimeType": "image/jpeg",
+    "sizeBytes": 48213
+   }
+  },
+  {
+   "commandType": "link-evidence",
+   "endpoint": "evidence-links",
+   "idempotencyKey": "sync-evlink-12121212-0000-4000-8000-00000000000c-OPERATION-bbbbbbbb-0000-4000-8000-000000000002",
+   "payload": {
+    "evidenceId": "12121212-0000-4000-8000-00000000000c",
+    "targetType": "OPERATION",
+    "targetId": "bbbbbbbb-0000-4000-8000-000000000002"
+   }
   }
  ],
  "invalid": [

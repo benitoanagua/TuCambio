@@ -83,7 +83,8 @@ class SyncHardeningTest {
         )
         outboxRecorder = OutboxRecorder(outbox, orgRepo)
         val settlements = SettlementRepositoryImpl(db.settlementDao())
-        syncBackfill = SyncBackfill(outbox, catalog, rates, operations, movements, settlements)
+        syncBackfill = SyncBackfill(outbox, catalog, rates, operations, movements,
+            settlements, EvidenceRepositoryImpl(db.evidenceDao()))
         val txRunner: suspend (suspend () -> Unit) -> Unit = { block ->
             db.withTransaction { block() }
         }
@@ -141,15 +142,18 @@ class SyncHardeningTest {
         audit = audit,
     )
 
-    private suspend fun authorizeContext(profile: UserProfile = admin) {
+    private suspend fun authorizeContext(
+        profile: UserProfile = admin,
+        remoteUserId: String = remoteId,
+    ) {
         profileRepo.upsertProfile(profile)
         profileRepo.selectProfile(profile.id)
-        profileRepo.linkRemoteIdentity(profile.id, remoteId)
+        profileRepo.linkRemoteIdentity(profile.id, remoteUserId)
         val now = System.currentTimeMillis()
         orgRepo.upsertOrganization(Organization(orgId, "Org", "org",
             OrganizationStatus.ACTIVE, now))
         orgRepo.upsertMembership(OrganizationMembership(
-            "mem-1", orgId, remoteId, MembershipStatus.ACTIVE, now, now))
+            "mem-${profile.id}", orgId, remoteUserId, MembershipStatus.ACTIVE, now, now))
         orgRepo.selectActiveOrganization(profile.id, orgId)
     }
 
@@ -662,5 +666,113 @@ class SyncHardeningTest {
         assertTrue(batchCmd.dependsOnKeys.any { it.startsWith("sync-op-op-b") })
         assertTrue(batchCmd.dependsOnKeys.any { it.startsWith("sync-mov-") })
         assertTrue(batchCmd.dependsOnKeys.any { it.contains("-DESTINATION") })
+    }
+
+    // ── C3 / ADR-025: evidencias ────────────────────────────────────
+
+    @Test
+    fun `registerEvidence encola upload y un link por destino con dependencias`() = runTest {
+        authorizeContext(socio, "88888888-8888-8888-8888-888888888888")
+        seedLocalData()
+        val evUC = EvidenceUseCases(
+            EvidenceRepositoryImpl(db.evidenceDao()), LocalEvidenceFileStore(context),
+            operations, movements, audit, notifications,
+            outboxRecorder,
+        ) { block -> db.withTransaction { block() } }
+        val ev = evUC.registerEvidence(
+            socio, EvidenceKind.COMPROBANTE_BANCARIO, "comp.png", "image/png",
+            byteArrayOf(1, 2, 3), operationId = "op-1", movementId = "mov-1")
+
+        val upload = outbox.findByIdempotencyKey("sync-evidence-${ev.id}")!!
+        assertEquals("upload-evidence", upload.commandType)
+        assertEquals("evidence-upload", upload.endpoint)
+        assertEquals(SyncEntityTypes.EVIDENCE, upload.resourceEntityType)
+        assertEquals(ev.id, upload.resourceLocalId)
+        assertTrue(upload.payloadJson.contains("\"mimeType\":\"image/png\""))
+        assertTrue(upload.payloadJson.contains("\"sizeBytes\":3"))
+
+        val linkOp = outbox.findByIdempotencyKey("sync-evlink-${ev.id}-OPERATION-op-1")!!
+        val linkMov = outbox.findByIdempotencyKey("sync-evlink-${ev.id}-MOVEMENT-mov-1")!!
+        listOf(linkOp, linkMov).forEach {
+            assertEquals("link-evidence", it.commandType)
+            assertEquals("evidence-links", it.endpoint)
+            assertTrue(it.dependsOnKeys.contains("sync-evidence-${ev.id}"))
+        }
+    }
+
+    @Test
+    fun `link-evidence resuelve ids remotos de evidencia y destino`() = runTest {
+        authorizeContext(socio, "88888888-8888-8888-8888-888888888888")
+        seedLocalData()
+        val evUC = EvidenceUseCases(
+            EvidenceRepositoryImpl(db.evidenceDao()), LocalEvidenceFileStore(context),
+            operations, movements, audit, notifications,
+            outboxRecorder,
+        ) { block -> db.withTransaction { block() } }
+        val ev = evUC.registerEvidence(
+            socio, EvidenceKind.COMPROBANTE_BANCARIO, "comp.png", "image/png",
+            byteArrayOf(1, 2, 3), operationId = "op-1")
+
+        // Mapeos remotos: evidencia (tras upload), operación y movimiento.
+        db.remoteIdMapDao().upsert(RemoteIdMapEntity(
+            SyncEntityTypes.EVIDENCE, ev.id, orgId, "remote-ev-1", 1L))
+        db.remoteIdMapDao().upsert(RemoteIdMapEntity(
+            SyncEntityTypes.OPERATION, "op-1", orgId, "remote-op-1", 1L))
+        db.remoteIdMapDao().upsert(RemoteIdMapEntity(
+            SyncEntityTypes.MOVEMENT, "mov-1", orgId, "remote-mov-1", 1L))
+
+        val sent = mutableListOf<OutboxEntry>()
+        val dispatcher = CommandDispatcher(
+            outbox = outbox,
+            organizationUseCases = organizationUseCases,
+            sender = RemoteCommandSender { e, _, _ ->
+                sent += e
+                // upload-evidence: el gateway real devuelve el evidenceId
+                // remoto; aquí se preserva el mapeo precargado.
+                SendOutcome.Accepted(
+                    if (e.commandType == "upload-evidence") null
+                    else "remote-${e.resourceLocalId ?: e.idempotencyKey}")
+            },
+            accessToken = { token }, enabled = { true }, audit = audit,
+        )
+        dispatcher.dispatchPending()
+        val linkSent = sent.single { it.commandType == "link-evidence" }
+        assertTrue(linkSent.payloadJson.contains("\"evidenceId\":\"remote-ev-1\""))
+        assertTrue(linkSent.payloadJson.contains("\"targetId\":\"remote-op-1\""))
+        // El upload-evidence no viaja por sendCommand: el sender de test
+        // lo acepta igual, pero el gateway real ejecuta el flujo de 3 pasos.
+        assertTrue(sent.any { it.commandType == "upload-evidence" })
+    }
+
+    @Test
+    fun `backfill encola evidencias preexistentes salvo seed`() = runTest {
+        authorizeContext(admin)
+        seedLocalData()
+        val evRepo = EvidenceRepositoryImpl(db.evidenceDao())
+        evRepo.upsertEvidence(Evidence(
+            id = "ev-real-1", kind = EvidenceKind.COMPROBANTE_BANCARIO,
+            fileName = "c.png", mimeType = "image/png", sizeBytes = 3,
+            sha256 = "a".repeat(64), storagePath = "ev-real-1.png",
+            reviewStatus = EvidenceReviewStatus.PRESENTADA,
+            operationId = "op-1", movementId = "mov-1", notes = null,
+            uploadedBy = "u-socio", uploadedAt = 1L,
+            reviewedBy = null, reviewedAt = null, reviewNote = null,
+        ))
+        evRepo.upsertEvidence(Evidence(
+            id = "ev-seed-999", kind = EvidenceKind.COMPROBANTE_BANCARIO,
+            fileName = "s.png", mimeType = "image/png", sizeBytes = 3,
+            sha256 = "b".repeat(64), storagePath = "ev-seed-999.png",
+            reviewStatus = EvidenceReviewStatus.PRESENTADA,
+            operationId = "op-seed-001", movementId = "mov-seed-001", notes = null,
+            uploadedBy = "seed", uploadedAt = 1L,
+            reviewedBy = null, reviewedAt = null, reviewNote = null,
+        ))
+        syncBackfill.run(orgId, admin.id)
+        assertNotNull(outbox.findByIdempotencyKey("sync-evidence-ev-real-1"))
+        assertNotNull(outbox.findByIdempotencyKey("sync-evlink-ev-real-1-OPERATION-op-1"))
+        assertNotNull(outbox.findByIdempotencyKey("sync-evlink-ev-real-1-MOVEMENT-mov-1"))
+        assertNull(outbox.findByIdempotencyKey("sync-evidence-ev-seed-999"))
+        // La evidencia seed no genera vínculos hacia destinos seed.
+        assertNull(outbox.findByIdempotencyKey("sync-evlink-ev-seed-999-OPERATION-op-seed-001"))
     }
 }

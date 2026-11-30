@@ -37,6 +37,7 @@ class SyncBackfill(
     private val operations: OperationRepository,
     private val movements: MovementRepository,
     private val settlements: SettlementRepository,
+    private val evidences: EvidenceRepository,
 ) {
 
     /**
@@ -225,6 +226,19 @@ class SyncBackfill(
                     }
                 }
             }
+
+        // Evidencias preexistentes (ADR-025): subida + vínculos. Los
+        // destinos seed no generan vínculo remoto (nunca se subirían).
+        evidences.evidences().forEach { evidence ->
+            if (evidence.id.startsWith(SeedMarkers.EVIDENCE_ID_PREFIX)) return@forEach
+            enqueue(SyncPayloads.uploadEvidence(evidence))
+            evidence.operationId
+                ?.takeIf { opId -> operations.operation(opId)?.isSeed() == false }
+                ?.let { enqueue(SyncPayloads.linkEvidence(evidence, "OPERATION", it)) }
+            evidence.movementId
+                ?.takeIf { movId -> movements.movement(movId)?.isSeed() == false }
+                ?.let { enqueue(SyncPayloads.linkEvidence(evidence, "MOVEMENT", it)) }
+        }
         return enqueued
     }
 

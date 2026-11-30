@@ -120,7 +120,7 @@ class AppContainer(context: Context) {
     )
     val evidenceUseCases = EvidenceUseCases(
         evidenceRepository, evidenceFileStore, operationRepository, movementRepository,
-        auditRepository, notificationRepository,
+        auditRepository, notificationRepository, outboxRecorder, txRunner,
     )
     val destinationUseCases = DestinationUseCases(destinationRepository, auditRepository, catalogRepository)
     val settlementUseCases = SettlementUseCases(
@@ -167,7 +167,16 @@ class AppContainer(context: Context) {
         sender = RemoteCommandSender { entry, organizationId, token ->
             val gateway = supabaseSyncGateway
                 ?: return@RemoteCommandSender SendOutcome.Transient("sync_not_configured")
-            gateway.sendCommand(entry, organizationId, token)
+            if (entry.commandType == "upload-evidence") {
+                // ADR-025: los bytes se leen del almacenamiento local en
+                // el momento del envío; nunca viajan en el payload.
+                gateway.sendEvidenceUpload(entry, organizationId, token) { localId ->
+                    evidenceRepository.evidence(localId)
+                        ?.let { evidenceFileStore.read(it.storagePath) }
+                }
+            } else {
+                gateway.sendCommand(entry, organizationId, token)
+            }
         },
         accessToken = { authPort.currentAccessToken() },
         enabled = {
@@ -196,6 +205,7 @@ class AppContainer(context: Context) {
     val syncBackfill = SyncBackfill(
         outboxRepository, catalogRepository, rateRepository,
         operationRepository, movementRepository, settlementRepository,
+        evidenceRepository,
     )
 
     /** ADR-018: último DispatchReport para la pantalla de sincronización. */
