@@ -140,9 +140,10 @@ fun TuCambioApp(container: com.tucambio.app.di.AppContainer,
                 composable("notifications") { NotificationsScreen(vm) }
                 composable("evidences") { EvidencesScreen(vm) }
                 composable("myDestinations") { MyDestinationsScreen(vm) }
+                composable("sync") { SyncStatusScreen(vm) }
             }
         }
     }
 }
 
-private val MORE_ROUTES = setOf("more", "admin", "incidences", "reports", "notifications", "evidences", "myDestinations")
+private val MORE_ROUTES = setOf("more", "admin", "incidences", "reports", "notifications", "evidences", "myDestinations", "sync")

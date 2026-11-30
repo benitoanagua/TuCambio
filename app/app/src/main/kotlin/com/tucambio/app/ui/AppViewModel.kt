@@ -218,6 +218,29 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
     val counterpartiesFlow = container.counterpartyRepository.observeCounterparties()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    // ── PR-31 UI / ADR-018: sincronización ──────────────────────────
+    val syncUC get() = container.syncUseCases
+    val syncEntriesFlow = container.outboxRepository.observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val syncLastReportFlow = container.syncStatusStore.observe()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val syncUnavailableReason: String? get() = container.syncUnavailableReason()
+
+    fun retrySyncEntry(entryId: String) = run {
+        profile.value?.let { syncUC.retryEntry(it, entryId); notify("Reintento programado") }
+    }
+    fun retryAllSyncFailed() = run {
+        profile.value?.let { syncUC.retryAllFailed(it); notify("Reintentos programados") }
+    }
+    fun discardSyncEntry(entryId: String, reason: String) = run {
+        profile.value?.let { syncUC.discardEntry(it, entryId, reason); notify("Comando descartado") }
+    }
+    fun syncNow() = run {
+        profile.value?.let { me ->
+            syncUC.syncNow(me)?.let { notify(it) } ?: notify("Sincronización programada")
+        }
+    }
+
     companion object {
         fun factory(container: AppContainer) = object : androidx.lifecycle.ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")

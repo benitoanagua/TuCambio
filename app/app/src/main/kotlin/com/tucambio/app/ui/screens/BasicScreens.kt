@@ -187,6 +187,9 @@ fun MoreScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
         add("incidences" to "Incidencias")
         add("reports" to "Reportes e historial")
         add("evidences" to "Evidencias")
+        if (me.can(Capability.VER_SINCRONIZACION)) {
+            add("sync" to "Sincronización")
+        }
         if (me.can(Capability.OPERAR)) {
             add("myDestinations" to "Mis destinos de pago")
         }
