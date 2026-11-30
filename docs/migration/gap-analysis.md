@@ -159,6 +159,11 @@ Rutas abreviadas en este documento:
 | G-AUX-05 | Auxiliares | RESUELTO Y VALIDADO (PR-25) | P3 | PR-25 | `DeepLinkTest` cubre parseo y navegación |
 | G-AUX-06 | Auxiliares | RESUELTO Y VALIDADO (D12/ADR-012; PR-29) | P3 | PR-29 | `OcrSuggestions` on-device: monto/fecha/referencia/institución como sugerencias editables, nunca auto-confirman; `OcrSuggestionsTest` |
 | G-TST-01 | Pruebas | RESUELTO Y VALIDADO | P1 | Todos | Tests app debug/release + backend en verde en el gate de la rama `feat/sync-contract-ids` (cifras reales en `TEST-GATE.md`); `FlowTest` cubre caminos felices y negativos de los flujos críticos |
+| G-SYN-01 | Sincronización | RESUELTO Y VALIDADO (PR-31/ADR-019) | P1 | PR-31 | Backfill idempotente de datos preexistentes (sin seed) con transiciones encadenadas; `SyncHardeningTest` (`backfill encola datos preexistentes…`, `backfill es idempotente…`, `backfill mas dispatcher…`) |
+| G-SYN-02 | Sincronización | RESUELTO Y VALIDADO (PR-31/ADR-020) | P2 | PR-31 | Entradas sin organización adoptadas solo para su perfil (o legado), nunca reasignadas; `SyncHardeningTest` (`entrada sin organizacion se adopta solo para su perfil`) |
+| G-SYN-03 | Sincronización | RESUELTO Y VALIDADO (PR-31/ADR-021) | P2 | PR-31 | Descarte en cascada transitivo con restauración; BLOCKED descartable; `SyncHardeningTest` (`descarte en cascada transitivo…`, `padre descartado no envia hijos…`) |
+| G-SYN-04 | Sincronización | RESUELTO Y VALIDADO (PR-31/ADR-022) | P2 | PR-31 | Payload reemplazado solo si nunca pudo llegar al servidor; ediciones post-envío rechazadas; `SyncHardeningTest` (`edicion antes del envio…`, `edicion tras sent…`, `edicion de movimiento declarado…`) |
+| G-SYN-05 | Sincronización | PARCIAL — decisión documentada (ADR-022/H5) | P3 | PR-31 | Limitaciones explícitas: sin pull, sin desasociación remota, evidencias/liquidaciones sin comando remoto, servidor sin comandos de edición |
 
 ### 5.2 Detalle
 
@@ -1188,6 +1193,101 @@ Rutas abreviadas en este documento:
 | Pruebas requeridas / dónde corren | Robolectric; Compose UI test (opcional) |
 | PR | Todos |
 
+#### G-SYN-01 — Sincronización (backfill inicial)
+
+| Campo | Descripción |
+|---|---|
+| ID | G-SYN-01 |
+| Área | Sincronización |
+| Flujo origen | (transversal) |
+| Estado destino | RESUELTO Y VALIDADO (PR-31/ADR-019) |
+| Evidencia origen | Outbox solo registraba comandos nuevos; datos preexistentes nunca se encolaban |
+| Evidencia destino | `SyncBackfill` encola monedas/pares/tasas/operaciones/movimientos/asociaciones/transiciones de lo preexistente, idempotente por clave y por `targetStatus`; excluye el seed (`SeedMarkers`) salvo padres necesarios; el dispatcher lo ejecuta una vez por org verificada y "Re-escanear datos locales" lo repite (auditado) |
+| Comportamiento faltante | — |
+| Impacto | Datos preexistentes ya no quedan fuera de la sincronización |
+| Prioridad | P1 |
+| Dependencias | ADR-017, ADR-019 |
+| Solución propuesta | Implementado (ADR-019) |
+| Criterio de aceptación | Backfill idempotente sin seed; hijo de padre preexistente se envía en un ciclo |
+| Pruebas requeridas / dónde corren | `SyncHardeningTest`: `backfill encola datos preexistentes con dependencias y sin seed`, `backfill es idempotente y no duplica ni salta pasos`, `backfill mas dispatcher envia la cadena completa en un ciclo`, `re-escanear datos locales ejecuta backfill auditado` |
+| PR | PR-31 |
+
+#### G-SYN-02 — Sincronización (adopción sin organización)
+
+| Campo | Descripción |
+|---|---|
+| ID | G-SYN-02 |
+| Área | Sincronización |
+| Flujo origen | (transversal) |
+| Estado destino | RESUELTO Y VALIDADO (PR-31/ADR-020) |
+| Evidencia origen | `organizationId` nulo = entrada que el dispatcher nunca envía |
+| Evidencia destino | Columna `actorProfileId` (Room v17); `adoptUnassigned` asigna la org verificada solo a entradas del perfil (o legadas sin actor); nunca reasigna otra org; auditado `OUTBOX_ADOPT` |
+| Comportamiento faltante | — |
+| Impacto | Las entradas encoladas sin contexto se envían cuando su perfil verifica su organización |
+| Prioridad | P2 |
+| Dependencias | ADR-020 |
+| Solución propuesta | Implementado (ADR-020) |
+| Criterio de aceptación | Adopción solo para el perfil propio; sin reasignación |
+| Pruebas requeridas / dónde corren | `SyncHardeningTest`: `entrada sin organizacion se adopta solo para su perfil` |
+| PR | PR-31 |
+
+#### G-SYN-03 — Sincronización (padres descartados)
+
+| Campo | Descripción |
+|---|---|
+| ID | G-SYN-03 |
+| Área | Sincronización |
+| Flujo origen | (transversal) |
+| Estado destino | RESUELTO Y VALIDADO (PR-31/ADR-021) |
+| Evidencia origen | Padre DISCARDED dejaba hijos BLOCKED para siempre; solo FAILED era descartable |
+| Evidencia destino | Descarte en cascada transitivo (`discardedByCascadeOf`, Room v17) con restauración en cascada del padre; BLOCKED descartable; hijos SENT intactos; nada se borra |
+| Comportamiento faltante | — |
+| Impacto | El descarte es seguro y reversible; ningún hijo queda bloqueado por un padre retirado |
+| Prioridad | P2 |
+| Dependencias | ADR-017, ADR-021 |
+| Solución propuesta | Implementado (ADR-021) |
+| Criterio de aceptación | Cascada transitiva + restauración; permisos y auditoría |
+| Pruebas requeridas / dónde corren | `SyncHardeningTest`: `descarte en cascada transitivo y restauracion del padre`, `padre descartado no envia hijos y blocked es descartable`, `socios y operaciones no pueden descartar ni restaurar` |
+| PR | PR-31 |
+
+#### G-SYN-04 — Sincronización (payload editado)
+
+| Campo | Descripción |
+|---|---|
+| ID | G-SYN-04 |
+| Área | Sincronización |
+| Flujo origen | (transversal) |
+| Estado destino | RESUELTO Y VALIDADO (PR-31/ADR-022) |
+| Evidencia origen | `updateDraft` y `editDeclaredMovement` no actualizaban el payload encolado |
+| Evidencia destino | `editPayloadIfUnsent`: reemplazo solo en PENDING/BLOCKED/FAILED con `attempts == 0` (FAILED vuelve a PENDING); LOCKED (SENT o attempts>0) rechaza la edición; clave de idempotencia intacta |
+| Comportamiento faltante | — |
+| Impacto | El servidor recibe el valor editado si nunca pudo llegar; post-envío la autoridad es el servidor |
+| Prioridad | P2 |
+| Dependencias | ADR-022 |
+| Solución propuesta | Implementado (ADR-022) |
+| Criterio de aceptación | Edición pre-envío actualiza payload; post-envío rechazada sin efectos |
+| Pruebas requeridas / dónde corren | `SyncHardeningTest`: `edicion antes del envio actualiza el payload y el servidor recibe el valor nuevo`, `edicion tras sent o con intentos es rechazada sin efectos`, `edicion de movimiento declarado actualiza payload create-movement`, `payload failed sin intentos vuelve a pending al editar`, `editPayloadIfUnsent bloquea sent y attempted` |
+| PR | PR-31 |
+
+#### G-SYN-05 — Sincronización (limitaciones H5)
+
+| Campo | Descripción |
+|---|---|
+| ID | G-SYN-05 |
+| Área | Sincronización |
+| Flujo origen | (transversal) |
+| Estado destino | PARCIAL — decisión documentada (ADR-022/H5) |
+| Evidencia origen | Alcance de sincronización por comandos |
+| Evidencia destino | Limitaciones explícitas: sin pull, sin sincronización de desasociación, evidencias y liquidaciones sin comando remoto, servidor sin comandos de edición; las ediciones post-envío divergen (servidor = autoridad) |
+| Comportamiento faltante | Pull, desasociación remota, evidencias/liquidaciones remotas, edición remota |
+| Impacto | Divergencias locales↔remotas documentadas; no bloquea la operación offline |
+| Prioridad | P3 |
+| Dependencias | ADR-022, trabajo futuro de backend |
+| Solución propuesta | Documentado; requiere nuevos comandos remotos (fuera de alcance actual) |
+| Criterio de aceptación | Limitación explícita en ADR-004/ADR-022 |
+| Pruebas requeridas / dónde corren | — (documental) |
+| PR | PR-31 |
+
 ## 6. Diferencias de dominio y reglas de negocio
 
 Clasificación: **(1)** gap funcional real · **(2)** diferencia arquitectónica válida · **(3)** regla de negocio pendiente · **(4)** fuera de alcance.
@@ -1317,17 +1417,19 @@ Limitaciones: el crédito 0,5 de PARCIAL es una convención; los pesos son juici
 
 **Actualización 2026-11-30:** la tabla de estados de §5.1 refleja la ejecución real del gate sobre la rama de sincronización (tests app debug/release + backend, todos en verde; cifras en `TEST-GATE.md`). Los gaps marcados RESUELTO Y VALIDADO citan el test o la ejecución que los cubre.
 
-**Recalculación 2026-11-30 (unidad: matriz de gaps §5.1).** La tabla anterior conserva el corte del análisis de los ZIP de origen/destino (87 flujos; esa matriz detallada no forma parte del repo). Como la unidad de medida vigente es la matriz de gaps, se recalcula con la **misma fórmula** (`Σ(peso × crédito) / Σ(peso)`, créditos: RESUELTO Y VALIDADO 1 · IMPLEMENTADO/PARCIAL 0,5 · PENDIENTE DE DECISIÓN 0 · CERRADO excluido) sobre los **54 gaps de §5.1** (52 aplicables). El peso se mapea desde la prioridad del gap: P0/P1 → 3 (núcleo/prioridad alta), P2 → 2, P3 → 1.
+**Recalculación 2026-11-30 (unidad: matriz de gaps §5.1).** La tabla anterior conserva el corte del análisis de los ZIP de origen/destino (87 flujos; esa matriz detallada no forma parte del repo). Como la unidad de medida vigente es la matriz de gaps, se recalcula con la **misma fórmula** (`Σ(peso × crédito) / Σ(peso)`, créditos: RESUELTO Y VALIDADO 1 · IMPLEMENTADO/PARCIAL 0,5 · PENDIENTE DE DECISIÓN 0 · CERRADO excluido) sobre los **59 gaps de §5.1** (57 aplicables; +5 gaps G-SYN-01..05 del endurecimiento de sincronización). El peso se mapea desde la prioridad del gap: P0/P1 → 3 (núcleo/prioridad alta), P2 → 2, P3 → 1.
+
+> **Salvedad:** esta cifra **no es comparable** con el análisis inicial de flujos (51,7 % / 60,6 % / 23,8 % / 60,0 %): cambió la unidad (87 flujos del origen → 59 gaps del destino) y los pesos (juicio del analista → prioridad P0–P3). Además, "RESUELTO Y VALIDADO" significa **validado con sender/gateway simulados y contrato verificado por vectores — nunca contra un servidor real**; la validación E2E contra Supabase sigue pendiente (PR-33, opcional). No debe leerse como "% de migración terminada" ni paridad funcional del origen.
 
 | Indicador | Valor |
 |---|---|
-| Gaps totales / aplicables | 54 / 52 |
-| Cobertura ponderada (todos los aplicables) | 95.8 % |
-| Cobertura ponderada excluyendo DECISIÓN documentada | 96.7 % |
-| Cobertura sin ponderar (solo RESUELTO Y VALIDADO) | 90.4 % |
-| Cobertura de gaps de prioridad alta (P0/P1) | 97.1 % |
+| Gaps totales / aplicables | 59 / 57 |
+| Cobertura ponderada (todos los aplicables) | 95.7 % |
+| Cobertura ponderada excluyendo DECISIÓN documentada | 97.0 % |
+| Cobertura sin ponderar (solo RESUELTO Y VALIDADO) | 89.5 % |
+| Cobertura de gaps de prioridad alta (P0/P1) | 97.2 % |
 
-Gaps no resueltos del corte: G-ARQ-01 y G-AUX-02 (implementados, pendientes de validación), G-IDP-03 (parcial: roles configurables), G-ARQ-05 (implementado, pendiente de validación contra backend real), G-MON-06 (decisión documentada en ADR-016). **Esta cifra mide cobertura de la matriz de gaps, no "% de migración terminada" ni paridad funcional del origen.**
+Gaps no resueltos del corte: G-ARQ-01 y G-AUX-02 (implementados, pendientes de validación), G-IDP-03 (parcial: roles configurables), G-ARQ-05 (implementado, pendiente de validación contra backend real), G-MON-06 (decisión documentada en ADR-016), G-SYN-05 (PARCIAL: limitaciones H5 documentadas — sin pull, sin desasociación remota, evidencias/liquidaciones sin comando remoto, servidor sin comandos de edición). **Esta cifra mide cobertura de la matriz de gaps con validación simulada, no "% de migración terminada" ni paridad funcional del origen.**
 
 ## 13. Revisión final
 

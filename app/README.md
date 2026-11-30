@@ -53,7 +53,7 @@ arranca vacía.
 
 Toda la operación es offline-first: ningún flujo requiere red,
 Docker ni Supabase. Los datos viven en Room (`tucambio.db`, versión
-16, migraciones registradas y probadas con `MigrationTestHelper`).
+17, migraciones registradas y probadas con `MigrationTestHelper`).
 
 La sincronización por comandos (PR-31, ADR-004) es opcional y
 fail-closed. Para habilitarla hay que compilar con:
@@ -88,10 +88,40 @@ ADMIN y quedan auditadas:
   envían antes que su padre.
 - **Reintentar** (una entrada fallida o bloqueada) y **Reintentar
   fallidos**: vuelven a pendiente y desbloquean a sus hijos.
-- **Descartar**: solo entradas fallidas, exige motivo; conserva la
-  entrada y el cambio local (nunca borra datos).
+- **Descartar**: entradas fallidas **o bloqueadas**, exige motivo y
+  muestra cuántos dependientes se descartarían en cascada; conserva
+  la entrada y el cambio local (nunca borra datos).
+- **Restaurar**: entradas descartadas vuelven a pendiente; si fueron
+  descartadas en cascada, restaurar el padre original restaura a sus
+  hijos. Un hijo no se puede restaurar mientras su padre siga
+  descartado.
+- **Re-escanear datos locales** (ADMIN, auditado): repite el backfill
+  de sincronización inicial sobre los datos ya existentes.
 - **Sincronizar ahora**: ejecuta el dispatcher una vez; si la
   sincronización no está configurada muestra el motivo.
+
+### Sincronización inicial (backfill) y edición de payloads
+
+La primera vez que una organización queda verificada, el dispatcher
+ejecuta un backfill idempotente (`SyncBackfill`) que encola los datos
+preexistentes que aún no tenían comando: monedas, pares, tasas,
+operaciones, movimientos, asociaciones y las transiciones necesarias
+para llegar al estado actual. Los datos del seed de demostración no se
+encolan. El backfill corre una sola vez por organización (marca en
+`SyncStatusStore`); "Re-escanear datos locales" lo repite sin duplicar.
+
+Las entradas encoladas sin organización (por ejemplo, antes de
+verificar la membresía) se adoptan automáticamente para el perfil que
+las originó cuando ese perfil verifica su organización; nunca se
+reasignan a otra organización.
+
+Regla de edición (ADR-022): mientras una entrada nunca pudo llegar al
+servidor (pendiente/bloqueada/fallida sin intentos), editar el borrador
+de una operación o un movimiento declarado actualiza también el
+payload encolado. Si la entrada ya se envió o tuvo al menos un intento,
+la edición se rechaza con un mensaje claro: el servidor es la
+autoridad sobre ese hecho. Sin sincronización configurada la edición
+sigue funcionando igual que siempre (offline-first).
 
 Sin red ni configuración la app funciona igual: la pantalla solo
 muestra el estado y el motivo de inactividad.

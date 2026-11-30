@@ -80,3 +80,14 @@ La implementación materializó esta decisión con dos precisiones registradas e
 - El contrato de payloads quedó fijado por vectores compartidos (`docs/migration/vectors/sync-contract.json`) verificados en app (`SyncContractTest`) y backend (`SyncContractTest`): enums traducidos explícitamente (`ORIGIN`/`DESTINATION`, `IN_VERIFICATION`/`CONFIRMED`/`NOT_CONFIRMED`), nunca `enum.name`; `DECLARADO` no genera comando de transición.
 - La máquina de estados real es PENDING/SENT/FAILED/BLOCKED/DISCARDED (más simple que la lista conceptual PENDING/IN_FLIGHT/ACKNOWLEDGED/REJECTED/CONFLICT: SENT equivale a ACKNOWLEDGED terminal para el comando, FAILED a REJECTED permanente y BLOCKED cubre la espera por dependencia; los conflictos de versión siguen siendo responsabilidad del backend, que responde 4xx → FAILED).
 - Sigue pendiente la validación de extremo a extremo contra backend+Supabase reales (PR-33, opcional y manual): los tests usan sender/gateway simulados con contrato verificado por vectores.
+
+## Actualización 2026-11-30 (bis) — endurecimiento del outbox (PR-31 v3)
+
+La revisión de huecos H1–H5 materializó cuatro ADRs adicionales; H5 queda como limitación explícita:
+
+- **ADR-019 (H1)**: backfill idempotente por organización verificada (`SyncBackfill`): encola lo preexistente (sin el seed), con transiciones encadenadas y sin saltar pasos; el dispatcher lo ejecuta una vez por org y la UI lo repite con "Re-escanear datos locales" (auditado). Si el servidor rechaza por duplicado, la entrada queda FAILED con `lastError` legible — resolverlo requiere un endpoint de lectura que no existe.
+- **ADR-020 (H2)**: `actorProfileId` en `outbox_entries` (Room v17) y `adoptUnassigned`: las entradas sin organización se adoptan solo para su perfil (o legadas sin actor) en la org verificada; nunca se reasignan a otra org; auditado `OUTBOX_ADOPT`.
+- **ADR-021 (H3)**: descarte en cascada transitivo con `discardedByCascadeOf` y restauración en cascada del padre; BLOCKED descartable; hijos SENT intactos; nada se borra.
+- **ADR-022 (H4)**: `editPayloadIfUnsent` reemplaza el payload solo si la entrada nunca pudo llegar al servidor (PENDING/BLOCKED/FAILED con `attempts == 0`); SENT o `attempts > 0` bloquea la edición con mensaje claro ("ya sincronizado: el servidor es la autoridad").
+- **Orden de despacho**: pases acotados (`MAX_DISPATCH_PASSES`) hasta que no haya progreso; una cadena completa se envía en un ciclo aunque `createdAt` esté invertido.
+- **Limitaciones H5 (explícitas, no implementadas)**: sin pull (los cambios remotos no bajan a la app), sin sincronización de desasociación, evidencias y liquidaciones sin comando remoto, y el servidor no tiene comandos de edición — las ediciones post-envío divergen a favor del servidor.

@@ -108,3 +108,17 @@ Se añadió AuthPort, vínculo de identidad remota en DataStore, proveedor Supab
 - Validación de extremo a extremo de la sincronización contra backend+Supabase reales (PR-33, opcional y manual): requiere `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TUCAMBIO_API_URL` y fixtures de identidad/tenant. Los tests usan sender/gateway simulados con el contrato verificado por vectores; no se simuló una ejecución real.
 - Run de CI remoto: la rama `feat/sync-contract-ids` se subió por SSH (push OK, HEAD `00d22f5`), pero `gh` no puede consultar api.github.com desde esta red (TLS handshake timeout, firewall). **Run de CI pendiente de confirmar** — no se da por verde; verificar en GitHub Actions los runs de `android-app-ci` y `backend-ci` sobre `00d22f5` cuando haya acceso.
 - Ratificación formal de los ADR-007 a ADR-018.
+
+## Reejecución — endurecimiento de sincronización H1–H4 (rama `feat/sync-hardening`, 2026-11-30)
+
+- Esquemas Room **v1–v17** versionados; `RoomSchemaMigrationTest` cubre la cadena completa hasta v17 con `MigrationTestHelper` y el caso puntual v16→v17 (`outbox_entries.actorProfileId`, `discardedByCascadeOf`; migración `MIGRATION_16_17` registrada en `AppContainer`). Sin `fallbackToDestructiveMigration`.
+- Comando ejecutado: `cd app && ./gradlew --no-daemon :app:testDebugUnitTest :app:testReleaseUnitTest :app:lintDebug :app:assembleDebug` → **BUILD SUCCESSFUL** (APK y reporte de lint generados).
+- Tests reales contados desde `app/build/test-results/testDebugUnitTest` y `testReleaseUnitTest`: **209 tests en cada variante, 0 fallos, 0 errores** (1 skipped por assumption de variante en `ReleaseSeedTest`). Backend no tocado en esta iteración; `backend/build/test-results/test`: **59 tests, 0 fallos** (ejecución previa sobre el mismo código de backend, sin cambios desde entonces).
+- Nuevos tests: `SyncHardeningTest` (backfill de datos preexistentes sin seed, idempotencia, cadena completa en un ciclo, adopción por perfil, cascada de descarte/restauración, edición de payload pre/post envío, re-escanear auditado), caso de migración v16→v17 y caso de cadena con `createdAt` invertido en `CommandSyncDependencyTest`.
+- Backend/supabase sin cambios de migraciones SQL en esta iteración.
+
+### Pendiente de validación (no ejecutado)
+
+- Validación de extremo a extremo contra backend+Supabase reales (PR-33, opcional y manual): requiere `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TUCAMBIO_API_URL` y fixtures de identidad/tenant. Los tests usan sender/gateway simulados con el contrato verificado por vectores; no se simuló una ejecución real.
+- Run de CI remoto: pendiente de confirmar en GitHub Actions los runs de `android-app-ci` y `backend-ci` sobre el HEAD de `feat/sync-hardening` tras el push por SSH; no se da por verde sin URL/SHA/resultado.
+- Ratificación formal de los ADR-007 a ADR-022.
