@@ -1,10 +1,12 @@
 # Matriz de migración funcional — Tu-Pago-App → TuCambio
 
-Estado tras la ejecución del plan de migración en la rama `feat/sync-contract-ids` (PR-00 a PR-33; flujo 1 corregido: PIN local + AuthPort dual; D11 resuelta por ADR-004; decisiones D02–D12 resueltas por ADR-006 a ADR-016 y sincronización afinada por ADR-017/ADR-018, todas pendientes solo de ratificación formal).
+Estado tras la ejecución del plan de migración (PR-00 a PR-38; flujo 1 corregido: PIN local + AuthPort dual; D11 resuelta por ADR-004; decisiones D02–D12 resueltas por ADR-006 a ADR-016; sincronización por comandos completada por ADR-017 a ADR-027 — todas pendientes solo de ratificación formal).
 
 La app Android nueva vive en `app/` (proyecto Gradle independiente,
-paquete `com.tucambio.app`, offline-first con Room). El backend Ktor
-existente en `backend/` no fue modificado.
+paquete `com.tucambio.app`, offline-first con Room v17). El backend Ktor
+en `backend/` expone los comandos de sincronización y las lecturas de
+pull; la capa SQL autoritativa vive en `supabase/migrations` (26
+migraciones) y se valida con `supabase/tests/run_asserts.sh`.
 
 ## Leyenda
 
@@ -13,6 +15,9 @@ existente en `backend/` no fue modificado.
 - **N/A**: no aplica al modo local/offline (dependía de servicio remoto).
 - **Diferencia**: divergencia deliberada respecto al origen, justificada
   por la especificación TuCambio (`especificacion/`).
+- **Completo local**: flujo íntegro en la app offline-first (Room).
+- **Completo remoto**: el mismo hecho puede enviarse al backend/Supabase
+  por comando idempotente y ser leído por pull.
 
 ## Inventario y estado
 
@@ -36,6 +41,34 @@ existente en `backend/` no fue modificado.
 | 16 | Widgets | `QuoteWidgetProvider` + `QuoteWidgetWorker` | Completo | Widget de cotización (RemoteViews) actualizado cada 30 min y al instalarse, leyendo tasas vigentes desde Room (PR-27). |
 | 17 | Sincronización Firebase/Supabase | Outbox de comandos + dispatcher fail-closed + pantalla de estado | Parcial | Outbox durable Room v17 con los 14 comandos de paridad backend, contrato fijado por vectores (`sync-contract.json`, enums explícitos), `remote_id_map` local→remoto, dependencias padre→hijo con estados BLOCKED/DISCARDED y despacho multi-pase (ADR-017); backfill idempotente de datos preexistentes sin seed (ADR-019); adopción de entradas sin organización por perfil (ADR-020); descarte en cascada con restauración (ADR-021); payload congelado tras el primer envío (ADR-022); `CommandSyncWorker` envía solo con configuración, sesión remota y membresía verificada (`requireSharedContext` + RPC `my_tenant_memberships`); pantalla "Sincronización" con reintento/descarte/restaurar/re-escanear auditado y "Sincronizar ahora" (ADR-018); servidor autoritativo, sin last-write-wins (PR-31, ADR-004). Liquidación individual y por lote remotas con paridad de reglas de la app: `pay-settlement`/`finalize-settlement` y `pay-settlement-batch` (un pago externo = Σ ítems, destino CONFIRMED exigido al finalizar, sin pagos sintéticos, errores parciales por ítem — ADR-023/ADR-024, PR-34/PR-35). Sincronización de evidencias: `upload-evidence` (flujo de 3 pasos con URL firmada, fallo → FAILED nunca SENT) y `link-evidence` append-only evidencia→operación/movimiento con dependencias y `remote_id_map` (ADR-025). Pull mínimo de solo lectura tras cada `commandSync` (ADR-026): `GET /catalog` (`query_tenant_catalog`, migración `20261201000100`), tasas e historial, movimientos CONFIRMED y operaciones FINALIZED; catálogo/tasas insert-only con dedupe, pares existentes mapeados en `remote_id_map`, reconciliación solo de entidades mapeadas (hecho confirmado nuevo se aplica, contradicción → incidencia `sync-pull:` sin overwrite), entidades remotas sin contraparte local contadas como `remoteOnly`. Desasociación remota y edición de borrador con `expected_version` (`unassociate-movement`/`update-operation-draft`, `financial_operations.version`, ADR-027): la edición remota solo aplica mientras la operación siga PENDING sin movimientos ni tasa; si el servidor ya la hizo avanzar el comando es rechazado y queda FAILED visible. Limitaciones H5 explícitas: pull acotado (sin reads de operaciones no finalizadas ni inserción de entidades remotas nuevas), estados de revisión de evidencia sin comando remoto. Validación contra backend/Supabase reales pendiente de credenciales de prueba. |
 | 18 | Deep link a operación | `tucambio://operation/{id}` | Completo | Ruta Navigation Compose, `singleTask`/`onNewIntent`, `DeepLinks.operationId` cubierto por `DeepLinkTest` (PR-25). |
+
+## Cobertura remota por flujo (sincronización por comandos)
+
+Los estados "Completo" de la tabla anterior son **locales** (Room + tests).
+Esta tabla separa lo que además tiene comando remoto idempotente (outbox →
+backend → SQL) y pull de solo lectura. "Parcial remoto" = hay comando pero
+con limitaciones documentadas en el ADR citado.
+
+| # | Flujo | Completo local | Completo remoto | Notas |
+|---|-------|----------------|-----------------|-------|
+| 2 | Catálogo de monedas | Sí | Sí | `create-currency` + pull `/catalog` |
+| 3 | Tasas compra/venta | Sí | Sí | `create-currency-pair`, `create-currency-rate` + pull de tasas |
+| 5 | Operaciones compra/venta | Sí | Sí | `create-operation`, `update-operation-draft` (solo borrador, `expected_version`), transiciones; pull de FINALIZED |
+| 6 | Depósitos y comprobantes | Sí | Parcial | `create-movement` + `upload-evidence`/`link-evidence`; los estados de revisión de evidencia no viajan (ADR-025) |
+| 7 | Movimientos y conciliación | Sí | Sí | `associate-movement`, `unassociate-movement`, `transition-movement`; pull de CONFIRMED |
+| 9 | Liquidación individual | Sí | Sí | `pay-settlement`, `finalize-settlement` (ADR-023) |
+| 10 | Liquidación por lote | Sí | Sí | `pay-settlement-batch` (ADR-024) |
+| 11 | Cuentas / destinos de pago | Sí | No | Sin comando remoto de destinos (catálogo local) |
+| 13 | Caja y ajustes | Sí | No | Cierre/ajustes locales; no sincronizan |
+| 14 | Reportes | Sí | N/A | Generación local (CSV) |
+| 15–16 | Notificaciones / widgets | Sí | N/A | Locales por diseño offline |
+| 17 | Sincronización | Sí | — | Es el propio mecanismo (ADR-004/017–027) |
+
+**Regla de lectura:** "Completo" en la tabla de inventario no implica
+sincronización remota; la cobertura remota es la de esta tabla. Lo que no
+tiene comando remoto sigue siendo 100 % funcional offline y queda como
+deuda explícita (destinos, caja, ajustes, incidencias, notas de operación,
+configuración de organización).
 
 ## Reglas de negocio preservadas
 
@@ -83,3 +116,11 @@ D11 deja de estar pendiente: se adopta la opción B mediante [ADR-004](./ADR-004
 - Room v16 añade `counterparties`, `organization_settings`, `outbox_entries` (con `dependsOnKeys`, `resourceEntityType`/`resourceLocalId`) y `remote_id_map` (migraciones 13→14, 14→15 y 15→16); Room v17 añade `outbox_entries.actorProfileId` y `discardedByCascadeOf` (migración 16→17). Todas registradas y cubiertas por `RoomSchemaMigrationTest` (cadena completa v1→v17 y caso puntual v15→v16/v16→v17).
 - PR-16: cuentas de terceros con autorización por operación (ADR-009). PR-19/20: catálogo de contrapartes y saldos informativos derivados (ADR-007). PR-29: OCR estructurado como sugerencias editables (ADR-012). PR-31: outbox + dispatcher fail-closed (ADR-004) con contrato de payloads verificado por vectores compartidos `docs/migration/vectors/sync-contract.json` en app (`SyncContractTest`) y backend (`SyncContractTest`), mapeo local→remoto y dependencias (ADR-017), pantalla "Sincronización" con acciones auditadas (ADR-018), backfill de datos preexistentes (ADR-019), adopción de entradas sin organización (ADR-020), descarte en cascada con restauración (ADR-021) y congelado de payload tras el envío (ADR-022).
 - Los estados "Completo" se refieren a la existencia y cobertura de tests del flujo en el gate local; la sincronización remota real sigue pendiente de validación con credenciales de prueba (PR-31/PR-33).
+
+## Actualización 2026-12-03 — cierre C1–C7 y coherencia documental
+
+- **Sincronización por comandos completa (PR-34 a PR-38):** liquidación individual (`pay-settlement`/`finalize-settlement`, ADR-023), liquidación por lote (`pay-settlement-batch`, ADR-024), evidencias (`upload-evidence`/`link-evidence`, ADR-025), pull mínimo de solo lectura (ADR-026) y comandos faltantes (`unassociate-movement`, `update-operation-draft` con `expected_version`, ADR-027). Contrato: 14 comandos en `sync-contract.json` verificados en app y backend.
+- **Validación SQL real (PR-33 parcial):** `supabase/tests/run_asserts.sh` ejecuta los 16 asserts contra PostgreSQL 17 desechable — resultado real **16/16 OK**, incluido `assert_full_business_cycle.sql` (ciclo crear→editar borrador→mover→verificar→liquidar→finalizar con replays idempotentes). CI (`backend-ci.yml`) invoca el runner. El E2E app↔backend con credenciales reales sigue siendo verificación manual opcional.
+- **Cifras reales del gate (recontadas 2026-12-03):** app ~20 800 líneas Kotlin, **221 tests por variante** (debug y release, 0 fallos, 1 skipped por assumption en debug); backend ~3 400 líneas Kotlin, **61 tests, 0 fallos**; Room **v17** (esquemas v1–v17 versionados, `RoomSchemaMigrationTest` con cadena completa); **26 migraciones SQL**; 14 comandos de sincronización.
+- **Separación local/remoto:** ver la tabla "Cobertura remota por flujo" — "Completo" local no implica sincronización; destinos de pago, caja/ajustes, incidencias, notas de operación y configuración de organización siguen siendo solo locales (deuda explícita, no bloquea los flujos offline).
+- Pendiente: E2E real con credenciales de prueba, validación TalkBack en dispositivo, ratificación formal de ADR-007 a ADR-027.

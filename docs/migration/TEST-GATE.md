@@ -125,7 +125,7 @@ Se añadió AuthPort, vínculo de identidad remota en DataStore, proveedor Supab
 
 ## Reejecución — liquidación remota individual C1 (rama `feat/pay-settlement`, 2026-11-30)
 
-- Migración SQL nueva: `supabase/migrations/20261130000100_settlement_commands.sql` (`settlement_payments` + `command_pay_settlement`/`command_finalize_settlement`, RLS, grants solo a `tucambio_backend`). Assert nuevo: `supabase/tests/assert_settlement_commands.sql` (**escrito, no ejecutado**: requiere Supabase local/PostgreSQL — pendiente de PR-33).
+- Migración SQL nueva: `supabase/migrations/20261130000100_settlement_commands.sql` (`settlement_payments` + `command_pay_settlement`/`command_finalize_settlement`, RLS, grants solo a `tucambio_backend`). Assert nuevo: `supabase/tests/assert_settlement_commands.sql` (**ejecutado OK** contra PostgreSQL 17 real vía `run_asserts.sh`, 16/16 el 2026-12-03).
 - Sin cambios de esquema Room (sigue v17; `17.json` ya versionado).
 - Comando ejecutado: `cd app && ./gradlew --no-daemon :app:testDebugUnitTest :app:testReleaseUnitTest :app:lintDebug :app:assembleDebug` → **BUILD SUCCESSFUL**.
 - Tests reales contados desde `app/build/test-results/testDebugUnitTest` y `testReleaseUnitTest`: **211 tests en cada variante, 0 fallos, 0 errores** (1 skipped por assumption de variante en debug). Backend: `gradle test --rerun-tasks` (Gradle 8.13 vía wrapper dist) → **BUILD SUCCESSFUL, 60 tests, 0 fallos**.
@@ -134,14 +134,14 @@ Se añadió AuthPort, vínculo de identidad remota en DataStore, proveedor Supab
 
 ### Pendiente de validación (no ejecutado)
 
-- `supabase/tests/assert_settlement_commands.sql` contra PostgreSQL/Supabase local (Docker): escrito pero no ejecutado en esta iteración.
+- ~~`supabase/tests/assert_settlement_commands.sql`~~ → ejecutado OK en la reejecución C6 (PostgreSQL 17, `run_asserts.sh`).
 - Validación E2E contra backend+Supabase reales (PR-33, opcional y manual).
 - Run de CI remoto: pendiente de confirmar en GitHub Actions los runs de `android-app-ci` y `backend-ci` sobre el HEAD de `feat/pay-settlement`; no se da por verde sin URL/SHA/resultado.
 - Ratificación formal de los ADR-007 a ADR-023.
 
 ## Reejecución — liquidación por lote C2 (rama `feat/pay-settlement-batch`, 2026-11-30)
 
-- Migración SQL nueva: `supabase/migrations/20261130000200_settlement_batch.sql` (`settlement_batches` + `settlement_payments.batch_id` + `command_pay_settlement_batch`). Assert nuevo: `supabase/tests/assert_settlement_batch.sql` (**escrito, no ejecutado**: requiere Supabase local/PostgreSQL — pendiente de PR-33).
+- Migración SQL nueva: `supabase/migrations/20261130000200_settlement_batch.sql` (`settlement_batches` + `settlement_payments.batch_id` + `command_pay_settlement_batch`). Assert nuevo: `supabase/tests/assert_settlement_batch.sql` (**ejecutado OK** contra PostgreSQL 17 real vía `run_asserts.sh`, 16/16 el 2026-12-03).
 - Sin cambios de esquema Room (sigue v17).
 - Comandos ejecutados: `cd app && ./gradlew --no-daemon :app:testDebugUnitTest --tests '*SyncHardeningTest*' --tests '*SyncContractTest*'` → verde (SyncHardeningTest 16 tests, SyncContractTest 2, 0 fallos); `cd backend && gradle test` (Gradle 8.13 wrapper dist) → **BUILD SUCCESSFUL, 60 tests, 0 fallos**.
 - Gate Android completo `cd app && ./gradlew --no-daemon :app:testDebugUnitTest :app:testReleaseUnitTest :app:lintDebug :app:assembleDebug` → **BUILD SUCCESSFUL**. Tests reales contados desde `app/app/build/test-results`: **212 tests por variante (debug y release), 0 fallos, 0 errores** (1 skipped por assumption de variante en debug).
@@ -150,7 +150,7 @@ Se añadió AuthPort, vínculo de identidad remota en DataStore, proveedor Supab
 
 ### Pendiente de validación (no ejecutado)
 
-- `supabase/tests/assert_settlement_batch.sql` contra PostgreSQL/Supabase local (Docker).
+- ~~`supabase/tests/assert_settlement_batch.sql`~~ → ejecutado OK en C6.
 - Validación E2E contra backend+Supabase reales (PR-33, opcional y manual).
 - Run de CI remoto: pendiente de confirmar en GitHub Actions los runs de `android-app-ci` y `backend-ci` sobre el HEAD de `feat/pay-settlement-batch`; no se da por verde sin URL/SHA/resultado.
 - Ratificación formal de los ADR-007 a ADR-024.
@@ -159,18 +159,18 @@ Se añadió AuthPort, vínculo de identidad remota en DataStore, proveedor Supab
 
 - Sin migración Room nueva (sigue v17). Backend ya tenía el flujo de evidencias (`/evidence`, URL firmada, `/evidence/{id}/complete`, `/evidence-links`); el trabajo fue app + gateway.
 - Comandos: `cd app && ./gradlew :app:testDebugUnitTest :app:testReleaseUnitTest :app:lintDebug :app:assembleDebug` → BUILD SUCCESSFUL; `cd backend && gradle test` → verde. Tests nuevos en `SyncHardeningTest` (encolado upload+links, resolución remota, backfill de evidencias) y `SyncContractTest` (vectores a 12 comandos). El recuento exacto por iteración quedó absorbido en el total de C5 (221/variante); el detalle por commit está en el historial.
-- Pendiente igual que el resto: asserts SQL no ejecutados (sin Supabase local), E2E real (PR-33), CI remoto sin confirmar, ratificación ADR-025.
+- Pendiente: E2E real (PR-33), CI remoto sin confirmar, ratificación ADR-025. (Los asserts SQL quedaron ejecutados en C6.)
 
 ## Reejecución — pull mínimo C4 (rama `feat/sync-pull`, merge `2dc11ad`)
 
-- Migración SQL nueva: `supabase/migrations/20261201000100_tenant_catalog_read.sql` (`query_tenant_catalog`, `security definer`, capability `financial.read`). Assert nuevo: `supabase/tests/assert_tenant_catalog_read.sql` (**escrito, no ejecutado**: requiere Supabase local — pendiente de PR-33).
+- Migración SQL nueva: `supabase/migrations/20261201000100_tenant_catalog_read.sql` (`query_tenant_catalog`, `security definer`, capability `financial.read`). Assert nuevo: `supabase/tests/assert_tenant_catalog_read.sql` (**ejecutado OK** contra PostgreSQL 17 real vía `run_asserts.sh`, 16/16 el 2026-12-03).
 - Backend: rutas de lectura en `Application.kt` + `FinancialReadQueries.kt`. App: `SyncPull.kt` (catálogo/tasas/movimientos CONFIRMED/operaciones FINALIZED, reconciliación → incidencia `sync-pull:`, informe con conflictos/remoteOnly/failedSections) + métodos del gateway.
 - Comandos: gate Android completo → BUILD SUCCESSFUL; `gradle test` backend → verde. 4 tests nuevos de pull en `SyncHardeningTest`.
 - Pendiente: assert SQL sin ejecutar, E2E real (PR-33), CI remoto sin confirmar, ratificación ADR-026.
 
 ## Reejecución — comandos faltantes C5 (rama `feat/sync-missing-commands`)
 
-- Migración SQL nueva: `supabase/migrations/20261202000100_missing_sync_commands.sql` (`financial_operations.version` + `command_unassociate_external_movement` + `command_update_financial_operation_draft`, `security definer`, capability `operations.operate`, idempotencia por clave, evento de dominio por comando). Assert nuevo: `supabase/tests/assert_missing_sync_commands.sql` (**escrito, no ejecutado**: requiere Supabase local — pendiente de PR-33).
+- Migración SQL nueva: `supabase/migrations/20261202000100_missing_sync_commands.sql` (`financial_operations.version` + `command_unassociate_external_movement` + `command_update_financial_operation_draft`, `security definer`, capability `operations.operate`, idempotencia por clave, evento de dominio por comando). Assert nuevo: `supabase/tests/assert_missing_sync_commands.sql` (**ejecutado OK** contra PostgreSQL 17 real vía `run_asserts.sh`, 16/16 el 2026-12-03).
 - Sin cambios de esquema Room (sigue v17; `17.json` ya versionado).
 - Backend: DTOs `UnassociateMovementRequest`/`UpdateOperationDraftRequest`, `PostgresFinancialCommandRepository`, `FinancialCommandService`, rutas `POST /movement-unassociations` y `POST /operation-draft-updates`; sqlState `40001` mapeado a 409 (antes caía en 503 → reintento infinito). Fix latente: `associateMovement`/`transitionMovement` no estaban en la tabla `last` de `execute` (la clave de idempotencia pisaba el último parámetro de negocio).
 - App: `SyncPayloads.unassociateMovement`/`updateOperationDraft`, `OutboxRecorder.entryStatus`/`draftEditContext`, `updateDraft` encola el comando solo cuando `create-operation` está SENT (ADR-027), `unassociate` encola solo si había asociación local, dispatcher resuelve `movementId`/`operationId` vía `remote_id_map`.
@@ -180,7 +180,7 @@ Se añadió AuthPort, vínculo de identidad remota en DataStore, proveedor Supab
 
 ### Pendiente de validación (no ejecutado)
 
-- `supabase/tests/assert_missing_sync_commands.sql` contra PostgreSQL/Supabase local (Docker).
+- ~~`supabase/tests/assert_missing_sync_commands.sql`~~ → ejecutado OK en C6.
 - Validación E2E contra backend+Supabase reales (PR-33, opcional y manual).
 - Run de CI remoto: pendiente de confirmar en GitHub Actions los runs de `android-app-ci` y `backend-ci` sobre el HEAD de `feat/sync-missing-commands`; no se da por verde sin URL/SHA/resultado.
 - Ratificación formal de los ADR-007 a ADR-027.
