@@ -20,10 +20,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tucambio.app.domain.model.*
 import com.tucambio.app.ui.*
+import com.tucambio.app.ui.components.*
+import com.tucambio.app.ui.layout.*
+import com.tucambio.app.ui.theme.*
 import com.tucambio.app.ui.reports.ReportExport
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.launch
@@ -60,65 +62,75 @@ fun LiquidationsScreen(vm: AppViewModel) {
     val eligibleForBatch = operations.filter { it.status == OperationStatus.EN_LIQUIDACION }
     val eligibleForPayout = operations.filter { it.status == OperationStatus.EN_LIQUIDACION }
 
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text("Liquidaciones", style = MaterialTheme.typography.headlineSmall) }
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()), verticalArrangement = Arrangement.spacedBy(TcSpacing.Space04)) {
+        item { Text("Liquidaciones", style = TcType.HeadingCompact02) }
 
         item {
-            SectionCard("Pagos de destino (${payouts.size})") {
+            TcSection(title = "Pagos de destino (${payouts.size})") {
+                TcCard {
+
                 payouts.take(20).forEach { p ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                    Row(Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space01),
                         horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {
-                            Text(formatMoneyShort(p.amount), style = MaterialTheme.typography.bodyMedium,
+                            Text(formatMoneyShort(p.amount), style = TcType.Body01,
                                 fontWeight = FontWeight.Medium)
                             Text("${p.operationId.take(13)} · ${formatInstant(p.paidAt)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                style = TcType.Label01,
+                                color = TcColor.TextSecondary)
                         }
                         Text(p.batchId?.let { "lote" } ?: "individual",
-                            style = MaterialTheme.typography.labelSmall)
+                            style = TcType.Label01)
                     }
                 }
-                if (payouts.isEmpty()) Text("Sin pagos registrados", style = MaterialTheme.typography.bodySmall)
+                if (payouts.isEmpty()) Text("Sin pagos registrados", style = TcType.Label01)
+            
+                }
             }
         }
 
         item {
-            SectionCard("Operaciones en liquidación (${eligibleForPayout.size})") {
+            TcSection(title = "Operaciones en liquidación (${eligibleForPayout.size})") {
+                TcCard {
+
                 eligibleForPayout.forEach { op ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    Row(Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space02),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(op.id.take(13), style = MaterialTheme.typography.bodySmall)
-                            op.finalTargetAmount?.let { Text(formatMoneyShort(it), style = MaterialTheme.typography.bodyMedium) }
+                            Text(op.id.take(13), style = TcType.Label01)
+                            op.finalTargetAmount?.let { Text(formatMoneyShort(it), style = TcType.Body01) }
                         }
                         if (me.can(Capability.LIQUIDAR)) {
-                            TextButton(onClick = {
+                            TcTextButton(onClick = {
                                 payoutOp = op
                                 payoutAmount = op.finalTargetAmount?.toPlainString() ?: ""
                             }) { Text("Pagar") }
                         }
                     }
                 }
-                if (eligibleForPayout.isEmpty()) Text("Ninguna operación en liquidación", style = MaterialTheme.typography.bodySmall)
+                if (eligibleForPayout.isEmpty()) Text("Ninguna operación en liquidación", style = TcType.Label01)
+            
+                }
             }
         }
 
         item {
-            SectionCard("Lotes (${batches.size})") {
+            TcSection(title = "Lotes (${batches.size})") {
+                TcCard {
+
                 batches.forEach { b ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    Row(Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space02),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically) {
                         Column {
-                            Text(b.id.take(13), style = MaterialTheme.typography.bodySmall)
+                            Text(b.id.take(13), style = TcType.Label01)
                             Text("${b.operationIds.size} operaciones · ${b.status.label}",
-                                style = MaterialTheme.typography.labelSmall)
+                                style = TcType.Label01)
                         }
                         if (me.can(Capability.LIQUIDAR) &&
                             (b.status == SettlementBatchStatus.CREADO || b.status == SettlementBatchStatus.COMPLETADO_CON_ERRORES)) {
-                            TextButton(onClick = {
+                            TcTextButton(onClick = {
                                 batchPaying = b
                                 val opsInBatch = operations.filter { it.id in b.operationIds }
                                 val total = opsInBatch.mapNotNull { it.finalTargetAmount }
@@ -134,9 +146,11 @@ fun LiquidationsScreen(vm: AppViewModel) {
                     }
                 }
                 if (me.can(Capability.LIQUIDAR)) {
-                    OutlinedButton(onClick = { showBatchCreate = true }, modifier = Modifier.padding(top = 4.dp)) {
+                    TcSecondaryButton(onClick = { showBatchCreate = true }, modifier = Modifier.padding(top = TcSpacing.Space02)) {
                         Text("Crear lote con seleccionadas")
                     }
+                }
+            
                 }
             }
         }
@@ -146,6 +160,7 @@ fun LiquidationsScreen(vm: AppViewModel) {
     if (showBatchCreate) {
         AlertDialog(
             onDismissRequest = { showBatchCreate = false },
+            containerColor = TcColor.SuperficiePrimaria,
             title = { Text("Crear lote") },
             text = {
                 Column {
@@ -164,7 +179,7 @@ fun LiquidationsScreen(vm: AppViewModel) {
                 }
             },
             confirmButton = {
-                TextButton(
+                TcTextButton(
                     enabled = selectedOps.isNotEmpty(),
                     onClick = {
                         vm.run { settleUC.createBatch(me, selectedOps.toList(), null) }
@@ -173,7 +188,7 @@ fun LiquidationsScreen(vm: AppViewModel) {
                     },
                 ) { Text("Crear") }
             },
-            dismissButton = { TextButton(onClick = { showBatchCreate = false }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { showBatchCreate = false }) { Text("Cancelar") } },
         )
     }
 
@@ -181,22 +196,23 @@ fun LiquidationsScreen(vm: AppViewModel) {
     payoutOp?.let { op ->
         AlertDialog(
             onDismissRequest = { payoutOp = null },
+            containerColor = TcColor.SuperficiePrimaria,
             title = { Text("Registrar pago — ${op.id.take(13)}") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                     Text("Monto final esperado: ${op.finalTargetAmount?.let { formatMoneyShort(it) } ?: "—"}",
-                        style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(payoutAmount, { payoutAmount = it }, label = { Text("Monto") }, singleLine = true)
-                    OutlinedTextField(payoutRef, { payoutRef = it }, label = { Text("Referencia") }, singleLine = true)
-                    OutlinedTextField(payoutInstitution, { payoutInstitution = it }, label = { Text("Institución") }, singleLine = true)
+                        style = TcType.Label01)
+                    TcTextField(payoutAmount, { payoutAmount = it }, label = "Monto", singleLine = true)
+                    TcTextField(payoutRef, { payoutRef = it }, label = "Referencia", singleLine = true)
+                    TcTextField(payoutInstitution, { payoutInstitution = it }, label = "Institución", singleLine = true)
                 }
             },
             confirmButton = {
-                TextButton(
+                TcTextButton(
                     enabled = Money.parseOrNull(op.targetCurrencyCode, payoutAmount) != null &&
                         payoutRef.isNotBlank() && payoutInstitution.isNotBlank(),
                     onClick = {
-                        val amount = Money.parseOrNull(op.targetCurrencyCode, payoutAmount) ?: return@TextButton
+                        val amount = Money.parseOrNull(op.targetCurrencyCode, payoutAmount) ?: return@TcTextButton
                         vm.run {
                             settleUC.registerPayout(
                                 actor = me, operationId = op.id, amount = amount,
@@ -209,7 +225,7 @@ fun LiquidationsScreen(vm: AppViewModel) {
                     },
                 ) { Text("Registrar pago") }
             },
-            dismissButton = { TextButton(onClick = { payoutOp = null }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { payoutOp = null }) { Text("Cancelar") } },
         )
     }
 
@@ -221,28 +237,29 @@ fun LiquidationsScreen(vm: AppViewModel) {
             .reduceOrNull { acc, m -> acc + m }
         AlertDialog(
             onDismissRequest = { batchPaying = null },
+            containerColor = TcColor.SuperficiePrimaria,
             title = { Text("Pago externo del lote") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                     Text("Total esperado: ${expectedTotal?.let { formatMoneyShort(it) } ?: "—"}",
-                        style = MaterialTheme.typography.bodySmall)
+                        style = TcType.Label01)
                     Text("El importe debe ser exactamente la suma de las operaciones del lote.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedTextField(batchPayAmount, { batchPayAmount = it },
-                        label = { Text("Importe total ($batchCurrency)") }, singleLine = true)
-                    OutlinedTextField(batchPayRef, { batchPayRef = it },
-                        label = { Text("Referencia del pago") }, singleLine = true)
-                    OutlinedTextField(batchPayInstitution, { batchPayInstitution = it },
-                        label = { Text("Institución") }, singleLine = true)
+                        style = TcType.Label01,
+                        color = TcColor.TextSecondary)
+                    TcTextField(batchPayAmount, { batchPayAmount = it },
+                        label = "Importe total ($batchCurrency)", singleLine = true)
+                    TcTextField(batchPayRef, { batchPayRef = it },
+                        label = "Referencia del pago", singleLine = true)
+                    TcTextField(batchPayInstitution, { batchPayInstitution = it },
+                        label = "Institución", singleLine = true)
                 }
             },
             confirmButton = {
-                TextButton(
+                TcTextButton(
                     enabled = Money.parseOrNull(batchCurrency, batchPayAmount) != null &&
                         batchPayRef.isNotBlank() && batchPayInstitution.isNotBlank(),
                     onClick = {
-                        val amount = Money.parseOrNull(batchCurrency, batchPayAmount) ?: return@TextButton
+                        val amount = Money.parseOrNull(batchCurrency, batchPayAmount) ?: return@TcTextButton
                         vm.run {
                             settleUC.processBatch(
                                 me, batch.id,
@@ -259,7 +276,7 @@ fun LiquidationsScreen(vm: AppViewModel) {
                     },
                 ) { Text("Registrar pago del lote") }
             },
-            dismissButton = { TextButton(onClick = { batchPaying = null }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { batchPaying = null }) { Text("Cancelar") } },
         )
     }
 }
@@ -292,107 +309,131 @@ fun CajaScreen(vm: AppViewModel) {
 
     val currencies by vm.currencies.collectAsStateWithLifecycle()
 
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text("Caja", style = MaterialTheme.typography.headlineSmall) }
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()), verticalArrangement = Arrangement.spacedBy(TcSpacing.Space04)) {
+        item { Text("Caja", style = TcType.HeadingCompact02) }
         item {
-            SectionCard("Saldos por moneda (confirmados)") {
-                if (balances.isEmpty()) Text("Sin movimientos confirmados", style = MaterialTheme.typography.bodySmall)
+            TcSection(title = "Saldos por moneda (confirmados)") {
+                TcCard {
+
+                if (balances.isEmpty()) Text("Sin movimientos confirmados", style = TcType.Label01)
                 balances.forEach { (code, v) ->
-                    KvRow(code, v.setScale(8, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString())
+                    TcKvRow(code, v.setScale(8, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString())
+                }
+            
                 }
             }
         }
         item {
             // G-CAJ-01/04, PR-19/20: saldos informativos por contraparte y
             // moneda, derivados de movimientos — nunca editables.
-            SectionCard("Saldos por contraparte") {
+            TcSection(title = "Saldos por contraparte") {
+                TcCard {
+
                 if (cpSummary.isEmpty()) {
                     Text("Sin movimientos clasificados por contraparte",
-                        style = MaterialTheme.typography.bodySmall)
+                        style = TcType.Label01)
                 }
                 cpSummary.forEach { s ->
                     val sign = if (s.balance.signum() >= 0) "a favor" else "en contra"
-                    Column(Modifier.padding(vertical = 2.dp)) {
+                    Column(Modifier.padding(vertical = TcSpacing.Space01)) {
                         Text("${s.counterparty.name} · ${s.currencyCode}",
-                            style = MaterialTheme.typography.bodyMedium)
+                            style = TcType.Body01)
                         Text(
                             "Saldo $sign: ${s.balance.setScale(2, RoundingMode.HALF_EVEN)}" +
                                 " · pendiente ${s.pendingIn.subtract(s.pendingOut).setScale(2, RoundingMode.HALF_EVEN)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = TcType.Label01,
+                            color = TcColor.TextSecondary,
                         )
                     }
+                }
+            
                 }
             }
         }
         item {
-            SectionCard("Acciones") {
+            TcSection(title = "Acciones") {
+                TcCard {
+
                 if (me.can(Capability.ADMINISTRAR)) {
-                    Button(onClick = { showAdjustment = true }) { Text("Registrar ajuste") }
-                    OutlinedButton(onClick = { showClose = true }) { Text("Cerrar caja (snapshot)") }
+                    TcPrimaryButton(onClick = { showAdjustment = true }) { Text("Registrar ajuste") }
+                    TcSecondaryButton(onClick = { showClose = true }) { Text("Cerrar caja (snapshot)") }
                 } else {
-                    Text("Solo administradores pueden ajustar o cerrar cajaUC.", style = MaterialTheme.typography.bodySmall)
+                    Text("Solo administradores pueden ajustar o cerrar cajaUC.", style = TcType.Label01)
+                }
+            
                 }
             }
         }
         item {
             val unassociated by vm.unassociatedMovementsFlow.collectAsStateWithLifecycle()
-            SectionCard("Movimientos sin operación (${unassociated.size})") {
+            TcSection(title = "Movimientos sin operación (${unassociated.size})") {
+                TcCard {
+
                 if (unassociated.isEmpty()) {
-                    Text("Todos los movimientos están asociados", style = MaterialTheme.typography.bodySmall)
+                    Text("Todos los movimientos están asociados", style = TcType.Label01)
                 }
                 unassociated.take(20).forEach { m ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    Row(Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space01),
                         horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("${formatMoneyShort(m.amount)} · ${m.direction.label} · ${m.kind.label}",
-                            style = MaterialTheme.typography.bodySmall)
-                        Text(m.status.label, style = MaterialTheme.typography.labelSmall)
+                            style = TcType.Label01)
+                        Text(m.status.label, style = TcType.Label01)
                     }
+                }
+            
                 }
             }
         }
         item {
-            SectionCard("Movimientos recientes (${movements.size})") {
+            TcSection(title = "Movimientos recientes (${movements.size})") {
+                TcCard {
+
                 movements.take(30).forEach { m ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    Row(Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space01),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically) {
                         Text("${formatMoneyShort(m.amount)} · ${m.direction.label} · ${m.kind.label}",
-                            style = MaterialTheme.typography.bodySmall)
+                            style = TcType.Label01)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(m.status.label, style = MaterialTheme.typography.labelSmall)
+                            Text(m.status.label, style = TcType.Label01)
                             if (me.can(Capability.ADMINISTRAR) &&
                                 m.kind == MovementKind.AJUSTE &&
                                 m.status == MovementStatus.CONFIRMADO &&
                                 m.reference == null) {
-                                TextButton(onClick = { reverseTarget = m.id }) { Text("Revertir") }
+                                TcTextButton(onClick = { reverseTarget = m.id }) { Text("Revertir") }
                             }
                         }
                     }
                 }
+            
+                }
             }
         }
         item {
-            SectionCard("Cierres (${closings.size})") {
+            TcSection(title = "Cierres (${closings.size})") {
+                TcCard {
+
                 closings.forEach { c ->
-                    Column(Modifier.padding(vertical = 2.dp)) {
+                    Column(Modifier.padding(vertical = TcSpacing.Space01)) {
                         Text("${formatInstant(c.closedAt)} — ${c.closedBy}: ${c.balancesSnapshot}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            style = TcType.Label01,
+                            color = TcColor.TextSecondary)
                         c.totalsSnapshot?.let {
-                            Text("Período: $it", style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Período: $it", style = TcType.Label01,
+                                color = TcColor.TextSecondary)
                         }
                         if (c.isReopened) {
                             Text("REABIERTO ${formatInstant(c.reopenedAt!!)} por ${c.reopenedBy}: ${c.reopenReason}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.error)
+                                style = TcType.Label01,
+                                color = TcColor.Error)
                         } else if (me.can(Capability.ADMINISTRAR)) {
-                            TextButton(onClick = { reopenTarget = c.id }) { Text("Reabrir") }
+                            TcTextButton(onClick = { reopenTarget = c.id }) { Text("Reabrir") }
                         }
                     }
                 }
-                if (closings.isEmpty()) Text("Sin cierres", style = MaterialTheme.typography.bodySmall)
+                if (closings.isEmpty()) Text("Sin cierres", style = TcType.Label01)
+            
+                }
             }
         }
     }
@@ -402,24 +443,32 @@ fun CajaScreen(vm: AppViewModel) {
         var forceReason by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showClose = false },
+            containerColor = TcColor.SuperficiePrimaria,
             title = { Text("Cerrar caja") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(note, { note = it },
-                        label = { Text("Nota (opcional)") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(forceReason, { forceReason = it },
-                        label = { Text("Motivo para forzar con pendientes (opcional)") },
+                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                    TcTextField(note, { note = it },
+                        label = "Nota (opcional)", modifier = Modifier.fillMaxWidth())
+                    TcTextField(forceReason, { forceReason = it },
+                        label = "Motivo para forzar con pendientes (opcional)",
                         modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                // ADR-011: el cierre forzado con pendientes es destructivo
+                // y exige motivo; se presenta como acción de peligro.
+                val close = {
                     vm.run { cajaUC.closeCaja(me, note.ifBlank { null },
                         forceReason.ifBlank { null }) }
                     showClose = false
-                }) { Text("Cerrar") }
+                }
+                if (forceReason.isNotBlank()) {
+                    TcDangerButton(onClick = close) { Text("Cerrar forzado") }
+                } else {
+                    TcPrimaryButton(onClick = close) { Text("Cerrar") }
+                }
             },
-            dismissButton = { TextButton(onClick = { showClose = false }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { showClose = false }) { Text("Cancelar") } },
         )
     }
 
@@ -427,18 +476,19 @@ fun CajaScreen(vm: AppViewModel) {
         var reason by remember(id) { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { reverseTarget = null },
+            containerColor = TcColor.SuperficiePrimaria,
             title = { Text("Revertir ajuste") },
             text = {
-                OutlinedTextField(reason, { reason = it },
-                    label = { Text("Motivo de la reversión") }, modifier = Modifier.fillMaxWidth())
+                TcTextField(reason, { reason = it },
+                    label = "Motivo de la reversión", modifier = Modifier.fillMaxWidth())
             },
             confirmButton = {
-                TextButton(enabled = reason.isNotBlank(), onClick = {
+                TcTextButton(enabled = reason.isNotBlank(), onClick = {
                     vm.run { cajaUC.reverseAdjustment(me, id, reason) }
                     reverseTarget = null
                 }) { Text("Revertir") }
             },
-            dismissButton = { TextButton(onClick = { reverseTarget = null }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { reverseTarget = null }) { Text("Cancelar") } },
         )
     }
 
@@ -446,48 +496,50 @@ fun CajaScreen(vm: AppViewModel) {
         var reason by remember(id) { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { reopenTarget = null },
+            containerColor = TcColor.SuperficiePrimaria,
             title = { Text("Reabrir cierre") },
             text = {
-                OutlinedTextField(reason, { reason = it },
-                    label = { Text("Motivo de la reapertura") }, modifier = Modifier.fillMaxWidth())
+                TcTextField(reason, { reason = it },
+                    label = "Motivo de la reapertura", modifier = Modifier.fillMaxWidth())
             },
             confirmButton = {
-                TextButton(enabled = reason.isNotBlank(), onClick = {
+                TcTextButton(enabled = reason.isNotBlank(), onClick = {
                     vm.run { cajaUC.reopenCaja(me, id, reason) }
                     reopenTarget = null
                 }) { Text("Reabrir") }
             },
-            dismissButton = { TextButton(onClick = { reopenTarget = null }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { reopenTarget = null }) { Text("Cancelar") } },
         )
     }
 
     if (showAdjustment) {
         AlertDialog(
             onDismissRequest = { showAdjustment = false },
+            containerColor = TcColor.SuperficiePrimaria,
             title = { Text("Ajuste contable") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                     currencies.filter { it.enabled }.forEach { c ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(selected = adjCurrency == c.code, onClick = { adjCurrency = c.code })
                             Text(c.code)
                         }
                     }
-                    OutlinedTextField(adjAmount, { adjAmount = it }, label = { Text("Monto") }, singleLine = true)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = adjDirection == MovementDirection.INGRESO,
-                            onClick = { adjDirection = MovementDirection.INGRESO }, label = { Text("Ingreso") })
-                        FilterChip(selected = adjDirection == MovementDirection.EGRESO,
-                            onClick = { adjDirection = MovementDirection.EGRESO }, label = { Text("Egreso") })
+                    TcTextField(adjAmount, { adjAmount = it }, label = "Monto", singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                        TcFilterChip(selected = adjDirection == MovementDirection.INGRESO,
+                            onClick = { adjDirection = MovementDirection.INGRESO }, label = "Ingreso")
+                        TcFilterChip(selected = adjDirection == MovementDirection.EGRESO,
+                            onClick = { adjDirection = MovementDirection.EGRESO }, label = "Egreso")
                     }
-                    OutlinedTextField(adjReason, { adjReason = it }, label = { Text("Motivo (obligatorio)") })
+                    TcTextField(adjReason, { adjReason = it }, label = "Motivo (obligatorio)")
                 }
             },
             confirmButton = {
-                TextButton(
+                TcTextButton(
                     enabled = Money.parseOrNull(adjCurrency, adjAmount) != null && adjReason.isNotBlank(),
                     onClick = {
-                        val m = Money.parseOrNull(adjCurrency, adjAmount) ?: return@TextButton
+                        val m = Money.parseOrNull(adjCurrency, adjAmount) ?: return@TcTextButton
                         vm.run {
                             cajaUC.registerAdjustment(
                                 me, adjCurrency, m, adjDirection, adjReason,
@@ -499,7 +551,7 @@ fun CajaScreen(vm: AppViewModel) {
                     },
                 ) { Text("Registrar") }
             },
-            dismissButton = { TextButton(onClick = { showAdjustment = false }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { showAdjustment = false }) { Text("Cancelar") } },
         )
     }
 }
@@ -512,29 +564,29 @@ fun IncidencesScreen(vm: AppViewModel) {
     val profile by vm.profile.collectAsStateWithLifecycle()
     val me = profile ?: return
 
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Text("Incidencias", style = MaterialTheme.typography.headlineSmall) }
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()), verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+        item { Text("Incidencias", style = TcType.HeadingCompact02) }
         items(incidences, key = { it.id }) { inc ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
+            TcCard(Modifier.fillMaxWidth()) {
+                Column(Modifier) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(inc.type.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        StatusChip(inc.status.name, inc.status.label)
+                        Text(inc.type.label, style = TcType.Heading01, fontWeight = FontWeight.SemiBold)
+                        TcStatusChip(label = inc.status.label, color = tcStatusTone(inc.status.name))
                     }
-                    Text(inc.description, style = MaterialTheme.typography.bodySmall)
+                    Text(inc.description, style = TcType.Label01)
                     Text("${inc.entityType}:${inc.entityId.take(13)} · ${formatInstant(inc.createdAt)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    inc.resolution?.let { Text("Resolución: $it", style = MaterialTheme.typography.bodySmall) }
+                        style = TcType.Label01,
+                        color = TcColor.TextSecondary)
+                    inc.resolution?.let { Text("Resolución: $it", style = TcType.Label01) }
                     if (inc.status == IncidenceStatus.ABIERTA || inc.status == IncidenceStatus.EN_REVISION) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                            TcTextButton(onClick = {
                                 vm.run { incUC.transition(me, inc.id, IncidenceStatus.EN_REVISION, null) }
                             }) { Text("Revisar") }
-                            TextButton(onClick = {
+                            TcTextButton(onClick = {
                                 vm.run { incUC.transition(me, inc.id, IncidenceStatus.RESUELTA, "Resuelta manualmente") }
                             }) { Text("Resolver") }
-                            TextButton(onClick = {
+                            TcTextButton(onClick = {
                                 vm.run { incUC.transition(me, inc.id, IncidenceStatus.DESCARTADA, "Sin acción") }
                             }) { Text("Descartar") }
                         }
@@ -626,28 +678,28 @@ fun ReportsScreen(vm: AppViewModel) {
         exportLauncher.launch(fileName)
     }
 
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text("Reportes e historial", style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(8.dp))
+    Column(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin())) {
+        Text("Reportes e historial", style = TcType.HeadingCompact02)
+        Spacer(Modifier.height(TcSpacing.Space03))
         TabRow(selectedTabIndex = tab) {
             listOf("Operaciones", "Movimientos", "Pagos", "Incidencias", "Cierres", "Arqueo")
                 .forEachIndexed { i, title ->
                     Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title) })
                 }
         }
-        OutlinedTextField(query, { query = it },
-            label = { Text("Buscar (id, referencia, estado, ordenante…)") },
+        TcTextField(query, { query = it },
+            label = "Buscar (id, referencia, estado, ordenante…)",
             modifier = Modifier.fillMaxWidth(), singleLine = true)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(currencyFilter, { currencyFilter = it.take(12) },
-                label = { Text("Moneda (opcional)") }, modifier = Modifier.weight(1f), singleLine = true)
-            Button(onClick = { exportCurrent() }) { Text("Exportar CSV") }
+        Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+            TcTextField(currencyFilter, { currencyFilter = it.take(12) },
+                label = "Moneda (opcional)", modifier = Modifier.weight(1f), singleLine = true)
+            TcPrimaryButton(onClick = { exportCurrent() }) { Text("Exportar CSV") }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(fromRaw, { fromRaw = it.filter(Char::isDigit) },
-                label = { Text("Desde epoch ms") }, modifier = Modifier.weight(1f), singleLine = true)
-            OutlinedTextField(toRaw, { toRaw = it.filter(Char::isDigit) },
-                label = { Text("Hasta epoch ms") }, modifier = Modifier.weight(1f), singleLine = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+            TcTextField(fromRaw, { fromRaw = it.filter(Char::isDigit) },
+                label = "Desde epoch ms", modifier = Modifier.weight(1f), singleLine = true)
+            TcTextField(toRaw, { toRaw = it.filter(Char::isDigit) },
+                label = "Hasta epoch ms", modifier = Modifier.weight(1f), singleLine = true)
         }
         // Totales derivados del dominio (mismas cifras que el CSV exportado).
         val totalsText = when (tab) {
@@ -669,8 +721,8 @@ fun ReportsScreen(vm: AppViewModel) {
             else -> ""
         }
         if (totalsText.isNotEmpty()) {
-            Text(totalsText, style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary)
+            Text(totalsText, style = TcType.Label01,
+                color = TcColor.PrimaryAction)
         }
         Text("Filas: " + when (tab) {
             0 -> filteredOperations.size
@@ -679,59 +731,63 @@ fun ReportsScreen(vm: AppViewModel) {
             3 -> filteredIncidences.size
             4 -> filteredClosings.size
             else -> filteredUnassociated.size
-        }, style = MaterialTheme.typography.labelSmall)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        }, style = TcType.Label01)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
             when (tab) {
-                0 -> items(filteredOperations, key = { "op-${it.id}" }) { op -> OperationRow(op) {} }
-                1 -> items(filteredMovements, key = { "mov-${it.id}" }) { m -> MovementRow(m) {} }
+                0 -> items(filteredOperations, key = { "op-${it.id}" }) { op -> TcOperationCard(op, {}) }
+                1 -> items(filteredMovements, key = { "mov-${it.id}" }) { m -> TcMovementCard(m, {}) }
                 2 -> items(filteredPayouts, key = { "pay-${it.id}" }) { p ->
-                    Card(Modifier.fillMaxWidth()) {
-                        Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TcCard(Modifier.fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("${formatMoneyShort(p.amount)} → ${p.operationId.take(13)}")
-                            Text(formatInstant(p.paidAt), style = MaterialTheme.typography.labelSmall)
+                            Text(formatInstant(p.paidAt), style = TcType.Label01)
                         }
                     }
                 }
                 3 -> items(filteredIncidences, key = { "inc-${it.id}" }) { inc ->
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(10.dp)) {
+                    TcCard(Modifier.fillMaxWidth()) {
+                        Column(Modifier) {
                             Text("${inc.type.label} — ${inc.status.label}")
-                            Text(inc.description, style = MaterialTheme.typography.bodySmall)
+                            Text(inc.description, style = TcType.Label01)
                         }
                     }
                 }
                 4 -> items(filteredClosings, key = { "caja-${it.id}" }) { c ->
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(10.dp)) {
+                    TcCard(Modifier.fillMaxWidth()) {
+                        Column(Modifier) {
                             Text("${formatInstant(c.closedAt)} — ${c.closedBy}" +
                                 (if (c.isReopened) " · REABIERTO" else ""))
                             Text("Saldos: ${c.balancesSnapshot}",
-                                style = MaterialTheme.typography.labelSmall)
+                                style = TcType.Label01)
                             c.totalsSnapshot?.let {
-                                Text("Período: $it", style = MaterialTheme.typography.labelSmall)
+                                Text("Período: $it", style = TcType.Label01)
                             }
                         }
                     }
                 }
                 else -> {
                     item {
-                        SectionCard("Saldos confirmados") {
+                        TcSection(title = "Saldos confirmados") {
+                TcCard {
+
                             balances.forEach { (code, v) ->
-                                KvRow(code, v.stripTrailingZeros().toPlainString())
+                                TcKvRow(code, v.stripTrailingZeros().toPlainString())
                             }
                             if (balances.isEmpty()) {
                                 Text("Sin movimientos confirmados",
-                                    style = MaterialTheme.typography.bodySmall)
+                                    style = TcType.Label01)
                             }
-                        }
+                        
+                }
+            }
                     }
                     items(filteredUnassociated, key = { "una-${it.id}" }) { m ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Row(Modifier.fillMaxWidth().padding(10.dp),
+                        TcCard(Modifier.fillMaxWidth()) {
+                            Row(Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("${formatMoneyShort(m.amount)} · ${m.direction.label} · ${m.kind.label}",
-                                    style = MaterialTheme.typography.bodySmall)
-                                Text(m.status.label, style = MaterialTheme.typography.labelSmall)
+                                    style = TcType.Label01)
+                                Text(m.status.label, style = TcType.Label01)
                             }
                         }
                     }
@@ -806,20 +862,22 @@ fun EvidencesScreen(vm: AppViewModel) {
         pendingCaptureFile = null
     }
 
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Text("Evidencias", style = MaterialTheme.typography.headlineSmall) }
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()), verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+        item { Text("Evidencias", style = TcType.HeadingCompact02) }
 
         // Imagen compartida pendiente de registrar (G-EVI-02).
         shared?.let { img ->
             item {
-                SectionCard("Imagen compartida") {
-                    Text(img.displayName, style = MaterialTheme.typography.bodySmall)
+                TcSection(title = "Imagen compartida") {
+                TcCard {
+
+                    Text(img.displayName, style = TcType.Label01)
                     sharedPreview?.let {
                         Image(it.asImageBitmap(), contentDescription = "Imagen compartida",
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp))
+                            modifier = Modifier.fillMaxWidth().heightIn(max = TcSpacing.Space13 + TcSpacing.Space10 + TcSpacing.Space09))
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Button(onClick = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
+                        TcPrimaryButton(onClick = {
                             scope.launch {
                                 val bytes = context.contentResolver.openInputStream(img.uri)
                                     ?.use { it.readBytes() }
@@ -829,7 +887,7 @@ fun EvidencesScreen(vm: AppViewModel) {
                                 vm.clearSharedImage()
                             }
                         }) { Text("Registrar") }
-                        OutlinedButton(onClick = {
+                        TcSecondaryButton(onClick = {
                             scope.launch {
                                 val bytes = context.contentResolver.openInputStream(img.uri)
                                     ?.use { it.readBytes() }
@@ -846,19 +904,23 @@ fun EvidencesScreen(vm: AppViewModel) {
                                 vm.clearSharedImage()
                             }
                         }) { Text("Recorte 1:1") }
-                        TextButton(onClick = { vm.clearSharedImage() }) { Text("Descartar") }
+                        TcTextButton(onClick = { vm.clearSharedImage() }) { Text("Descartar") }
                     }
+                
                 }
+            }
             }
         }
 
         item {
-            SectionCard("Nueva evidencia") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = {
+            TcSection(title = "Nueva evidencia") {
+                TcCard {
+
+                Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                    TcSecondaryButton(onClick = {
                         pickLauncher.launch(arrayOf("image/*", "application/pdf"))
                     }) { Text("Elegir archivo") }
-                    OutlinedButton(onClick = {
+                    TcSecondaryButton(onClick = {
                         val dir = File(context.cacheDir, "share").apply { mkdirs() }
                         val file = File(dir, "capture-${System.currentTimeMillis()}.jpg")
                         val uri = FileProvider.getUriForFile(
@@ -868,26 +930,28 @@ fun EvidencesScreen(vm: AppViewModel) {
                         cameraLauncher.launch(uri)
                     }) { Text("Tomar foto") }
                 }
+            
+                }
             }
         }
         items(evidences, key = { it.id }) { e ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
+            TcCard(Modifier.fillMaxWidth()) {
+                Column(Modifier) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(e.fileName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        StatusChip(e.reviewStatus.name, e.reviewStatus.label)
+                        Text(e.fileName, style = TcType.Heading01, fontWeight = FontWeight.SemiBold)
+                        TcStatusChip(label = e.reviewStatus.label, color = tcStatusTone(e.reviewStatus.name))
                     }
                     Text("${e.kind.label} · ${e.mimeType} · ${e.sizeBytes / 1024} KB",
-                        style = MaterialTheme.typography.bodySmall)
-                    e.operationId?.let { Text("Op: ${it.take(13)}", style = MaterialTheme.typography.labelSmall) }
-                    e.movementId?.let { Text("Mov: ${it.take(13)}", style = MaterialTheme.typography.labelSmall) }
-                    e.reviewNote?.let { Text("Nota: $it", style = MaterialTheme.typography.bodySmall) }
-                    TextButton(onClick = {
+                        style = TcType.Label01)
+                    e.operationId?.let { Text("Op: ${it.take(13)}", style = TcType.Label01) }
+                    e.movementId?.let { Text("Mov: ${it.take(13)}", style = TcType.Label01) }
+                    e.reviewNote?.let { Text("Nota: $it", style = TcType.Label01) }
+                    TcTextButton(onClick = {
                         previewEvidenceId = e.id
                         vm.loadEvidenceFile(e)
                     }) { Text("Vista previa") }
                     if (e.mimeType.startsWith("image/")) {
-                        TextButton(onClick = {
+                        TcTextButton(onClick = {
                             ocrEvidenceId = e.id
                             ocrText = "Procesando OCR..."
                             vm.run {
@@ -908,16 +972,16 @@ fun EvidencesScreen(vm: AppViewModel) {
                         }) { Text("Reconocer texto (OCR)") }
                     }
                     if (ocrEvidenceId == e.id) {
-                        OutlinedTextField(
+                        TcTextField(
                             value = ocrText,
                             onValueChange = { ocrText = it },
-                            label = { Text("Texto OCR — revisar manualmente") },
+                            label = "Texto OCR — revisar manualmente",
                             modifier = Modifier.fillMaxWidth(),
                             minLines = 3,
                         )
                         Text("El OCR solo propone texto. No modifica el monto, la fecha ni confirma el movimiento.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            style = TcType.Label01,
+                            color = TcColor.TextSecondary)
                         // D12/ADR-012: sugerencias estructuradas editables;
                         // nunca se aplican solas al movimiento.
                         val parsed = remember(ocrText) {
@@ -925,7 +989,7 @@ fun EvidencesScreen(vm: AppViewModel) {
                         }
                         if (!parsed.isEmpty) {
                             Text("Sugerencias detectadas (editables, no aplicadas):",
-                                style = MaterialTheme.typography.labelMedium)
+                                style = TcType.Label01)
                             var sugAmount by remember(ocrText) {
                                 mutableStateOf(parsed.amount?.toPlainString() ?: "")
                             }
@@ -938,17 +1002,17 @@ fun EvidencesScreen(vm: AppViewModel) {
                             var sugInst by remember(ocrText) {
                                 mutableStateOf(parsed.institution ?: "")
                             }
-                            OutlinedTextField(sugAmount, { sugAmount = it },
-                                label = { Text("Monto sugerido${parsed.currencyCode?.let { " ($it)" } ?: ""}") },
+                            TcTextField(sugAmount, { sugAmount = it },
+                                label = "Monto sugerido" + (parsed.currencyCode?.let { " ($it)" } ?: ""),
                                 modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            OutlinedTextField(sugDate, { sugDate = it },
-                                label = { Text("Fecha sugerida (AAAA-MM-DD)") },
+                            TcTextField(sugDate, { sugDate = it },
+                                label = "Fecha sugerida (AAAA-MM-DD)",
                                 modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            OutlinedTextField(sugRef, { sugRef = it },
-                                label = { Text("Referencia sugerida") },
+                            TcTextField(sugRef, { sugRef = it },
+                                label = "Referencia sugerida",
                                 modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            OutlinedTextField(sugInst, { sugInst = it },
-                                label = { Text("Institución sugerida") },
+                            TcTextField(sugInst, { sugInst = it },
+                                label = "Institución sugerida",
                                 modifier = Modifier.fillMaxWidth(), singleLine = true)
                         }
                     }
@@ -958,22 +1022,22 @@ fun EvidencesScreen(vm: AppViewModel) {
                         }
                         bitmap?.let {
                             Image(it.asImageBitmap(), contentDescription = "Vista previa de evidencia",
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp))
+                                modifier = Modifier.fillMaxWidth().heightIn(max = TcSpacing.Space13 + TcSpacing.Space12 + TcSpacing.Space10))
                         } ?: Text("Archivo almacenado localmente. La vista previa de este tipo de archivo no está disponible.",
-                            style = MaterialTheme.typography.bodySmall)
+                            style = TcType.Label01)
                     }
                     if (me.can(Capability.VERIFICAR)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
                             if (e.reviewStatus == EvidenceReviewStatus.PRESENTADA) {
-                                TextButton(onClick = {
+                                TcTextButton(onClick = {
                                     vm.run { evUC.review(me, e.id, EvidenceReviewStatus.EN_REVISION, null) }
                                 }) { Text("Revisar") }
                             }
                             if (e.reviewStatus == EvidenceReviewStatus.EN_REVISION) {
-                                TextButton(onClick = {
+                                TcTextButton(onClick = {
                                     vm.run { evUC.review(me, e.id, EvidenceReviewStatus.VALIDA, null) }
                                 }) { Text("Válida") }
-                                TextButton(onClick = {
+                                TcTextButton(onClick = {
                                     vm.run { evUC.review(me, e.id, EvidenceReviewStatus.OBSERVADA, "Observada en revisión") }
                                 }) { Text("Observar") }
                             }

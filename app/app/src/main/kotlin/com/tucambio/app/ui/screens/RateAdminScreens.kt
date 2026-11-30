@@ -23,10 +23,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tucambio.app.domain.model.*
 import com.tucambio.app.ui.*
+import com.tucambio.app.ui.components.*
+import com.tucambio.app.ui.layout.*
+import com.tucambio.app.ui.theme.*
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
@@ -45,47 +47,42 @@ fun RatesScreen(vm: AppViewModel) {
     val selectedPair = pairs.firstOrNull { it.id == selectedPairId } ?: pairs.firstOrNull()
     LaunchedEffect(selectedPair?.id) { selectedPair?.let { vm.loadRates(it.id) } }
 
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text("Tasas", style = MaterialTheme.typography.headlineSmall) }
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()), verticalArrangement = Arrangement.spacedBy(TcSpacing.Space04)) {
+        item { Text("Tasas", style = TcType.HeadingCompact02) }
         item {
-            SectionCard("Par") {
+            TcSection(title = "Par") {
+                TcCard {
+
                 pairs.forEach { p ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    Row(Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space01),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically) {
-                        Text("${p.baseCurrencyCode} → ${p.quoteCurrencyCode}", style = MaterialTheme.typography.bodyLarge)
-                        if (p.enabled) Text("habilitado", style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary)
+                        Text("${p.baseCurrencyCode} → ${p.quoteCurrencyCode}", style = TcType.Body02)
+                        Text(
+                            if (p.enabled) "habilitado" else "deshabilitado",
+                            style = TcType.Label01,
+                            color = if (p.enabled) TcColor.PrimaryAction else TcColor.TextSecondary,
+                        )
                         RadioButton(selected = selectedPair?.id == p.id, onClick = { selectedPairId = p.id })
                     }
                 }
-            }
-        }
-        item {
-            SectionCard("Historial de tasas (${rates.size})") {
-                val now = System.currentTimeMillis()
-                rates.sortedByDescending { it.validFrom }.forEach { r ->
-                    val vigente = r.isValidAt(now)
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column {
-                            Text("Compra ${r.buy.toPlainString()} · Venta ${r.sell.toPlainString()}",
-                                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            Text(
-                                "${formatInstant(r.validFrom)} → ${r.validUntil?.let { formatInstant(it) } ?: "abierta"}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (vigente) StatusChip("ACTIVA", "Vigente")
-                    }
+            
                 }
-                if (rates.isEmpty()) Text("Sin tasas publicadas para este par", style = MaterialTheme.typography.bodySmall)
             }
         }
         item {
-            if (me.can(Capability.GESTIONAR_TASAS) && selectedPair != null) {
-                Button(onClick = { showPublish = true }, modifier = Modifier.fillMaxWidth()) {
+            TcSection(title = "Historial de tasas (${rates.size})") {
+                val now = System.currentTimeMillis()
+                val pairLabel = selectedPair?.let { "${it.baseCurrencyCode} → ${it.quoteCurrencyCode}" } ?: ""
+                rates.sortedByDescending { it.validFrom }.forEach { r ->
+                    TcRateCard(rate = r, pairLabel = pairLabel, vigente = r.isValidAt(now))
+                }
+                if (rates.isEmpty()) Text("Sin tasas publicadas para este par", style = TcType.Label01)
+            }
+        }
+        item {
+            if (me.can(Capability.GESTIONAR_TASAS) && selectedPair?.enabled == true) {
+                TcPrimaryButton(onClick = { showPublish = true }, modifier = Modifier.fillMaxWidth()) {
                     Text("Publicar nueva tasa")
                 }
             }
@@ -107,24 +104,25 @@ private fun PublishRateDialog(vm: AppViewModel, pair: CurrencyPair, onDismiss: (
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = TcColor.SuperficiePrimaria,
         title = { Text("Publicar tasa — ${pair.baseCurrencyCode}/${pair.quoteCurrencyCode}") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(buy, { buy = it }, label = { Text("Tasa compra (base→quote)") }, singleLine = true)
-                OutlinedTextField(sell, { sell = it }, label = { Text("Tasa venta (quote→base)") }, singleLine = true)
-                Text("Vigente desde: ${fmt.format(Date(validFrom))}", style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { validFrom -= 3_600_000L }) { Text("-1h") }
-                    TextButton(onClick = { validFrom = System.currentTimeMillis() }) { Text("Ahora") }
-                    TextButton(onClick = { validFrom += 3_600_000L }) { Text("+1h") }
+            Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                TcTextField(buy, { buy = it }, label = "Tasa compra (base→quote)", singleLine = true)
+                TcTextField(sell, { sell = it }, label = "Tasa venta (quote→base)", singleLine = true)
+                Text("Vigente desde: ${fmt.format(Date(validFrom))}", style = TcType.Label01)
+                Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                    TcTextButton(onClick = { validFrom -= 3_600_000L }) { Text("-1h") }
+                    TcTextButton(onClick = { validFrom = System.currentTimeMillis() }) { Text("Ahora") }
+                    TcTextButton(onClick = { validFrom += 3_600_000L }) { Text("+1h") }
                 }
                 Text("La publicación cierra la ventana abierta previa (historial inmutable).",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    style = TcType.Label01,
+                    color = TcColor.TextSecondary)
             }
         },
         confirmButton = {
-            TextButton(
+            TcTextButton(
                 enabled = buy.isNotBlank() && sell.isNotBlank(),
                 onClick = {
                     vm.run {
@@ -135,7 +133,7 @@ private fun PublishRateDialog(vm: AppViewModel, pair: CurrencyPair, onDismiss: (
                 },
             ) { Text("Publicar") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        dismissButton = { TcTextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
 }
 
@@ -146,7 +144,7 @@ fun AdminScreen(vm: AppViewModel) {
     val profile by vm.profile.collectAsStateWithLifecycle()
     val me = profile ?: return
     if (!me.can(Capability.ADMINISTRAR)) {
-        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().padding(TcSpacing.Space06), contentAlignment = Alignment.Center) {
             Text("Se requiere capacidad de administración")
         }
         return
@@ -155,13 +153,13 @@ fun AdminScreen(vm: AppViewModel) {
     var tab by remember { mutableStateOf(0) }
     val tabs = listOf("Monedas", "Pares", "Destinos", "Usuarios", "Organización", "Contrapartes", "Ajustes")
 
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text("Administración", style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(8.dp))
+    Column(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin())) {
+        Text("Administración", style = TcType.HeadingCompact02)
+        Spacer(Modifier.height(TcSpacing.Space03))
         TabRow(selectedTabIndex = tab) {
             tabs.forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) }) }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(TcSpacing.Space03))
         when (tab) {
             0 -> CurrenciesAdmin(vm)
             1 -> PairsAdmin(vm)
@@ -187,31 +185,31 @@ private fun UsersAdmin(vm: AppViewModel) {
     var pinTarget by remember { mutableStateOf<UserProfile?>(null) }
     var pinValue by remember { mutableStateOf("") }
 
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
         item {
-            Button(onClick = { showCreate = true }) { Text("Nuevo usuario") }
+            TcPrimaryButton(onClick = { showCreate = true }) { Text("Nuevo usuario") }
         }
         items(profiles, key = { it.id }) { p ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
+            TcCard(Modifier.fillMaxWidth()) {
+                Column(Modifier) {
                     Row(Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(p.displayName, style = MaterialTheme.typography.titleSmall)
+                            Text(p.displayName, style = TcType.Heading01)
                             Text("${p.role.label}${if (p.id == me.id) " (tú)" else ""}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                style = TcType.Label01,
+                                color = TcColor.TextSecondary)
                         }
                         Switch(
                             checked = p.active,
                             onCheckedChange = { vm.run { userUC.setActive(me, p.id, it) } },
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { pinTarget = p; pinValue = "" }) { Text("PIN") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                        TcTextButton(onClick = { pinTarget = p; pinValue = "" }) { Text("PIN") }
                         if (p.id != me.id) {
-                            TextButton(onClick = {
+                            TcTextButton(onClick = {
                                 vm.run { userUC.deleteProfile(me, p.id) }
                             }) { Text("Eliminar") }
                         }
@@ -224,46 +222,48 @@ private fun UsersAdmin(vm: AppViewModel) {
     if (showCreate) {
         AlertDialog(
             onDismissRequest = { showCreate = false },
+            containerColor = TcColor.SuperficiePrimaria,
             title = { Text("Nuevo usuario") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(newName, { newName = it },
-                        label = { Text("Nombre visible") }, singleLine = true)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                    TcTextField(newName, { newName = it },
+                        label = "Nombre visible", singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
                         Role.entries.forEach { r ->
-                            FilterChip(selected = newRole == r, onClick = { newRole = r },
-                                label = { Text(r.label) })
+                            TcFilterChip(selected = newRole == r, onClick = { newRole = r },
+                                label = r.label)
                         }
                     }
-                    OutlinedTextField(newPin, { newPin = it.filter(Char::isDigit).take(8) },
-                        label = { Text("PIN (mín. 4)") }, singleLine = true)
+                    TcTextField(newPin, { newPin = it.filter(Char::isDigit).take(8) },
+                        label = "PIN (mín. 4)", singleLine = true)
                 }
             },
             confirmButton = {
-                TextButton(enabled = newName.isNotBlank() && newPin.length >= 4, onClick = {
+                TcTextButton(enabled = newName.isNotBlank() && newPin.length >= 4, onClick = {
                     vm.run { userUC.createProfile(me, newName, newRole, newPin) }
                     showCreate = false; newName = ""; newPin = ""
                 }) { Text("Crear") }
             },
-            dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { showCreate = false }) { Text("Cancelar") } },
         )
     }
 
     pinTarget?.let { p ->
         AlertDialog(
             onDismissRequest = { pinTarget = null },
+            containerColor = TcColor.SuperficiePrimaria,
             title = { Text("Cambiar PIN de ${p.displayName}") },
             text = {
-                OutlinedTextField(pinValue, { pinValue = it.filter(Char::isDigit).take(8) },
-                    label = { Text("Nuevo PIN (mín. 4)") }, singleLine = true)
+                TcTextField(pinValue, { pinValue = it.filter(Char::isDigit).take(8) },
+                    label = "Nuevo PIN (mín. 4)", singleLine = true)
             },
             confirmButton = {
-                TextButton(enabled = pinValue.length >= 4, onClick = {
+                TcTextButton(enabled = pinValue.length >= 4, onClick = {
                     vm.run { userUC.setPin(me, p.id, pinValue) }
                     pinTarget = null
                 }) { Text("Guardar") }
             },
-            dismissButton = { TextButton(onClick = { pinTarget = null }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { pinTarget = null }) { Text("Cancelar") } },
         )
     }
 }
@@ -292,31 +292,37 @@ private fun OrganizationAdmin(vm: AppViewModel) {
 
     var showUnlink by remember { mutableStateOf(false) }
 
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
         item {
-            SectionCard("Identidad remota") {
+            TcSection(title = "Identidad remota") {
+                TcCard {
+
                 if (remoteUserId == null) {
                     Text("Este perfil no está vinculado a una identidad remota.",
-                        style = MaterialTheme.typography.bodyMedium)
+                        style = TcType.Body01)
                     Text(
                         if (vm.container.authPort.remoteAuthAvailable)
                             "Vincula tu cuenta Supabase desde Más → Identidad y acceso. " +
                                 "El vínculo requiere una sesión remota real."
                         else
                             "Supabase Auth no está configurado; el vínculo remoto no está disponible.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = TcType.Label01,
+                        color = TcColor.TextSecondary,
                     )
                 } else {
                     Text("Vinculado: $remoteUserId",
-                        style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = { showUnlink = true }) { Text("Desvincular") }
+                        style = TcType.Body01)
+                    TcTextButton(onClick = { showUnlink = true }) { Text("Desvincular") }
+                }
+            
                 }
             }
         }
 
         item {
-            SectionCard("Organización activa") {
+            TcSection(title = "Organización activa") {
+                TcCard {
+
                 val a = access
                 Text(
                     when (a) {
@@ -335,49 +341,55 @@ private fun OrganizationAdmin(vm: AppViewModel) {
                             "Organización ${a.organization.status.label.lowercase()}"
                         null -> "Resolviendo…"
                     },
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = TcType.Body01,
                 )
                 if (activeOrgId != null) {
-                    TextButton(onClick = {
+                    TcTextButton(onClick = {
                         vm.run { orgUC.selectActiveOrganization(me, null) }
                     }) { Text("Quitar selección") }
+                }
+            
                 }
             }
         }
 
         item {
-            SectionCard("Membresías") {
+            TcSection(title = "Membresías") {
+                TcCard {
+
                 if (remoteUserId == null) {
                     Text("Vincula una identidad remota para ver membresías.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        style = TcType.Label01,
+                        color = TcColor.TextSecondary)
                 } else if (memberships.isEmpty()) {
                     Text("Sin membresías conocidas (la sincronización remota aún no está habilitada).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        style = TcType.Label01,
+                        color = TcColor.TextSecondary)
                 } else {
                     memberships.forEach { m ->
                         val org = orgs.firstOrNull { it.id == m.organizationId }
                         Row(
-                            Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space01),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(org?.name ?: m.organizationId,
-                                    style = MaterialTheme.typography.bodyLarge)
+                                    style = TcType.Body02)
                                 Text("Membresía: ${m.status.label} · Org: ${org?.status?.label ?: "?"}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    style = TcType.Label01,
+                                    color = TcColor.TextSecondary)
                             }
                             if (m.status == MembershipStatus.ACTIVE &&
                                 org?.status == OrganizationStatus.ACTIVE) {
-                                TextButton(onClick = {
+                                TcTextButton(onClick = {
                                     vm.run { orgUC.selectActiveOrganization(me, m.organizationId) }
                                 }) { Text(if (activeOrgId == m.organizationId) "Activa" else "Seleccionar") }
                             }
                         }
                     }
+                }
+            
                 }
             }
         }
@@ -386,15 +398,16 @@ private fun OrganizationAdmin(vm: AppViewModel) {
     if (showUnlink) {
         AlertDialog(
             onDismissRequest = { showUnlink = false },
+            containerColor = TcColor.SuperficiePrimaria,
             title = { Text("Desvincular identidad remota") },
             text = { Text("El perfil dejará de poder resolver membresías remotas. Los datos locales se conservan.") },
             confirmButton = {
-                TextButton(onClick = {
+                TcTextButton(onClick = {
                     vm.run { profilesRepo.unlinkRemoteIdentity(me.id) }
                     showUnlink = false
                 }) { Text("Desvincular") }
             },
-            dismissButton = { TextButton(onClick = { showUnlink = false }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { showUnlink = false }) { Text("Cancelar") } },
         )
     }
 }
@@ -410,38 +423,38 @@ private fun CounterpartiesAdmin(vm: AppViewModel) {
     var kind by remember { mutableStateOf(CounterpartyKind.SUCURSAL) }
     var parentId by remember { mutableStateOf<String?>(null) }
 
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
         item {
-            Button(onClick = {
+            TcPrimaryButton(onClick = {
                 name = ""; kind = CounterpartyKind.SUCURSAL; parentId = null
                 showCreate = true
             }) { Text("Nueva contraparte") }
             Text("Las contrapartes clasifican movimientos y derivan saldos informativos; nunca se editan a mano.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                style = TcType.Label01,
+                color = TcColor.TextSecondary)
         }
         items(counterparties, key = { it.id }) { cp ->
             val parent = counterparties.firstOrNull { it.id == cp.parentId }
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            TcCard(Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically) {
-                        Text(cp.name, style = MaterialTheme.typography.titleSmall)
+                        Text(cp.name, style = TcType.Heading01)
                         Switch(checked = cp.active, onCheckedChange = {
                             vm.run { counterpartyUC.setActive(me, cp.id, it) }
                         })
                     }
                     Text("${cp.kind.label}" +
                         (parent?.let { " · bajo ${it.name}" } ?: ""),
-                        style = MaterialTheme.typography.bodySmall)
+                        style = TcType.Label01)
                 }
             }
         }
         if (counterparties.isEmpty()) {
             item {
                 Text("Sin contrapartes. Crea sucursales, casas o socios para clasificar movimientos.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    style = TcType.Label01,
+                    color = TcColor.TextSecondary)
             }
         }
     }
@@ -449,30 +462,31 @@ private fun CounterpartiesAdmin(vm: AppViewModel) {
     if (showCreate) {
         AlertDialog(
             onDismissRequest = { showCreate = false },
+            containerColor = TcColor.SuperficiePrimaria,
             title = { Text("Nueva contraparte") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(name, { name = it },
-                        label = { Text("Nombre") }, singleLine = true,
+                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                    TcTextField(name, { name = it },
+                        label = "Nombre", singleLine = true,
                         modifier = Modifier.fillMaxWidth())
                     Text("Tipo")
                     CounterpartyKind.entries.forEach { k ->
-                        FilterChip(selected = kind == k, onClick = { kind = k },
-                            label = { Text(k.label) })
+                        TcFilterChip(selected = kind == k, onClick = { kind = k },
+                            label = k.label)
                     }
                     if (kind != CounterpartyKind.SUCURSAL && counterparties.any { it.kind == CounterpartyKind.SUCURSAL && it.active }) {
                         Text("Agrupar bajo sucursal (opcional)")
                         counterparties.filter { it.kind == CounterpartyKind.SUCURSAL && it.active }
                             .forEach { s ->
-                                FilterChip(selected = parentId == s.id,
+                                TcFilterChip(selected = parentId == s.id,
                                     onClick = { parentId = if (parentId == s.id) null else s.id },
-                                    label = { Text(s.name) })
+                                    label = s.name)
                             }
                     }
                 }
             },
             confirmButton = {
-                TextButton(
+                TcTextButton(
                     enabled = name.isNotBlank(),
                     onClick = {
                         vm.run {
@@ -491,7 +505,7 @@ private fun CounterpartiesAdmin(vm: AppViewModel) {
                     },
                 ) { Text("Crear") }
             },
-            dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { showCreate = false }) { Text("Cancelar") } },
         )
     }
 }
@@ -505,19 +519,19 @@ private fun CurrenciesAdmin(vm: AppViewModel) {
     var name by remember { mutableStateOf("") }
     var decimals by remember { mutableStateOf("2") }
 
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
         item {
-            Button(onClick = { showCreate = true }) { Text("Nueva moneda") }
+            TcPrimaryButton(onClick = { showCreate = true }) { Text("Nueva moneda") }
         }
         items(currencies, key = { it.code }) { c ->
-            Card(Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth().padding(12.dp),
+            TcCard(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("${c.code} — ${c.name}", style = MaterialTheme.typography.titleSmall)
+                        Text("${c.code} — ${c.name}", style = TcType.Heading01)
                         Text("${c.decimalPlaces} decimales · ${c.symbol}",
-                            style = MaterialTheme.typography.bodySmall)
+                            style = TcType.Label01)
                     }
                     Switch(
                         checked = c.enabled,
@@ -533,16 +547,17 @@ private fun CurrenciesAdmin(vm: AppViewModel) {
     if (showCreate) {
         AlertDialog(
             onDismissRequest = { showCreate = false },
+            containerColor = TcColor.SuperficiePrimaria,
             title = { Text("Nueva moneda") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(code, { code = it.uppercase().take(12) }, label = { Text("Código (ej. GBP)") }, singleLine = true)
-                    OutlinedTextField(name, { name = it }, label = { Text("Nombre") }, singleLine = true)
-                    OutlinedTextField(decimals, { decimals = it.filter { ch -> ch.isDigit() } }, label = { Text("Decimales") }, singleLine = true)
+                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                    TcTextField(code, { code = it.uppercase().take(12) }, label = "Código (ej. GBP)", singleLine = true)
+                    TcTextField(name, { name = it }, label = "Nombre", singleLine = true)
+                    TcTextField(decimals, { decimals = it.filter { ch -> ch.isDigit() } }, label = "Decimales", singleLine = true)
                 }
             },
             confirmButton = {
-                TextButton(
+                TcTextButton(
                     enabled = code.length >= 3 && name.isNotBlank() && decimals.toIntOrNull() != null,
                     onClick = {
                         vm.run {
@@ -552,7 +567,7 @@ private fun CurrenciesAdmin(vm: AppViewModel) {
                     },
                 ) { Text("Crear") }
             },
-            dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { showCreate = false }) { Text("Cancelar") } },
         )
     }
 }
@@ -571,24 +586,24 @@ private fun PairsAdmin(vm: AppViewModel) {
     var windowZone by remember { mutableStateOf(java.time.ZoneId.systemDefault().id) }
     val currencies by vm.currencies.collectAsStateWithLifecycle()
 
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Button(onClick = { showCreate = true }) { Text("Nuevo par") } }
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+        item { TcPrimaryButton(onClick = { showCreate = true }) { Text("Nuevo par") } }
         items(pairs, key = { it.id }) { p ->
             val cfg = configs.firstOrNull { it.pairId == p.id }
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
+            TcCard(Modifier.fillMaxWidth()) {
+                Column(Modifier) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically) {
-                        Text("${p.baseCurrencyCode} → ${p.quoteCurrencyCode}", style = MaterialTheme.typography.titleSmall)
+                        Text("${p.baseCurrencyCode} → ${p.quoteCurrencyCode}", style = TcType.Heading01)
                         Switch(checked = p.enabled, onCheckedChange = {
                             vm.run { catalogUC.setPairEnabled(me, p.id, it) }
                         })
                     }
                     cfg?.let {
                         Text("Compra ${if (it.buyEnabled) "on" else "off"} · Venta ${if (it.sellEnabled) "on" else "off"} · intervalo ${it.rateIntervalMinutes}min",
-                            style = MaterialTheme.typography.bodySmall)
+                            style = TcType.Label01)
                     }
-                    TextButton(onClick = {
+                    TcTextButton(onClick = {
                         val current = cfg ?: PairConfiguration(pairId = p.id)
                         windowPair = p
                         windowStart = current.depositWindowStartMinute?.let { formatMinuteOfDay(it) } ?: "09:00"
@@ -606,22 +621,23 @@ private fun PairsAdmin(vm: AppViewModel) {
         val zoneValid = runCatching { java.time.ZoneId.of(windowZone) }.isSuccess
         AlertDialog(
             onDismissRequest = { windowPair = null },
+            containerColor = TcColor.SuperficiePrimaria,
             title = { Text("Ventana de depósitos") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                     Text("Se valida la fecha/hora efectiva del movimiento. Sin ventana, el par no tiene restricción horaria.")
-                    OutlinedTextField(windowStart, { windowStart = it.take(5) }, label = { Text("Desde HH:mm") }, singleLine = true)
-                    OutlinedTextField(windowEnd, { windowEnd = it.take(5) }, label = { Text("Hasta HH:mm") }, singleLine = true)
-                    OutlinedTextField(windowZone, { windowZone = it }, label = { Text("Zona horaria IANA") }, singleLine = true)
+                    TcTextField(windowStart, { windowStart = it.take(5) }, label = "Desde HH:mm", singleLine = true)
+                    TcTextField(windowEnd, { windowEnd = it.take(5) }, label = "Hasta HH:mm", singleLine = true)
+                    TcTextField(windowZone, { windowZone = it }, label = "Zona horaria IANA", singleLine = true)
                     Text("Una hora final menor que la inicial indica una ventana que cruza medianoche.",
-                        style = MaterialTheme.typography.bodySmall)
+                        style = TcType.Label01)
                 }
             },
             confirmButton = {
-                TextButton(
+                TcTextButton(
                     enabled = startMinute != null && endMinute != null && zoneValid,
                     onClick = {
-                        val pair = windowPair ?: return@TextButton
+                        val pair = windowPair ?: return@TcTextButton
                         val current = configs.firstOrNull { it.pairId == pair.id } ?: PairConfiguration(pairId = pair.id)
                         vm.run {
                             catalogUC.updatePairConfiguration(me, current.copy(
@@ -636,7 +652,7 @@ private fun PairsAdmin(vm: AppViewModel) {
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = {
+                    TcTextButton(onClick = {
                         val pair = windowPair
                         if (pair != null) {
                             val current = configs.firstOrNull { it.pairId == pair.id } ?: PairConfiguration(pairId = pair.id)
@@ -650,7 +666,7 @@ private fun PairsAdmin(vm: AppViewModel) {
                         }
                         windowPair = null
                     }) { Text("Sin restricción") }
-                    TextButton(onClick = { windowPair = null }) { Text("Cancelar") }
+                    TcTextButton(onClick = { windowPair = null }) { Text("Cancelar") }
                 }
             },
         )
@@ -659,26 +675,27 @@ private fun PairsAdmin(vm: AppViewModel) {
     if (showCreate) {
         AlertDialog(
             onDismissRequest = { showCreate = false },
+            containerColor = TcColor.SuperficiePrimaria,
             title = { Text("Nuevo par") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                     currencies.filter { it.enabled }.forEach { c ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Base: ${c.code}")
-                            TextButton(onClick = { base = c.code }) { Text("elegir") }
+                            TcTextButton(onClick = { base = c.code }) { Text("elegir") }
                         }
                     }
                     currencies.filter { it.enabled }.forEach { c ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Quote: ${c.code}")
-                            TextButton(onClick = { quote = c.code }) { Text("elegir") }
+                            TcTextButton(onClick = { quote = c.code }) { Text("elegir") }
                         }
                     }
-                    Text("Base: $base · Quote: $quote", style = MaterialTheme.typography.bodySmall)
+                    Text("Base: $base · Quote: $quote", style = TcType.Label01)
                 }
             },
             confirmButton = {
-                TextButton(
+                TcTextButton(
                     enabled = base.isNotBlank() && quote.isNotBlank() && base != quote,
                     onClick = {
                         vm.run { catalogUC.createPair(me, base, quote) }
@@ -686,7 +703,7 @@ private fun PairsAdmin(vm: AppViewModel) {
                     },
                 ) { Text("Crear") }
             },
-            dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { showCreate = false }) { Text("Cancelar") } },
         )
     }
 }
@@ -743,19 +760,19 @@ private fun DestinationsAdmin(vm: AppViewModel) {
         showEditor = true
     }
 
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
         item {
-            Button(onClick = { openEditor(null) }) { Text("Nuevo destino") }
+            TcPrimaryButton(onClick = { openEditor(null) }) { Text("Nuevo destino") }
             Text("Los destinos se desactivan en lugar de borrarse para preservar snapshots históricos.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                style = TcType.Label01,
+                color = TcColor.TextSecondary)
         }
         items(destinations, key = { it.id }) { d ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            TcCard(Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically) {
-                        Text(d.label, style = MaterialTheme.typography.titleSmall)
+                        Text(d.label, style = TcType.Heading01)
                         Switch(checked = d.active, onCheckedChange = {
                             vm.run { destUC.setActive(me, d.id, it) }
                         })
@@ -763,12 +780,12 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                     Text("${d.direction.label} · ${d.institution} · ${d.currencyCode} · ${d.channelType.label}" +
                         (d.ownerId?.let { " · cliente" } ?: " · casa") +
                         if (d.thirdParty) " · cuenta de terceros" else "",
-                        style = MaterialTheme.typography.bodySmall)
-                    d.accountNumber?.let { Text("Cuenta: $it", style = MaterialTheme.typography.bodySmall) }
-                    d.walletAddress?.let { Text("Billetera: $it", style = MaterialTheme.typography.bodySmall) }
-                    d.qrPayload?.let { Text("QR: $it", style = MaterialTheme.typography.bodySmall) }
+                        style = TcType.Label01)
+                    d.accountNumber?.let { Text("Cuenta: $it", style = TcType.Label01) }
+                    d.walletAddress?.let { Text("Billetera: $it", style = TcType.Label01) }
+                    d.qrPayload?.let { Text("QR: $it", style = TcType.Label01) }
                     d.qrPayload?.takeIf { it.isNotBlank() }?.let { DestinationQrPreview(it) }
-                    TextButton(onClick = {
+                    TcTextButton(onClick = {
                         scope.launch {
                             val rateText = vm.rateSummaryForCurrency(d.currencyCode)
                             runCatching {
@@ -782,8 +799,8 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                             }.onFailure { vm.notify("No se pudo compartir: ${it.message}") }
                         }
                     }) { Text("Compartir tarjeta") }
-                    TextButton(onClick = { openEditor(d) }) { Text("Editar") }
-                    TextButton(onClick = {
+                    TcTextButton(onClick = { openEditor(d) }) { Text("Editar") }
+                    TcTextButton(onClick = {
                         vm.run { destUC.replaceWith(me, d.id) }
                     }) { Text("Rotar (cierra vigencia y crea sucesor)") }
                 }
@@ -794,11 +811,12 @@ private fun DestinationsAdmin(vm: AppViewModel) {
     if (showEditor) {
         AlertDialog(
             onDismissRequest = { showEditor = false },
+            containerColor = TcColor.SuperficiePrimaria,
             title = { Text(if (editing == null) "Nuevo destino" else "Editar destino") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(label, { label = it }, label = { Text("Etiqueta") }, singleLine = true)
-                    OutlinedTextField(institution, { institution = it }, label = { Text("Institución") }, singleLine = true)
+                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                    TcTextField(label, { label = it }, label = "Etiqueta", singleLine = true)
+                    TcTextField(institution, { institution = it }, label = "Institución", singleLine = true)
                     Text("Moneda")
                     currencies.filter { it.enabled }.forEach { curr ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -808,35 +826,35 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                     }
                     Text("Canal")
                     ChannelType.entries.forEach { type ->
-                        FilterChip(selected = channel == type, onClick = { channel = type }, label = { Text(type.label) })
+                        TcFilterChip(selected = channel == type, onClick = { channel = type }, label = type.label)
                     }
-                    OutlinedTextField(holder, { holder = it }, label = { Text("Titular (opcional)") }, singleLine = true)
-                    OutlinedTextField(account, { account = it }, label = { Text("Cuenta bancaria") }, singleLine = true)
-                    OutlinedTextField(wallet, { wallet = it }, label = { Text("Dirección de billetera") }, singleLine = true)
-                    OutlinedTextField(qr, { qr = it }, label = { Text("Payload QR") }, singleLine = true)
+                    TcTextField(holder, { holder = it }, label = "Titular (opcional)", singleLine = true)
+                    TcTextField(account, { account = it }, label = "Cuenta bancaria", singleLine = true)
+                    TcTextField(wallet, { wallet = it }, label = "Dirección de billetera", singleLine = true)
+                    TcTextField(qr, { qr = it }, label = "Payload QR", singleLine = true)
                     Text("Verificación")
                     VerificationMethod.entries.forEach { method ->
-                        FilterChip(selected = verification == method, onClick = { verification = method },
-                            label = { Text(method.label) })
+                        TcFilterChip(selected = verification == method, onClick = { verification = method },
+                            label = method.label)
                     }
                     Text("Sentido del canal")
                     DestinationDirection.entries.forEach { dir ->
-                        FilterChip(selected = direction == dir, onClick = { direction = dir },
-                            label = { Text(dir.label) })
+                        TcFilterChip(selected = direction == dir, onClick = { direction = dir },
+                            label = dir.label)
                     }
                     if (direction == DestinationDirection.PAGO) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = thirdParty, onCheckedChange = { thirdParty = it })
                             Text("Cuenta de terceros (exige autorización por operación)",
-                                style = MaterialTheme.typography.bodySmall)
+                                style = TcType.Label01)
                         }
                     }
-                    OutlinedTextField(validUntilRaw, { validUntilRaw = it.filter(Char::isDigit) },
-                        label = { Text("Vence (epoch ms, opcional)") }, singleLine = true)
+                    TcTextField(validUntilRaw, { validUntilRaw = it.filter(Char::isDigit) },
+                        label = "Vence (epoch ms, opcional)", singleLine = true)
                 }
             },
             confirmButton = {
-                TextButton(
+                TcTextButton(
                     enabled = label.isNotBlank() && institution.isNotBlank() &&
                         currencies.any { it.enabled && it.code == currency } &&
                         (validUntilRaw.isBlank() || (validUntilRaw.toLongOrNull() ?: 0L) > System.currentTimeMillis()),
@@ -872,7 +890,7 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                     },
                 ) { Text("Guardar") }
             },
-            dismissButton = { TextButton(onClick = { showEditor = false }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { showEditor = false }) { Text("Cancelar") } },
         )
     }
 }
@@ -896,7 +914,7 @@ private fun DestinationQrPreview(payload: String) {
         Image(
             bitmap = it.asImageBitmap(),
             contentDescription = "Código QR del destino",
-            modifier = Modifier.size(160.dp),
+            modifier = Modifier.size(TcSpacing.Space12 + TcSpacing.Space07),
         )
     }
 }
@@ -954,21 +972,23 @@ private fun SettingsAdmin(vm: AppViewModel) {
         mutableStateOf(settings.cajaClosingTimeMinutes?.let { "%02d:%02d".format(it / 60, it % 60) } ?: "")
     }
 
-    SectionCard("Parámetros") {
-        OutlinedTextField(hours, { hours = it.filter { c -> c.isDigit() } },
-            label = { Text("Expiración de operación (horas, vacío = sin expiración)") },
+    TcSection(title = "Parámetros") {
+                TcCard {
+
+        TcTextField(hours, { hours = it.filter { c -> c.isDigit() } },
+            label = "Expiración de operación (horas, vacío = sin expiración)",
             singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(closingTime, { closingTime = it.take(5) },
-            label = { Text("Cierre de caja HH:MM UTC (vacío = sin programar)") },
+        TcTextField(closingTime, { closingTime = it.take(5) },
+            label = "Cierre de caja HH:MM UTC (vacío = sin programar)",
             singleLine = true, modifier = Modifier.fillMaxWidth())
-        Text("Modo de redondeo:", style = MaterialTheme.typography.bodySmall)
+        Text("Modo de redondeo:", style = TcType.Label01)
         listOf("HALF_EVEN", "HALF_UP", "DOWN").forEach { mode ->
             Row {
                 RadioButton(selected = rounding == mode, onClick = { rounding = mode })
                 Text(mode)
             }
         }
-        Button(onClick = {
+        TcPrimaryButton(onClick = {
             vm.run {
                 catalogUC.updateSettings(me) {
                     it.copy(
@@ -990,7 +1010,9 @@ private fun SettingsAdmin(vm: AppViewModel) {
                 }
             }
         }) { Text("Guardar") }
-    }
+    
+                }
+            }
 }
 
 // ── Mis destinos de pago (cliente) ───────────────────────────────────
@@ -1034,40 +1056,42 @@ fun MyDestinationsScreen(vm: AppViewModel) {
         showEditor = true
     }
 
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()),
+        verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
         item {
-            Text("Mis destinos de pago", style = MaterialTheme.typography.headlineSmall)
+            Text("Mis destinos de pago", style = TcType.HeadingCompact02)
             Text("Cuentas donde la casa te deposita el dinero de tus operaciones.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(4.dp))
-            Button(onClick = { openEditor(null) }) { Text("Agregar destino de pago") }
+                style = TcType.Label01,
+                color = TcColor.TextSecondary)
+            Spacer(Modifier.height(TcSpacing.Space02))
+            TcPrimaryButton(onClick = { openEditor(null) }) { Text("Agregar destino de pago") }
         }
         if (mine.isEmpty()) {
             item {
                 Text("Aún no tienes destinos propios; puedes usar los de la casa.",
-                    style = MaterialTheme.typography.bodySmall)
+                    style = TcType.Label01)
             }
         }
         items(mine, key = { it.id }) { d ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            TcCard(Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically) {
                         Text(d.label + if (d.isDefault) " ★" else "",
-                            style = MaterialTheme.typography.titleSmall)
-                        StatusChip(if (d.active) "ACTIVO" else "INACTIVO",
-                            if (d.active) "Activo" else "Inactivo")
+                            style = TcType.Heading01)
+                        TcStatusChip(
+                            label = if (d.active) "Activo" else "Inactivo",
+                            color = if (d.active) TcColor.Success else TcColor.TextSecondary,
+                        )
                     }
                     Text("${d.institution} · ${d.currencyCode} · ${d.channelType.label}",
-                        style = MaterialTheme.typography.bodySmall)
-                    d.accountNumber?.let { Text("Cuenta: $it", style = MaterialTheme.typography.bodySmall) }
-                    d.walletAddress?.let { Text("Billetera: $it", style = MaterialTheme.typography.bodySmall) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { openEditor(d) }) { Text("Editar") }
+                        style = TcType.Label01)
+                    d.accountNumber?.let { Text("Cuenta: $it", style = TcType.Label01) }
+                    d.walletAddress?.let { Text("Billetera: $it", style = TcType.Label01) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                        TcTextButton(onClick = { openEditor(d) }) { Text("Editar") }
                         if (d.active) {
-                            TextButton(onClick = {
+                            TcTextButton(onClick = {
                                 vm.run { destUC.deactivateOwn(me, d.id) }
                             }) { Text("Desactivar") }
                         }
@@ -1080,12 +1104,13 @@ fun MyDestinationsScreen(vm: AppViewModel) {
     if (showEditor) {
         AlertDialog(
             onDismissRequest = { showEditor = false },
+            containerColor = TcColor.SuperficiePrimaria,
             title = { Text(if (editing == null) "Nuevo destino de pago" else "Editar destino") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(label, { label = it }, label = { Text("Etiqueta") }, singleLine = true)
-                    OutlinedTextField(institution, { institution = it },
-                        label = { Text("Tu banco o billetera") }, singleLine = true)
+                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                    TcTextField(label, { label = it }, label = "Etiqueta", singleLine = true)
+                    TcTextField(institution, { institution = it },
+                        label = "Tu banco o billetera", singleLine = true)
                     Text("Moneda")
                     currencies.filter { it.enabled }.forEach { c ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1095,13 +1120,13 @@ fun MyDestinationsScreen(vm: AppViewModel) {
                     }
                     Text("Canal")
                     ChannelType.entries.forEach { t ->
-                        FilterChip(selected = channel == t, onClick = { channel = t },
-                            label = { Text(t.label) })
+                        TcFilterChip(selected = channel == t, onClick = { channel = t },
+                            label = t.label)
                     }
-                    OutlinedTextField(holder, { holder = it }, label = { Text("Titular") }, singleLine = true)
-                    OutlinedTextField(account, { account = it }, label = { Text("Cuenta bancaria") }, singleLine = true)
-                    OutlinedTextField(wallet, { wallet = it }, label = { Text("Dirección de billetera") }, singleLine = true)
-                    OutlinedTextField(qr, { qr = it }, label = { Text("Payload QR") }, singleLine = true)
+                    TcTextField(holder, { holder = it }, label = "Titular", singleLine = true)
+                    TcTextField(account, { account = it }, label = "Cuenta bancaria", singleLine = true)
+                    TcTextField(wallet, { wallet = it }, label = "Dirección de billetera", singleLine = true)
+                    TcTextField(qr, { qr = it }, label = "Payload QR", singleLine = true)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = isDefault, onCheckedChange = { isDefault = it })
                         Text("Usar como destino predeterminado")
@@ -1109,7 +1134,7 @@ fun MyDestinationsScreen(vm: AppViewModel) {
                 }
             },
             confirmButton = {
-                TextButton(
+                TcTextButton(
                     enabled = label.isNotBlank() && institution.isNotBlank() &&
                         currencies.any { it.enabled && it.code == currency },
                     onClick = {
@@ -1139,7 +1164,7 @@ fun MyDestinationsScreen(vm: AppViewModel) {
                     },
                 ) { Text("Guardar") }
             },
-            dismissButton = { TextButton(onClick = { showEditor = false }) { Text("Cancelar") } },
+            dismissButton = { TcTextButton(onClick = { showEditor = false }) { Text("Cancelar") } },
         )
     }
 }
