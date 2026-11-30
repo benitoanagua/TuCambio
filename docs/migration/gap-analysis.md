@@ -163,7 +163,7 @@ Rutas abreviadas en este documento:
 | G-SYN-02 | Sincronización | RESUELTO Y VALIDADO (PR-31/ADR-020) | P2 | PR-31 | Entradas sin organización adoptadas solo para su perfil (o legado), nunca reasignadas; `SyncHardeningTest` (`entrada sin organizacion se adopta solo para su perfil`) |
 | G-SYN-03 | Sincronización | RESUELTO Y VALIDADO (PR-31/ADR-021) | P2 | PR-31 | Descarte en cascada transitivo con restauración; BLOCKED descartable; `SyncHardeningTest` (`descarte en cascada transitivo…`, `padre descartado no envia hijos…`) |
 | G-SYN-04 | Sincronización | RESUELTO Y VALIDADO (PR-31/ADR-022) | P2 | PR-31 | Payload reemplazado solo si nunca pudo llegar al servidor; ediciones post-envío rechazadas; `SyncHardeningTest` (`edicion antes del envio…`, `edicion tras sent…`, `edicion de movimiento declarado…`) |
-| G-SYN-05 | Sincronización | PARCIAL — decisión documentada (ADR-022/023/024/025/H5) | P3 | PR-31, PR-34, PR-35 | Limitaciones explícitas: sin pull, sin desasociación remota, servidor sin comandos de edición, estados de revisión de evidencia no viajan. Liquidación individual/lote con paridad (ADR-023/024) y evidencias con subida firmada + vínculo append-only (ADR-025); la exigencia local de evidencia mínima sigue sin ser verificable en servidor (la evidencia viaja `available`, su revisión no) |
+| G-SYN-05 | Sincronización | PARCIAL — decisión documentada (ADR-022/023/024/025/026/H5) | P3 | PR-31, PR-34..PR-37 | Pull acotado (ADR-026): catálogo, tasas y estados confirmados de entidades mapeadas; entidades remotas nuevas no se insertan (reads sin campos locales obligatorios). Sin desasociación remota ni edición servidor; estados de revisión de evidencia no viajan. Liquidación individual/lote (ADR-023/024) y evidencias (ADR-025) con paridad; la evidencia mínima sigue sin ser verificable en servidor |
 
 ### 5.2 Detalle
 
@@ -1278,7 +1278,7 @@ Rutas abreviadas en este documento:
 | Flujo origen | (transversal) |
 | Estado destino | PARCIAL — decisión documentada (ADR-022/023/024/H5) |
 | Evidencia origen | Alcance de sincronización por comandos |
-| Evidencia destino | Limitaciones explícitas: sin pull, sin sincronización de desasociación, estados de revisión de evidencia sin comando remoto, servidor sin comandos de edición; las ediciones post-envío divergen (servidor = autoridad). Liquidación individual/lote remotas con paridad (ADR-023/024) y evidencias con subida firmada + vínculo append-only (ADR-025, PR-36); la evidencia remota queda `available` pero su revisión no viaja, así que la regla local de evidencia mínima/incidencias abiertas sigue sin ser verificable en servidor |
+| Evidencia destino | Limitaciones explícitas: pull acotado (ADR-026), sin sincronización de desasociación, estados de revisión de evidencia sin comando remoto, servidor sin comandos de edición; las ediciones post-envío divergen (servidor = autoridad). Liquidación individual/lote remotas con paridad (ADR-023/024) y evidencias con subida firmada + vínculo append-only (ADR-025, PR-36); la evidencia remota queda `available` pero su revisión no viaja, así que la regla local de evidencia mínima/incidencias abiertas sigue sin ser verificable en servidor |
 | Comportamiento faltante | Pull, desasociación remota, evidencias remotas, edición remota |
 | Impacto | Divergencias locales↔remotas documentadas; no bloquea la operación offline |
 | Prioridad | P3 |
@@ -1429,7 +1429,7 @@ Limitaciones: el crédito 0,5 de PARCIAL es una convención; los pesos son juici
 | Cobertura sin ponderar (solo RESUELTO Y VALIDADO) | 89.5 % |
 | Cobertura de gaps de prioridad alta (P0/P1) | 97.2 % |
 
-Gaps no resueltos del corte: G-ARQ-01 y G-AUX-02 (implementados, pendientes de validación), G-IDP-03 (parcial: roles configurables), G-ARQ-05 (implementado, pendiente de validación contra backend real), G-MON-06 (decisión documentada en ADR-016), G-SYN-05 (PARCIAL: limitaciones H5 documentadas — sin pull, sin desasociación remota, estados de revisión de evidencia sin comando, servidor sin comandos de edición; liquidación individual/lote remotas ADR-023/024 y evidencias remotas ADR-025). **Esta cifra mide cobertura de la matriz de gaps con validación simulada, no "% de migración terminada" ni paridad funcional del origen.**
+Gaps no resueltos del corte: G-ARQ-01 y G-AUX-02 (implementados, pendientes de validación), G-IDP-03 (parcial: roles configurables), G-ARQ-05 (implementado, pendiente de validación contra backend real), G-MON-06 (decisión documentada en ADR-016), G-SYN-05 (PARCIAL: limitaciones H5 documentadas — pull acotado ADR-026, sin desasociación remota, estados de revisión de evidencia sin comando, servidor sin comandos de edición; liquidación individual/lote remotas ADR-023/024 y evidencias remotas ADR-025). **Esta cifra mide cobertura de la matriz de gaps con validación simulada, no "% de migración terminada" ni paridad funcional del origen.**
 
 ## 13. Revisión final
 

@@ -10,6 +10,8 @@ import com.tucambio.app.data.repository.*
 import com.tucambio.app.domain.model.*
 import com.tucambio.app.domain.repository.*
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -774,5 +776,163 @@ class SyncHardeningTest {
         assertNull(outbox.findByIdempotencyKey("sync-evidence-ev-seed-999"))
         // La evidencia seed no genera vínculos hacia destinos seed.
         assertNull(outbox.findByIdempotencyKey("sync-evlink-ev-seed-999-OPERATION-op-seed-001"))
+    }
+
+    // ── C4 / ADR-026: pull mínimo ───────────────────────────────────
+
+    private val pullJson = Json { ignoreUnknownKeys = true }
+
+    private fun syncPull() = SyncPull(
+        outbox, catalog, rates, operations, movements,
+        IncidenceRepositoryImpl(db.incidenceDao()),
+        audit,
+    ) { block -> db.withTransaction { block() } }
+
+    private fun remote(vararg items: String) = items.map {
+        pullJson.parseToJsonElement(it).jsonObject
+    }
+
+    @Test
+    fun `pull inserta catalogo ausente y mapea pares existentes`() = runTest {
+        authorizeContext(admin)
+        seedLocalData()
+        val catalogJson = pullJson.parseToJsonElement("""
+            {"currencies":[
+              {"code":"USD","name":"US Dollar","decimalPlaces":2,"status":"active"},
+              {"code":"ARS","name":"Peso argentino","decimalPlaces":2,"status":"active"}
+            ],
+            "pairs":[
+              {"id":"r-pair-usd-eur","base_currency_code":"USD","quote_currency_code":"EUR","status":"enabled","created_at":"2026-11-01T00:00:00Z"},
+              {"id":"r-pair-usd-ars","base_currency_code":"USD","quote_currency_code":"ARS","status":"enabled","created_at":"2026-11-01T00:00:00Z"}
+            ]}
+        """).jsonObject
+        val rateJson = remote("""
+            {"id":"r-rate-1","pair_id":"r-pair-usd-ars","base_currency_code":"USD",
+             "quote_currency_code":"ARS","buy_rate":"1000.50","sell_rate":"1010.00",
+             "valid_from":"2026-11-02T10:00:00Z","valid_until":null,
+             "created_at":"2026-11-02T10:00:00Z"}
+        """)
+        val report = syncPull().run(admin, orgId,
+            fetchCatalog = { catalogJson },
+            fetchCollection = { path ->
+                when (path) {
+                    "currency-rates" -> rateJson
+                    else -> emptyList()
+                }
+            })!!
+        assertEquals(1, report.currenciesAdded) // ARS
+        // USD ya existía; EUR existía en seedLocalData.
+        assertEquals(1, report.pairsAdded)     // USD-ARS nuevo
+        assertEquals(1, report.pairsMapped)    // USD-EUR → pair-eur-usd
+        assertEquals(1, report.ratesAdded)
+        // El par USD-EUR remoto quedó mapeado al par local existente.
+        assertEquals("pair-eur-usd",
+            outbox.localIdForRemote(SyncEntityTypes.PAIR, "r-pair-usd-eur", orgId))
+        // La tasa usa el id local del par USD-ARS (= uuid remoto).
+        assertNotNull(rates.ratesForPair("r-pair-usd-ars")
+            .firstOrNull { it.id == "r-rate-1" })
+    }
+
+    @Test
+    fun `pull reconcilia movimientos confirmados y reporta conflictos`() = runTest {
+        authorizeContext(admin)
+        seedLocalData()
+        val now = System.currentTimeMillis()
+        // mov-decl: DECLARADO local, CONFIRMED remoto → se aplica.
+        movements.upsertMovement(Movement(
+            id = "mov-decl", currencyCode = "USD", amount = Money.of("USD", "10.00"),
+            direction = MovementDirection.INGRESO, effectiveAt = now,
+            institution = null, reference = null, accountLabel = null,
+            operationId = null, operationRole = null,
+            status = MovementStatus.DECLARADO, verifiedAt = null, verifiedBy = null,
+            notes = null, createdBy = "u-socio", createdAt = now, idempotencyKey = "k-decl"))
+        // mov-nc: NO_CONFIRMADO local, CONFIRMED remoto → incidencia, sin overwrite.
+        movements.upsertMovement(Movement(
+            id = "mov-nc", currencyCode = "USD", amount = Money.of("USD", "20.00"),
+            direction = MovementDirection.INGRESO, effectiveAt = now,
+            institution = null, reference = null, accountLabel = null,
+            operationId = null, operationRole = null,
+            status = MovementStatus.NO_CONFIRMADO, verifiedAt = now, verifiedBy = "u-op",
+            notes = null, createdBy = "u-socio", createdAt = now, idempotencyKey = "k-nc"))
+        outbox.recordRemoteMapping(RemoteIdMapping(SyncEntityTypes.MOVEMENT, "mov-1", orgId, "r-mov-1"))
+        outbox.recordRemoteMapping(RemoteIdMapping(SyncEntityTypes.MOVEMENT, "mov-decl", orgId, "r-mov-decl"))
+        outbox.recordRemoteMapping(RemoteIdMapping(SyncEntityTypes.MOVEMENT, "mov-nc", orgId, "r-mov-nc"))
+        val movItems = remote(
+            """{"id":"r-mov-1","updated_at":"2026-11-03T00:00:00Z"}""",
+            """{"id":"r-mov-decl","updated_at":"2026-11-03T00:00:00Z"}""",
+            """{"id":"r-mov-nc","updated_at":"2026-11-03T00:00:00Z"}""",
+            """{"id":"r-mov-remote-only","updated_at":"2026-11-03T00:00:00Z"}""",
+        )
+        val report = syncPull().run(admin, orgId,
+            fetchCatalog = { pullJson.parseToJsonElement("""{"currencies":[],"pairs":[]}""").jsonObject },
+            fetchCollection = { path ->
+                when (path) {
+                    "movements?status=CONFIRMED" -> movItems
+                    else -> emptyList()
+                }
+            })!!
+        assertEquals(1, report.movementsSynced)   // mov-1 ya CONFIRMADO
+        assertEquals(1, report.movementsUpdated) // mov-decl → CONFIRMADO
+        assertEquals(1, report.conflicts)        // mov-nc → incidencia
+        assertEquals(1, report.remoteOnly)       // r-mov-remote-only sin mapa
+        assertEquals(MovementStatus.CONFIRMADO, movements.movement("mov-decl")!!.status)
+        assertEquals(MovementStatus.NO_CONFIRMADO, movements.movement("mov-nc")!!.status)
+        val inc = IncidenceRepositoryImpl(db.incidenceDao())
+            .openIncidencesFor("MOVEMENT", "mov-nc")
+        assertEquals(1, inc.size)
+        assertTrue(inc.first().description.contains("sync-pull:"))
+    }
+
+    @Test
+    fun `pull operación finalizada remota solo sincroniza si local ya finalizó`() = runTest {
+        authorizeContext(admin)
+        seedLocalData()
+        val now = System.currentTimeMillis()
+        // op-1 queda PENDIENTE local → conflicto si remoto FINALIZED.
+        // op-fin FINALIZADA local + mapeada → synced.
+        operations.upsertOperation(Operation(
+            id = "op-fin", type = CommercialType.COMPRA, pairId = "pair-usd-bob",
+            sourceCurrencyCode = "USD", targetCurrencyCode = "BOB",
+            requestedAmount = Money.of("USD", "10.00"),
+            estimatedTargetAmount = null, estimateRateId = null,
+            appliedRateId = null, appliedRateValue = null, appliedRateAt = null,
+            sourceMovementId = null, destinationMovementId = null,
+            destinationId = null, destinationSnapshot = null,
+            finalTargetAmount = null, status = OperationStatus.FINALIZADA,
+            ownerId = "u-socio", createdBy = "u-socio", createdAt = now, updatedAt = now,
+            expiresAt = null, cancelReason = null, rejectReason = null))
+        outbox.recordRemoteMapping(RemoteIdMapping(SyncEntityTypes.OPERATION, "op-1", orgId, "r-op-1"))
+        outbox.recordRemoteMapping(RemoteIdMapping(SyncEntityTypes.OPERATION, "op-fin", orgId, "r-op-fin"))
+        val opItems = remote(
+            """{"id":"r-op-1"}""",
+            """{"id":"r-op-fin"}""",
+            """{"id":"r-op-remote"}""",
+        )
+        val report = syncPull().run(admin, orgId,
+            fetchCatalog = { pullJson.parseToJsonElement("""{"currencies":[],"pairs":[]}""").jsonObject },
+            fetchCollection = { path ->
+                when (path) {
+                    "operations?status=FINALIZED" -> opItems
+                    else -> emptyList()
+                }
+            })!!
+        assertEquals(1, report.operationsSynced) // op-fin
+        assertEquals(1, report.conflicts)        // op-1 PENDIENTE vs FINALIZED
+        assertEquals(1, report.remoteOnly)       // r-op-remote
+        assertEquals(OperationStatus.PENDIENTE, operations.operation("op-1")!!.status)
+    }
+
+    @Test
+    fun `pull con coleccion fallida omite la seccion y reporta`() = runTest {
+        authorizeContext(admin)
+        seedLocalData()
+        val report = syncPull().run(admin, orgId,
+            fetchCatalog = { pullJson.parseToJsonElement("""{"currencies":[],"pairs":[]}""").jsonObject },
+            fetchCollection = { null })!!
+        assertEquals(listOf("currency-rates", "movements", "operations"), report.failedSections)
+        assertFalse(report.applied)
+        // Sin catálogo no hay pull: fetchCatalog null → run null.
+        assertNull(syncPull().run(admin, orgId,
+            fetchCatalog = { null }, fetchCollection = { emptyList() }))
     }
 }

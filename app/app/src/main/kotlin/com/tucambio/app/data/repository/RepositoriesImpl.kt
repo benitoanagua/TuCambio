@@ -222,6 +222,10 @@ class OutboxRepositoryImpl(
         dao.dependingOn("%\"$idempotencyKey\"%").map { it.toDomain() }
     override suspend fun remoteId(entityType: String, localId: String, organizationId: String) =
         remoteIdDao.find(entityType, localId, organizationId)?.remoteId
+    override suspend fun localIdForRemote(entityType: String, remoteId: String, organizationId: String) =
+        remoteIdDao.findByRemote(entityType, remoteId, organizationId)?.localId
+    override suspend fun recordRemoteMapping(mapping: RemoteIdMapping) =
+        remoteIdDao.upsert(mapping.toEntity())
 
     override suspend fun enqueue(entry: OutboxEntry): OutboxEntry {
         require(entry.idempotencyKey.isNotBlank()) { "El comando requiere clave de idempotencia" }

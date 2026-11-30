@@ -208,6 +208,13 @@ class AppContainer(context: Context) {
         evidenceRepository,
     )
 
+    /** ADR-026: pull mínimo de solo lectura (catálogo, tasas, estados confirmados). */
+    val syncPull = SyncPull(
+        outboxRepository, catalogRepository, rateRepository,
+        operationRepository, movementRepository,
+        incidenceRepository, auditRepository, txRunner,
+    )
+
     /** ADR-018: último DispatchReport para la pantalla de sincronización. */
     val syncStatusStore = SyncStatusStore(appContext)
 
@@ -228,7 +235,33 @@ class AppContainer(context: Context) {
     suspend fun commandSync(): com.tucambio.app.application.DispatchReport {
         val report = dispatchSync()
         syncStatusStore.save(report)
+        runPullSafely()
         return report
+    }
+
+    /**
+     * ADR-026: pull de solo lectura tras el despacho. Best-effort: sin
+     * gateway, sesión, perfil o contexto verificado simplemente no corre;
+     * un fallo de red en una colección se omite dentro de SyncPull.
+     */
+    private suspend fun runPullSafely() {
+        val gateway = supabaseSyncGateway ?: return
+        if (!gateway.configured || !authPort.remoteAuthAvailable) return
+        val profile = organizationUseCases.currentProfile() ?: return
+        val org = try {
+            organizationUseCases.requireSharedContext(profile)
+        } catch (e: RemoteAuthorizationUnavailableException) {
+            return
+        }
+        val token = authPort.currentAccessToken() ?: return
+        runCatching {
+            syncPull.run(
+                actor = profile,
+                organizationId = org.id,
+                fetchCatalog = { gateway.fetchCatalog(org.id, token) },
+                fetchCollection = { path -> gateway.fetchCollection(path, org.id, token) },
+            )
+        }
     }
 
     private suspend fun dispatchSync(): com.tucambio.app.application.DispatchReport {

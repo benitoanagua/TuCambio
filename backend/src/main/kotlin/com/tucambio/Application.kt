@@ -151,6 +151,31 @@ fun Application.module(
                         }
                     }
                 }
+                get("/api/v1/tenants/{tenantId}/catalog") {
+                    // C4/ADR-026: catálogo del tenant para el pull de la app.
+                    val tenantId = call.parameters["tenantId"]?.let {
+                        runCatching { UUID.fromString(it) }.getOrNull()
+                    }
+                    val actorId = runCatching {
+                        UUID.fromString(requireNotNull(call.principal<JWTPrincipal>()).payload.subject)
+                    }.getOrNull()
+                    if (tenantId == null) {
+                        call.respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_tenant_id"))
+                    } else if (actorId == null) {
+                        call.respond(HttpStatusCode.Unauthorized, ErrorResponse("invalid_actor"))
+                    } else if (financialReads == null) {
+                        call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_reads_not_configured"))
+                    } else {
+                        try {
+                            call.respond(financialReads.catalog(actorId, tenantId))
+                        } catch (e: SQLException) {
+                            when (e.sqlState) {
+                                "42501" -> call.respond(HttpStatusCode.Forbidden, ErrorResponse("financial_read_access_denied"))
+                                else -> call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_read_unavailable"))
+                            }
+                        }
+                    }
+                }
                 get("/api/v1/tenants/{tenantId}/events") {
                     call.executeFinancialEventRead(financialReads) { actor, tenant, entityType, entityId, size, offset ->
                         financialReads!!.events(actor, tenant, entityType, entityId, size, offset)

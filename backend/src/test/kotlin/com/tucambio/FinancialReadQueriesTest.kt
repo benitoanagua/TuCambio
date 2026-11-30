@@ -113,6 +113,13 @@ class FinancialReadQueriesTest {
             return response
         }
 
+        override fun queryCatalog(actorId: UUID, tenantId: UUID): JsonObject {
+            lastQuery = "catalog"
+            this.actorId = actorId
+            this.tenantId = tenantId
+            return response
+        }
+
         override fun queryOperations(actorId: UUID, tenantId: UUID, status: String?, pageSize: Int, offset: Int) =
             capture("operations", actorId, tenantId, status, pageSize, offset)
 

@@ -314,6 +314,8 @@ interface RemoteIdMapDao {
     suspend fun upsert(entity: RemoteIdMapEntity)
     @Query("SELECT * FROM remote_id_map WHERE entityType = :entityType AND localId = :localId AND organizationId = :organizationId")
     suspend fun find(entityType: String, localId: String, organizationId: String): RemoteIdMapEntity?
+    @Query("SELECT * FROM remote_id_map WHERE entityType = :entityType AND remoteId = :remoteId AND organizationId = :organizationId")
+    suspend fun findByRemote(entityType: String, remoteId: String, organizationId: String): RemoteIdMapEntity?
     @Query("SELECT COUNT(*) FROM remote_id_map")
     suspend fun count(): Int
 }

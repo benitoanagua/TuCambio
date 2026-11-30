@@ -240,6 +240,10 @@ interface OutboxRepository {
     suspend fun entriesDependingOn(idempotencyKey: String): List<OutboxEntry>
     /** Id remoto confirmado por el servidor para (entityType, localId, org); null si no existe. */
     suspend fun remoteId(entityType: String, localId: String, organizationId: String): String?
+    /** Id local registrado para (entityType, remoteId, org); null si no existe (ADR-026 pull). */
+    suspend fun localIdForRemote(entityType: String, remoteId: String, organizationId: String): String?
+    /** Persiste un mapeo local→remoto (usado por el pull, ADR-026). */
+    suspend fun recordRemoteMapping(mapping: RemoteIdMapping)
     /**
      * Encola un comando. Si la clave ya existe con distinto payload/tipo,
      * lanza IllegalArgumentException (nunca sobrescribe ni duplica).

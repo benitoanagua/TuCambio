@@ -12,6 +12,7 @@ import java.util.UUID
 import javax.sql.DataSource
 
 interface FinancialReadRepository : AutoCloseable {
+    fun queryCatalog(actorId: UUID, tenantId: UUID): JsonObject
     fun queryOperations(actorId: UUID, tenantId: UUID, status: String?, pageSize: Int, offset: Int): JsonObject
     fun queryMovements(actorId: UUID, tenantId: UUID, status: String?, pageSize: Int, offset: Int): JsonObject
     fun queryRates(actorId: UUID, tenantId: UUID, pairId: UUID?, pageSize: Int, offset: Int): JsonObject
@@ -22,6 +23,9 @@ interface FinancialReadRepository : AutoCloseable {
 class PostgresFinancialReadRepository private constructor(
     private val dataSource: DataSource
 ) : FinancialReadRepository {
+    override fun queryCatalog(actorId: UUID, tenantId: UUID): JsonObject =
+        executeCatalog(actorId, tenantId)
+
     override fun queryOperations(
         actorId: UUID, tenantId: UUID, status: String?, pageSize: Int, offset: Int
     ) = execute(
@@ -56,6 +60,20 @@ class PostgresFinancialReadRepository private constructor(
                     if (!result.next()) throw java.sql.SQLException("Financial event query returned no result")
                     return Json.parseToJsonElement(result.getString(1)) as? JsonObject
                         ?: throw java.sql.SQLException("Financial event query returned invalid JSON")
+                }
+            }
+        }
+    }
+
+    private fun executeCatalog(actorId: UUID, tenantId: UUID): JsonObject {
+        dataSource.connection.use { connection ->
+            connection.prepareStatement("select public.query_tenant_catalog(?, ?)").use { statement ->
+                statement.setObject(1, actorId)
+                statement.setObject(2, tenantId)
+                statement.executeQuery().use { result ->
+                    if (!result.next()) throw java.sql.SQLException("Catalog query returned no result")
+                    return Json.parseToJsonElement(result.getString(1)) as? JsonObject
+                        ?: throw java.sql.SQLException("Catalog query returned invalid JSON")
                 }
             }
         }
@@ -152,6 +170,9 @@ class PostgresFinancialReadRepository private constructor(
 }
 
 class FinancialReadService(private val repository: FinancialReadRepository) {
+    fun catalog(actorId: UUID, tenantId: UUID): JsonObject =
+        repository.queryCatalog(actorId, tenantId)
+
     fun operations(actorId: UUID, tenantId: UUID, status: String?, pageSize: Int, offset: Int): JsonObject {
         validate(status, pageSize, offset)
         return repository.queryOperations(actorId, tenantId, status, pageSize, offset)

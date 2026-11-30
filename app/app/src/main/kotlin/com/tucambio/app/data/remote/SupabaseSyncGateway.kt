@@ -150,6 +150,68 @@ class SupabaseSyncGateway(
         }
     }
 
+    /**
+     * ADR-026: GET del catálogo del tenant (`/catalog`). Devuelve null
+     * ante cualquier no-2xx o error de red — el pull es best-effort y
+     * nunca rompe el ciclo de sync.
+     */
+    suspend fun fetchCatalog(
+        organizationId: String,
+        accessToken: String,
+    ): JsonObject? = withContext(Dispatchers.IO) {
+        try {
+            val (status, body) = http(
+                method = "GET",
+                url = "${apiBaseUrl.trimEnd('/')}/api/v1/tenants/$organizationId/catalog",
+                bearer = accessToken, apikey = null, body = null,
+            )
+            if (status !in 200..299) return@withContext null
+            json.parseToJsonElement(body) as? JsonObject
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * ADR-026: GET paginado de una colección de lectura
+     * (`currency-rates`, `operations`, `movements`; `path` puede llevar
+     * query propia, p.ej. `operations?status=FINALIZED`). Recorre
+     * páginas de 100 hasta agotar `total` o `maxPages`. null = fallo.
+     */
+    suspend fun fetchCollection(
+        path: String,
+        organizationId: String,
+        accessToken: String,
+        maxPages: Int = 10,
+    ): List<JsonObject>? = withContext(Dispatchers.IO) {
+        val items = mutableListOf<JsonObject>()
+        var offset = 0
+        try {
+            repeat(maxPages) {
+                val sep = if (path.contains('?')) "&" else "?"
+                val url = "${apiBaseUrl.trimEnd('/')}/api/v1/tenants/$organizationId/" +
+                    "$path${sep}pageSize=100&offset=$offset"
+                val (status, body) = http(
+                    method = "GET", url = url, bearer = accessToken,
+                    apikey = null, body = null,
+                )
+                if (status !in 200..299) return@withContext null
+                val page = json.parseToJsonElement(body).jsonObject["items"]?.jsonArray
+                    ?: return@withContext items
+                page.mapNotNull { it as? JsonObject }.forEach { items += it }
+                val total = json.parseToJsonElement(body).jsonObject["total"]
+                    ?.jsonPrimitive?.content?.toIntOrNull()
+                offset += 100
+                if (page.size < 100 || (total != null && offset >= total)) {
+                    return@withContext items
+                }
+            }
+            items
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     /** PUT binario a la URL firmada de Storage (sin cabeceras de auth). */
     private fun httpBytes(
         method: String,
