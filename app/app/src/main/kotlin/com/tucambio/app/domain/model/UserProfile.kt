@@ -43,6 +43,8 @@ enum class Capability(val label: String) {
     GESTIONAR_TASAS("Gestionar tasas"),
     GESTIONAR_CONFIGURACION("Gestionar configuración"),
     ADMINISTRAR("Administrar"),
+    /** Lectura del estado de sincronización (ADR-018): ADMIN y OPERACIONES. */
+    VER_SINCRONIZACION("Ver sincronización"),
 }
 
 object RoleCapabilities {
@@ -50,6 +52,7 @@ object RoleCapabilities {
         Role.ADMIN to Capability.entries.toSet(),
         Role.OPERACIONES to setOf(
             Capability.OPERAR, Capability.VERIFICAR, Capability.LIQUIDAR,
+            Capability.VER_SINCRONIZACION,
         ),
         Role.TASAS to setOf(
             Capability.OPERAR, Capability.GESTIONAR_TASAS,

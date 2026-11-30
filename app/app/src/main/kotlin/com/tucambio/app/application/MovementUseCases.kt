@@ -275,8 +275,10 @@ class MovementUseCases(
         )
         txRunner {
             movements.upsertMovement(updated)
-            outbox?.record(actor, SyncPayloads.transitionMovement(
-                movementId, status, System.currentTimeMillis()))
+            // DECLARADO no tiene transición remota: transitionMovement
+            // devuelve null y no se encola comando (ADR-017).
+            SyncPayloads.transitionMovement(updated, status, System.currentTimeMillis())
+                ?.let { outbox?.record(actor, it) }
         }
         audit.audit("Movement", movementId, "MOVEMENT_${status.name}", actor, "prev=${movement.status.name}")
 

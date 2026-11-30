@@ -229,15 +229,36 @@ interface CounterpartyRepository {
  * transacción que el cambio local; el dispatcher los envía al backend.
  */
 interface OutboxRepository {
+    /** Entradas evaluables por el dispatcher: PENDING y BLOCKED, por createdAt. */
     suspend fun pending(): List<OutboxEntry>
     suspend fun pendingForOrganization(organizationId: String): List<OutboxEntry>
+    fun observeAll(): Flow<List<OutboxEntry>>
+    suspend fun all(): List<OutboxEntry>
+    suspend fun byId(id: String): OutboxEntry?
     suspend fun findByIdempotencyKey(key: String): OutboxEntry?
+    /** Entradas que declaran `idempotencyKey` como dependencia (ADR-017). */
+    suspend fun entriesDependingOn(idempotencyKey: String): List<OutboxEntry>
+    /** Id remoto confirmado por el servidor para (entityType, localId, org); null si no existe. */
+    suspend fun remoteId(entityType: String, localId: String, organizationId: String): String?
     /**
      * Encola un comando. Si la clave ya existe con distinto payload/tipo,
      * lanza IllegalArgumentException (nunca sobrescribe ni duplica).
      */
     suspend fun enqueue(entry: OutboxEntry): OutboxEntry
-    suspend fun markSent(id: String)
+    /**
+     * Marca SENT y, si el comando materializó un recurso y el servidor
+     * devolvió `resourceId`, persiste el mapeo local→remoto en la misma
+     * transacción (ADR-017). `remoteMapping` nulo = solo cambia el estado.
+     */
+    suspend fun markSent(id: String, remoteMapping: RemoteIdMapping? = null)
     suspend fun markRetry(id: String, attempts: Int, lastError: String?)
     suspend fun markFailed(id: String, lastError: String?)
+    /** Dependencia aún no satisfecha: no se reintenta como fallo, se reevalúa. */
+    suspend fun markBlocked(id: String, lastError: String?)
+    /** Descarte manual auditado: conserva la entrada y el cambio local. */
+    suspend fun markDiscarded(id: String, reason: String)
+    /** Reintento manual: vuelve a PENDING con attempts=0. */
+    suspend fun retry(id: String)
+    /** Devuelve a PENDING los hijos BLOCKED que dependen de la clave dada. */
+    suspend fun unblockDependents(idempotencyKey: String)
 }

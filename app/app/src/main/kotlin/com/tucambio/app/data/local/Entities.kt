@@ -424,4 +424,27 @@ data class OutboxEntryEntity(
     val lastError: String?,
     val createdAt: Long,
     val updatedAt: Long,
+    /** JSON array con las idempotencyKey de los comandos padre (ADR-017). */
+    val dependsOnKeys: String?,
+    /** Tipo de recurso que un create-* materializa (CURRENCY/PAIR/RATE/OPERATION/MOVEMENT). */
+    val resourceEntityType: String?,
+    /** Id local del recurso materializado por el comando. */
+    val resourceLocalId: String?,
+)
+
+/**
+ * Mapeo persistente id local → id remoto confirmado por el servidor
+ * (ADR-017). Aislado por organización; sobrevive reinicios.
+ */
+@Entity(
+    tableName = "remote_id_map",
+    primaryKeys = ["entityType", "localId", "organizationId"],
+    indices = [Index("organizationId")],
+)
+data class RemoteIdMapEntity(
+    val entityType: String,
+    val localId: String,
+    val organizationId: String,
+    val remoteId: String,
+    val createdAt: Long,
 )

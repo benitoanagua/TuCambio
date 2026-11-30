@@ -41,13 +41,13 @@ class CommandSyncTest {
     private var remoteVerified = true
     private var token: String? = "token"
     private val sent = mutableListOf<OutboxEntry>()
-    private var sendOutcome: SendOutcome = SendOutcome.Accepted
+    private var sendOutcome: SendOutcome = SendOutcome.Accepted()
 
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, TuCambioDatabase::class.java).build()
-        outbox = OutboxRepositoryImpl(db.outboxDao())
+        outbox = OutboxRepositoryImpl(db)
         orgRepo = OrganizationRepositoryImpl(context, db.organizationDao(),
             db.organizationMembershipDao(), db.organizationSettingsDao())
         profileRepo = ProfileRepositoryImpl(context, db.userProfileDao())
@@ -58,7 +58,7 @@ class CommandSyncTest {
         sent.clear()
         remoteVerified = true
         token = "token"
-        sendOutcome = SendOutcome.Accepted
+        sendOutcome = SendOutcome.Accepted()
     }
 
     @After
@@ -67,10 +67,10 @@ class CommandSyncTest {
     private fun entry(
         key: String = "sync-op-op-1",
         org: String? = orgId,
-        payload: String = """{"requestedAmount":"100"}""",
+        payload: String = """{"code":"USD","name":"US Dollar","decimalPlaces":2}""",
     ) = OutboxEntry(
-        id = "obx-$key", commandType = "create-operation",
-        endpoint = "operations", payloadJson = payload,
+        id = "obx-$key", commandType = "create-currency",
+        endpoint = "currencies", payloadJson = payload,
         idempotencyKey = key, organizationId = org,
         status = OutboxStatus.PENDING, attempts = 0, lastError = null,
         createdAt = 1L, updatedAt = 1L,

@@ -261,6 +261,32 @@ val MIGRATION_14_15 = object : Migration(14, 15) {
     }
 }
 
+/**
+ * Dependencias del outbox y mapeo de ids locales → remotos (ADR-017):
+ * `dependsOnKeys` (JSON array de idempotencyKey padre), referencia del
+ * recurso materializado por cada create-*, estados BLOCKED/DISCARDED
+ * (sin columna nueva: status es TEXT) y tabla `remote_id_map` aislada
+ * por organización.
+ */
+val MIGRATION_15_16 = object : Migration(15, 16) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE outbox_entries ADD COLUMN dependsOnKeys TEXT")
+        db.execSQL("ALTER TABLE outbox_entries ADD COLUMN resourceEntityType TEXT")
+        db.execSQL("ALTER TABLE outbox_entries ADD COLUMN resourceLocalId TEXT")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS remote_id_map (" +
+                "entityType TEXT NOT NULL, localId TEXT NOT NULL, " +
+                "organizationId TEXT NOT NULL, remoteId TEXT NOT NULL, " +
+                "createdAt INTEGER NOT NULL, " +
+                "PRIMARY KEY(entityType, localId, organizationId))"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS index_remote_id_map_organizationId " +
+                "ON remote_id_map(organizationId)"
+        )
+    }
+}
+
 @Database(
     entities = [
         CurrencyEntity::class,
@@ -286,8 +312,9 @@ val MIGRATION_14_15 = object : Migration(14, 15) {
         CounterpartyEntity::class,
         OrganizationSettingsEntity::class,
         OutboxEntryEntity::class,
+        RemoteIdMapEntity::class,
     ],
-    version = 15,
+    version = 16,
     exportSchema = true,
 )
 
@@ -314,4 +341,5 @@ abstract class TuCambioDatabase : RoomDatabase() {
     abstract fun counterpartyDao(): CounterpartyDao
     abstract fun organizationSettingsDao(): OrganizationSettingsDao
     abstract fun outboxDao(): OutboxDao
+    abstract fun remoteIdMapDao(): RemoteIdMapDao
 }

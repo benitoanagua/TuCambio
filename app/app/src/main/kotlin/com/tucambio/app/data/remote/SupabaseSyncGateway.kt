@@ -61,9 +61,19 @@ class SupabaseSyncGateway(
                 bearer = accessToken,
                 apikey = null,
                 body = entry.payloadJson,
+                idempotencyKey = entry.idempotencyKey,
             )
             when {
-                status in 200..299 -> SendOutcome.Accepted
+                status in 200..299 -> {
+                    // FinancialCommandResponse(resourceId, replayed, ...):
+                    // el resourceId alimenta remote_id_map (ADR-017), también
+                    // cuando la respuesta es un replay idempotente.
+                    val resourceId = runCatching {
+                        json.parseToJsonElement(body).jsonObject["resourceId"]
+                            ?.jsonPrimitive?.content
+                    }.getOrNull()
+                    SendOutcome.Accepted(resourceId)
+                }
                 status in 400..499 -> SendOutcome.Permanent("HTTP $status: ${body.take(300)}")
                 else -> SendOutcome.Transient("HTTP $status: ${body.take(300)}")
             }
@@ -172,6 +182,7 @@ class SupabaseSyncGateway(
         bearer: String,
         apikey: String?,
         body: String?,
+        idempotencyKey: String? = null,
     ): Pair<Int, String> {
         val connection = URL(url).openConnection() as HttpURLConnection
         connection.requestMethod = method
@@ -180,6 +191,7 @@ class SupabaseSyncGateway(
         connection.setRequestProperty("Accept", "application/json")
         connection.setRequestProperty("Authorization", "Bearer $bearer")
         apikey?.let { connection.setRequestProperty("apikey", it) }
+        idempotencyKey?.let { connection.setRequestProperty("Idempotency-Key", it) }
         if (body != null) {
             connection.setRequestProperty("Content-Type", "application/json")
             connection.doOutput = true

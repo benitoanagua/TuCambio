@@ -5,7 +5,9 @@ import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -63,6 +65,23 @@ object CommandSyncScheduler {
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             CommandSyncWorker.UNIQUE_WORK_NAME,
             ExistingPeriodicWorkPolicy.KEEP,
+            work,
+        )
+    }
+
+    /** "Sincronizar ahora" (ADR-018): un OneTimeWork con la misma red requerida. */
+    fun runNow(context: Context) {
+        val work = OneTimeWorkRequestBuilder<CommandSyncWorker>()
+            .setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .build(),
+            )
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "${CommandSyncWorker.UNIQUE_WORK_NAME}-now",
+            ExistingWorkPolicy.APPEND_OR_REPLACE,
             work,
         )
     }

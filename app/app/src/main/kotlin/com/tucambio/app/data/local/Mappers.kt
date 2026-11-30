@@ -1,6 +1,8 @@
 package com.tucambio.app.data.local
 
 import com.tucambio.app.domain.model.*
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import java.math.BigDecimal
 
 // ── Money helpers ────────────────────────────────────────────────────
@@ -430,11 +432,42 @@ fun Counterparty.toEntity() = CounterpartyEntity(
 
 // ── Outbox ───────────────────────────────────────────────────────────
 
+private fun encodeDependsOnKeys(keys: List<String>): String? =
+    if (keys.isEmpty()) null
+    else kotlinx.serialization.json.JsonArray(
+        keys.map { kotlinx.serialization.json.JsonPrimitive(it) },
+    ).toString()
+
+private fun decodeDependsOnKeys(raw: String?): List<String> {
+    if (raw.isNullOrBlank()) return emptyList()
+    return runCatching {
+        (kotlinx.serialization.json.Json.parseToJsonElement(raw)
+            as? kotlinx.serialization.json.JsonArray)
+            ?.mapNotNull { it.jsonPrimitive.contentOrNull }
+            ?: emptyList()
+    }.getOrDefault(emptyList())
+}
+
 fun OutboxEntryEntity.toDomain() = OutboxEntry(
     id, commandType, endpoint, payloadJson, idempotencyKey, organizationId,
     OutboxStatus.valueOf(status), attempts, lastError, createdAt, updatedAt,
+    dependsOnKeys = decodeDependsOnKeys(dependsOnKeys),
+    resourceEntityType = resourceEntityType,
+    resourceLocalId = resourceLocalId,
 )
 fun OutboxEntry.toEntity() = OutboxEntryEntity(
     id, commandType, endpoint, payloadJson, idempotencyKey, organizationId,
     status.name, attempts, lastError, createdAt, updatedAt,
+    dependsOnKeys = encodeDependsOnKeys(dependsOnKeys),
+    resourceEntityType = resourceEntityType,
+    resourceLocalId = resourceLocalId,
+)
+
+// ── Mapa de ids remotos (ADR-017) ────────────────────────────────────
+
+fun RemoteIdMapEntity.toDomain() = RemoteIdMapping(
+    entityType, localId, organizationId, remoteId,
+)
+fun RemoteIdMapping.toEntity(createdAt: Long = System.currentTimeMillis()) = RemoteIdMapEntity(
+    entityType, localId, organizationId, remoteId, createdAt,
 )

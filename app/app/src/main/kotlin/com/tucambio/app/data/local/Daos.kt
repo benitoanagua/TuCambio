@@ -268,17 +268,37 @@ interface OrganizationSettingsDao {
 
 @Dao
 interface OutboxDao {
-    @Query("SELECT * FROM outbox_entries WHERE status = 'PENDING' ORDER BY createdAt")
+    /** PENDING y BLOCKED son evaluables en cada despacho (ADR-017). */
+    @Query("SELECT * FROM outbox_entries WHERE status IN ('PENDING','BLOCKED') ORDER BY createdAt")
     suspend fun pending(): List<OutboxEntryEntity>
-    @Query("SELECT * FROM outbox_entries WHERE status = 'PENDING' AND organizationId = :orgId ORDER BY createdAt")
+    @Query("SELECT * FROM outbox_entries WHERE status IN ('PENDING','BLOCKED') AND organizationId = :orgId ORDER BY createdAt")
     suspend fun pendingForOrg(orgId: String): List<OutboxEntryEntity>
+    @Query("SELECT * FROM outbox_entries ORDER BY createdAt")
+    suspend fun all(): List<OutboxEntryEntity>
+    @Query("SELECT * FROM outbox_entries ORDER BY createdAt")
+    fun observeAll(): kotlinx.coroutines.flow.Flow<List<OutboxEntryEntity>>
     @Query("SELECT * FROM outbox_entries WHERE idempotencyKey = :key LIMIT 1")
     suspend fun byIdempotencyKey(key: String): OutboxEntryEntity?
     @Query("SELECT * FROM outbox_entries WHERE id = :id")
     suspend fun byId(id: String): OutboxEntryEntity?
+    /** Hijos que declaran la clave de idempotencia dada como dependencia (ADR-017). */
+    @Query("SELECT * FROM outbox_entries WHERE dependsOnKeys LIKE :pattern")
+    suspend fun dependingOn(pattern: String): List<OutboxEntryEntity>
     /** Solo inserción: el outbox es append-only; el estado se actualiza por update acotado. */
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: OutboxEntryEntity)
     @Query("UPDATE outbox_entries SET status = :status, attempts = :attempts, lastError = :lastError, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updateState(id: String, status: String, attempts: Int, lastError: String?, updatedAt: Long)
+}
+
+// ── Mapa de ids locales → remotos (ADR-017) ──────────────────────────
+
+@Dao
+interface RemoteIdMapDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: RemoteIdMapEntity)
+    @Query("SELECT * FROM remote_id_map WHERE entityType = :entityType AND localId = :localId AND organizationId = :organizationId")
+    suspend fun find(entityType: String, localId: String, organizationId: String): RemoteIdMapEntity?
+    @Query("SELECT COUNT(*) FROM remote_id_map")
+    suspend fun count(): Int
 }

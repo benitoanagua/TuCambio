@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "description": "Contrato de payloads de sincronización PR-31 (ADR-004/ADR-017). Cada comando válido debe deserializar en el Request DTO de backend/src/main/kotlin/com/tucambio/FinancialCommands.kt; los enums coinciden con los CHECK/guardas de las migraciones SQL. Los casos 'invalid' documentan payloads que el servidor rechaza y sirven de regresión negativa.",
+  "commands": [
+    {
+      "commandType": "create-currency",
+      "endpoint": "currencies",
+      "idempotencyKey": "sync-currency-USD",
+      "payload": { "code": "USD", "name": "Dólar estadounidense", "decimalPlaces": 2 }
+    },
+    {
+      "commandType": "create-currency-pair",
+      "endpoint": "currency-pairs",
+      "idempotencyKey": "sync-pair-aaaaaaaa-0000-4000-8000-000000000001",
+      "payload": { "baseCurrencyCode": "USD", "quoteCurrencyCode": "BOB" }
+    },
+    {
+      "commandType": "create-currency-rate",
+      "endpoint": "currency-rates",
+      "idempotencyKey": "sync-rate-dddddddd-0000-4000-8000-000000000004",
+      "payload": {
+        "pairId": "aaaaaaaa-0000-4000-8000-000000000001",
+        "buyRate": "6.91",
+        "sellRate": "6.96",
+        "validFrom": "2026-11-30T12:00:00Z",
+        "validUntil": "2026-12-31T00:00:00Z"
+      }
+    },
+    {
+      "commandType": "create-operation",
+      "endpoint": "operations",
+      "idempotencyKey": "sync-op-bbbbbbbb-0000-4000-8000-000000000002",
+      "payload": {
+        "pairId": "aaaaaaaa-0000-4000-8000-000000000001",
+        "sourceCurrencyCode": "USD",
+        "targetCurrencyCode": "BOB",
+        "requestedAmount": "100.00"
+      }
+    },
+    {
+      "commandType": "create-movement",
+      "endpoint": "movements",
+      "idempotencyKey": "sync-mov-cccccccc-0000-4000-8000-000000000003",
+      "payload": {
+        "currencyCode": "USD",
+        "amount": "50.00",
+        "effectiveAt": "2026-11-30T10:00:00Z",
+        "externalReference": "REF-100",
+        "description": "Depósito ventanilla"
+      }
+    },
+    {
+      "commandType": "associate-movement",
+      "endpoint": "movement-associations",
+      "idempotencyKey": "sync-assoc-cccccccc-0000-4000-8000-000000000003-bbbbbbbb-0000-4000-8000-000000000002-ORIGIN",
+      "payload": {
+        "operationId": "bbbbbbbb-0000-4000-8000-000000000002",
+        "movementId": "cccccccc-0000-4000-8000-000000000003",
+        "movementRole": "ORIGIN"
+      }
+    },
+    {
+      "commandType": "transition-movement",
+      "endpoint": "movements/cccccccc-0000-4000-8000-000000000003/transitions",
+      "idempotencyKey": "sync-trans-cccccccc-0000-4000-8000-000000000003-CONFIRMED-1",
+      "payload": { "targetStatus": "CONFIRMED" }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "movement-role-en-espanol",
+      "reason": "movement_role debe ser ORIGIN|DESTINATION (CHECK operation_movements_role); ORIGEN es el enum local y se rechaza",
+      "commandType": "associate-movement",
+      "payload": {
+        "operationId": "bbbbbbbb-0000-4000-8000-000000000002",
+        "movementId": "cccccccc-0000-4000-8000-000000000003",
+        "movementRole": "ORIGEN"
+      }
+    },
+    {
+      "name": "pair-id-no-uuid",
+      "reason": "pairId debe ser UUID del servidor; el id local 'pair-usd-bob' se traduce vía remote_id_map antes de enviar",
+      "commandType": "create-currency-rate",
+      "payload": {
+        "pairId": "pair-usd-bob",
+        "buyRate": "6.91",
+        "sellRate": "6.96",
+        "validFrom": "2026-11-30T12:00:00Z"
+      }
+    },
+    {
+      "name": "target-status-en-espanol",
+      "reason": "target_status debe ser IN_VERIFICATION|CONFIRMED|NOT_CONFIRMED; CONFIRMADO es el enum local y se rechaza",
+      "commandType": "transition-movement",
+      "payload": { "targetStatus": "CONFIRMADO" }
+    },
+    {
+      "name": "monto-no-decimal",
+      "reason": "los montos son strings decimales parseables por BigDecimal; '100,00' se rechaza como invalid_decimal",
+      "commandType": "create-operation",
+      "payload": {
+        "pairId": "aaaaaaaa-0000-4000-8000-000000000001",
+        "sourceCurrencyCode": "USD",
+        "targetCurrencyCode": "BOB",
+        "requestedAmount": "100,00"
+      }
+    }
+  ]
+}

@@ -42,7 +42,7 @@ class CatalogUseCases(
         txRunner {
             catalog.upsertPair(pair)
             catalog.upsertPairConfiguration(PairConfiguration(pairId = pair.id))
-            outbox?.record(actor, SyncPayloads.createCurrencyPair(pair.baseCurrencyCode, pair.quoteCurrencyCode))
+            outbox?.record(actor, SyncPayloads.createCurrencyPair(pair))
         }
     }
 

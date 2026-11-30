@@ -1,5 +1,6 @@
 package com.tucambio.app.data.repository
 
+import androidx.room.withTransaction
 import com.tucambio.app.data.local.*
 import com.tucambio.app.domain.model.*
 import com.tucambio.app.domain.repository.*
@@ -202,12 +203,25 @@ class CounterpartyRepositoryImpl(private val dao: CounterpartyDao) : Counterpart
         dao.upsert(counterparty.toEntity())
 }
 
-class OutboxRepositoryImpl(private val dao: OutboxDao) : OutboxRepository {
+class OutboxRepositoryImpl(
+    private val db: TuCambioDatabase,
+) : OutboxRepository {
+    private val dao get() = db.outboxDao()
+    private val remoteIdDao get() = db.remoteIdMapDao()
+
     override suspend fun pending() = dao.pending().map { it.toDomain() }
     override suspend fun pendingForOrganization(organizationId: String) =
         dao.pendingForOrg(organizationId).map { it.toDomain() }
+    override fun observeAll(): Flow<List<OutboxEntry>> =
+        dao.observeAll().map { l -> l.map { it.toDomain() } }
+    override suspend fun all() = dao.all().map { it.toDomain() }
+    override suspend fun byId(id: String) = dao.byId(id)?.toDomain()
     override suspend fun findByIdempotencyKey(key: String) =
         dao.byIdempotencyKey(key)?.toDomain()
+    override suspend fun entriesDependingOn(idempotencyKey: String) =
+        dao.dependingOn("%\"$idempotencyKey\"%").map { it.toDomain() }
+    override suspend fun remoteId(entityType: String, localId: String, organizationId: String) =
+        remoteIdDao.find(entityType, localId, organizationId)?.remoteId
 
     override suspend fun enqueue(entry: OutboxEntry): OutboxEntry {
         require(entry.idempotencyKey.isNotBlank()) { "El comando requiere clave de idempotencia" }
@@ -224,13 +238,37 @@ class OutboxRepositoryImpl(private val dao: OutboxDao) : OutboxRepository {
         return entry
     }
 
-    override suspend fun markSent(id: String) =
-        dao.updateState(id, OutboxStatus.SENT.name,
-            dao.byId(id)?.attempts ?: 0, null, System.currentTimeMillis())
+    override suspend fun markSent(id: String, remoteMapping: RemoteIdMapping?) {
+        val entry = dao.byId(id) ?: return
+        db.withTransaction {
+            dao.updateState(id, OutboxStatus.SENT.name,
+                entry.attempts, null, System.currentTimeMillis())
+            if (remoteMapping != null) {
+                remoteIdDao.upsert(remoteMapping.toEntity())
+            }
+        }
+    }
 
     override suspend fun markRetry(id: String, attempts: Int, lastError: String?) =
         dao.updateState(id, OutboxStatus.PENDING.name, attempts, lastError?.take(500), System.currentTimeMillis())
 
     override suspend fun markFailed(id: String, lastError: String?) =
         dao.updateState(id, OutboxStatus.FAILED.name, Int.MAX_VALUE, lastError?.take(500), System.currentTimeMillis())
+
+    override suspend fun markBlocked(id: String, lastError: String?) =
+        dao.updateState(id, OutboxStatus.BLOCKED.name,
+            dao.byId(id)?.attempts ?: 0, lastError?.take(500), System.currentTimeMillis())
+
+    override suspend fun markDiscarded(id: String, reason: String) =
+        dao.updateState(id, OutboxStatus.DISCARDED.name,
+            Int.MAX_VALUE, reason.take(500), System.currentTimeMillis())
+
+    override suspend fun retry(id: String) =
+        dao.updateState(id, OutboxStatus.PENDING.name, 0, null, System.currentTimeMillis())
+
+    override suspend fun unblockDependents(idempotencyKey: String) {
+        entriesDependingOn(idempotencyKey)
+            .filter { it.status == OutboxStatus.BLOCKED }
+            .forEach { retry(it.id) }
+    }
 }
