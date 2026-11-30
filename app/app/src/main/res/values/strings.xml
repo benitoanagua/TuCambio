@@ -304,4 +304,17 @@
     <string name="pagos">Pagos</string>
     <string name="cierres">Cierres</string>
     <string name="arqueo">Arqueo</string>
+    <string name="hola_nombre">Hola, %1$s</string>
+    <string name="sin_tasa_vigente">No hay tasa vigente publicada.</string>
+    <string name="vigente_desde_hasta">Vigente desde %1$s · válida hasta %2$s</string>
+    <string name="vigencia_abierta">abierta</string>
+    <string name="mis_operaciones_recientes">Operaciones recientes</string>
+    <string name="sin_operaciones_recientes">Sin operaciones recientes.</string>
+    <string name="por_verificar">Por verificar</string>
+    <string name="pendientes">Pendientes</string>
+    <string name="pendientes_de_verificacion">Pendientes de revisión</string>
+    <string name="sin_pendientes">Sin pendientes.</string>
+    <string name="ir_a_operaciones">Ir a operaciones</string>
+    <string name="gestionar_tasas">Gestionar tasas</string>
+    <string name="finalizadas">Finalizadas</string>
 </resources>

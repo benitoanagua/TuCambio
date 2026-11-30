@@ -45,6 +45,11 @@ El origen tenía componentes acoplados a su modelo (`TransactionCard`, `Exchange
 | Componente objetivo | Responsabilidad | Modelo | Reemplaza |
 |---|---|---|---|
 | `TcEvidenceViewer` | Visualización de evidencia | `Evidence` | `EvidenceImages.kt` |
+| `TcExchangeRateCard` | Tarjeta de tasa Compra/Venta con dirección, vigencia y estado | `ExchangeRate` + `CurrencyPair` | `ExchangeRateCard` (Tu-Pago-App) |
+| `TcTransactionCard` | Tarjeta genérica monto + `TcStatusChip` + fila secundaria | — (presentacional) | `TransactionCard` (Tu-Pago-App) |
+| `TcTopBar` | Top bar global: título de ruta, badge de rol, campana con contador | — (presentacional) | `RoleAwareTopBar`/`TpBrandTopBar` (Tu-Pago-App) |
+
+`TcExchangeRateCard`, `TcTransactionCard` y `TcTopBar` se implementaron en la auditoría de paridad UI/UX (`docs/ui-ux-parity/`): reproducen los patrones visuales del origen sobre los tokens `Tc*`, sin acoplarse a los modelos de Tu-Pago-App.
 
 Nota Fase 5: `TcCashDifferenceIndicator` **no aplica** — TuCambio no modela arqueo físico (esperado vs. contado); `CajaClosing` es un snapshot de saldos del sistema, no una conciliación de caja registradora. Si el producto introduce esa conciliación, el componente se crea entonces.
 

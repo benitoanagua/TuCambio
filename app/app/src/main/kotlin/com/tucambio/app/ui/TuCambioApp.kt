@@ -10,18 +10,25 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
+import com.tucambio.app.R
 import com.tucambio.app.domain.model.UserProfile
+import com.tucambio.app.ui.components.TcTopBar
 import com.tucambio.app.ui.theme.TcTheme
 import com.tucambio.app.ui.screens.*
 import kotlinx.coroutines.launch
 
-private data class NavItem(@androidx.annotation.StringRes val label: Int, val route: String, val icon: ImageVector)
+private data class NavItem(
+    @param:androidx.annotation.StringRes val label: Int,
+    val route: String,
+    val icon: ImageVector,
+)
 
 private val navIcons = mapOf(
     "home" to Icons.Default.Home,
@@ -91,8 +98,28 @@ fun TuCambioApp(container: com.tucambio.app.di.AppContainer,
         val navItems = NavGraph.visibleBottomBar(me).map { route ->
             NavItem(NavGraph.labels.getValue(route), route, navIcons.getValue(route))
         }
+        // G-P0-01: top bar global con título de ruta, badge de rol y
+        // campana con contador de no leídas (paridad RoleAwareTopBar).
+        val notifications by vm.notificationsFlow.collectAsStateWithLifecycle()
+        val unreadNotifications = notifications.count { !it.read }
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
+            topBar = {
+                val backStack by navController.currentBackStackEntryAsState()
+                val currentRoute = backStack?.destination?.route
+                val titleRes = when {
+                    currentRoute != null && currentRoute in NavGraph.labels ->
+                        NavGraph.labels.getValue(currentRoute)
+                    currentRoute?.startsWith("operation") == true -> R.string.operaciones
+                    else -> R.string.inicio
+                }
+                TcTopBar(
+                    title = stringResource(titleRes),
+                    roleLabel = me.role.label,
+                    unreadNotifications = unreadNotifications,
+                    onNotifications = { navController.navigate("notifications") { launchSingleTop = true } },
+                )
+            },
             bottomBar = {
                 NavigationBar {
                     val backStack by navController.currentBackStackEntryAsState()
@@ -122,7 +149,7 @@ fun TuCambioApp(container: com.tucambio.app.di.AppContainer,
                 startDestination = "home",
                 modifier = Modifier.padding(padding),
             ) {
-                composable("home") { HomeScreen(vm) }
+                composable("home") { HomeScreen(vm, onNavigate = { navController.navigate(it) }, onOpenOperation = { navController.navigate("operation/$it") }) }
                 composable("operations") { GuardedDestination("operations", me, navController) { OperationsScreen(vm, onOpen = { navController.navigate("operation/$it") }, onCreate = { navController.navigate("operation/new") }) } }
                 composable("operation/new") { GuardedDestination("operation/new", me, navController) { OperationCreateScreen(vm, onDone = { navController.popBackStack() }) } }
                 composable(

@@ -187,6 +187,15 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
             "compra ${rate.buy.toPlainString()} · venta ${rate.sell.toPlainString()}"
     }
 
+    /** Tasas vigentes por par habilitado, para el Home por rol (paridad UX). */
+    suspend fun currentRatesByPair(): List<Pair<com.tucambio.app.domain.model.CurrencyPair,
+        com.tucambio.app.domain.model.ExchangeRate>> {
+        val now = System.currentTimeMillis()
+        return container.catalogRepository.pairs()
+            .filter { it.enabled }
+            .mapNotNull { p -> container.rateRepository.rateAt(p.id, now)?.let { p to it } }
+    }
+
     // ── Acciones ───────────────────────────────────────────────────────
     val catalogUC get() = container.catalogUseCases
     val rateUC get() = container.rateUseCases
