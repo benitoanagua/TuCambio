@@ -12,6 +12,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
 import com.tucambio.app.ui.SharedImage
 import com.tucambio.app.ui.TuCambioApp
+import com.tucambio.app.work.CommandSyncScheduler
 import com.tucambio.app.work.EvidenceCleanupScheduler
 import com.tucambio.app.work.OperationExpirationScheduler
 import com.tucambio.app.work.QuoteWidgetScheduler
@@ -54,6 +55,7 @@ class MainActivity : ComponentActivity() {
         OperationExpirationScheduler.schedule(this)
         EvidenceCleanupScheduler.schedule(this)
         QuoteWidgetScheduler.schedule(this)
+        CommandSyncScheduler.schedule(this)
         // La expiración también corre al abrir la app (G-OPS-02), sin esperar
         // al siguiente tick del trabajo periódico.
         lifecycleScope.launch { container.operationUseCases.expireStale() }

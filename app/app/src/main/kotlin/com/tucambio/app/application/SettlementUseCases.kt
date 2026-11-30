@@ -188,6 +188,32 @@ class SettlementUseCases(
         return payout
     }
 
+    /**
+     * Sugerencia de lote según la preferencia del actor (D09/ADR-010):
+     * - POR_DEPOSITO (defecto): solo la operación indicada.
+     * - DIARIA: todas las operaciones EN_LIQUIDACION del mismo dueño, del
+     *   mismo día civil local, misma moneda destino y mismo destino de pago.
+     * La sugerencia es una conveniencia editable; nunca cambia montos.
+     */
+    suspend fun suggestBatchFor(
+        actor: UserProfile,
+        operationId: String,
+        now: Long = System.currentTimeMillis(),
+    ): List<Operation> {
+        val anchor = operations.operation(operationId) ?: error("Operación inexistente")
+        if (actor.payoutPreference != PayoutPreference.DIARIA) return listOf(anchor)
+        val dayStart = now - (now % 86_400_000L)
+        val dayEnd = dayStart + 86_400_000L
+        return operations.operationsByStatus(setOf(OperationStatus.EN_LIQUIDACION))
+            .filter {
+                it.ownerId == anchor.ownerId &&
+                    it.targetCurrencyCode == anchor.targetCurrencyCode &&
+                    it.destinationId == anchor.destinationId &&
+                    it.createdAt in dayStart until dayEnd
+            }
+            .sortedBy { it.createdAt }
+    }
+
     // ── Lotes ─────────────────────────────────────────────────────────
 
     suspend fun createBatch(

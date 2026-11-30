@@ -53,6 +53,18 @@ data class Operation(
     /** Canal de depósito mostrado al cliente al crear la operación (G-CTA-02). */
     val depositDestinationId: String? = null,
     val depositDestinationSnapshot: String? = null,
+    /**
+     * Autorización de cuenta de terceros (D08/ADR-009): destino, declaración
+     * del titular y aprobación/rechazo de OPERACIONES. Por operación y por
+     * destino; cambiar de destino invalida la autorización.
+     */
+    val thirdPartyDestinationId: String? = null,
+    val thirdPartyDeclaredBy: String? = null,
+    val thirdPartyDeclaredAt: Long? = null,
+    val thirdPartyDeclaredReason: String? = null,
+    val thirdPartyApprovedBy: String? = null,
+    val thirdPartyApprovedAt: Long? = null,
+    val thirdPartyRejectionReason: String? = null,
 ) {
     init {
         require(sourceCurrencyCode != targetCurrencyCode) { "Origen y destino deben ser distintos" }

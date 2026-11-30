@@ -22,6 +22,7 @@ class OrganizationRepositoryImpl(
     private val context: Context,
     private val organizationDao: OrganizationDao,
     private val membershipDao: OrganizationMembershipDao,
+    private val settingsDao: OrganizationSettingsDao,
 ) : OrganizationRepository {
 
     private fun key(profileId: String) = stringPreferencesKey("active_org_$profileId")
@@ -56,5 +57,13 @@ class OrganizationRepositoryImpl(
             val k = key(profileId)
             if (organizationId == null) prefs.remove(k) else prefs[k] = organizationId
         }
+    }
+
+    override suspend fun operationTtlHours(organizationId: String): Long? =
+        settingsDao.byOrg(organizationId)?.operationTtlHours
+
+    override suspend fun setOperationTtlHours(organizationId: String, hours: Long?) {
+        require(hours == null || hours > 0) { "Las horas de expiración deben ser positivas" }
+        settingsDao.upsert(OrganizationSettingsEntity(organizationId, hours))
     }
 }

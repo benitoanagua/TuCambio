@@ -2,6 +2,7 @@ package com.tucambio.app.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.withTransaction
 import com.tucambio.app.BuildConfig
 import com.tucambio.app.application.*
 import com.tucambio.app.data.local.*
@@ -17,6 +18,9 @@ import com.tucambio.app.data.local.MIGRATION_9_10
 import com.tucambio.app.data.local.MIGRATION_10_11
 import com.tucambio.app.data.local.MIGRATION_11_12
 import com.tucambio.app.data.local.MIGRATION_12_13
+import com.tucambio.app.data.local.MIGRATION_13_14
+import com.tucambio.app.data.local.MIGRATION_14_15
+import com.tucambio.app.data.remote.SupabaseSyncGateway
 import com.tucambio.app.data.repository.*
 import com.tucambio.app.domain.repository.*
 import com.tucambio.app.domain.service.PaymentVerifierFactory
@@ -30,7 +34,7 @@ class AppContainer(context: Context) {
         context.applicationContext,
         TuCambioDatabase::class.java,
         "tucambio.db",
-    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
+    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
         .addCallback(AUDIT_IMMUTABILITY_CALLBACK)
         .build()
 
@@ -74,17 +78,29 @@ class AppContainer(context: Context) {
     /** D02: caché local de organizaciones/membresías + preferencia de org activa. */
     val organizationRepository: OrganizationRepository = OrganizationRepositoryImpl(
         context, database.organizationDao(), database.organizationMembershipDao(),
+        database.organizationSettingsDao(),
     )
+
+    /** ADR-007: catálogo de contrapartes (sucursales, casas, socios). */
+    val counterpartyRepository: CounterpartyRepository =
+        CounterpartyRepositoryImpl(database.counterpartyDao())
 
     /** G-AUX-04: registro local rotativo de errores. */
     val errorLog = com.tucambio.app.log.LocalErrorLog.forContext(appContext)
+
+    /** PR-31: outbox durable de comandos; el encolado ocurre en la misma transacción que el cambio local. */
+    val outboxRepository: OutboxRepository = OutboxRepositoryImpl(database.outboxDao())
+    private val txRunner: suspend (suspend () -> Unit) -> Unit = { block ->
+        database.withTransaction { block() }
+    }
+    val outboxRecorder = OutboxRecorder(outboxRepository, organizationRepository)
 
     /** PR-30: selección local de verificador; sin proveedores remotos ni confirmación automática. */
     val paymentVerifierFactory = PaymentVerifierFactory()
 
     // Use cases
-    val catalogUseCases = CatalogUseCases(catalogRepository, destinationRepository)
-    val rateUseCases = RateUseCases(rateRepository, catalogRepository, auditRepository, notificationRepository, operationRepository)
+    val catalogUseCases = CatalogUseCases(catalogRepository, destinationRepository, outboxRecorder, txRunner)
+    val rateUseCases = RateUseCases(rateRepository, catalogRepository, auditRepository, notificationRepository, operationRepository, outboxRecorder, txRunner)
     val operationNoteUseCases = OperationNoteUseCases(
         operationNoteRepository, operationRepository, auditRepository,
     )
@@ -92,10 +108,12 @@ class AppContainer(context: Context) {
         operationRepository, movementRepository, rateRepository, catalogRepository,
         destinationRepository, settlementRepository, incidenceRepository,
         auditRepository, notificationRepository, operationNoteUseCases,
+        organizationRepository, evidenceRepository, outboxRecorder, txRunner,
     )
     val movementUseCases = MovementUseCases(
         movementRepository, operationRepository, evidenceRepository, incidenceRepository,
         auditRepository, notificationRepository, operationUseCases,
+        counterpartyRepository, outboxRecorder, txRunner,
     )
     val evidenceUseCases = EvidenceUseCases(
         evidenceRepository, evidenceFileStore, operationRepository, movementRepository,
@@ -109,19 +127,74 @@ class AppContainer(context: Context) {
     )
     val cajaUseCases = CajaUseCases(
         movementRepository, cajaRepository, catalogRepository, auditRepository, notificationRepository,
-        operationRepository,
+        operationRepository, counterpartyRepository,
     )
+    val counterpartyUseCases = CounterpartyUseCases(counterpartyRepository, auditRepository)
     val incidenceUseCases = IncidenceUseCases(incidenceRepository, auditRepository)
     val userUseCases = UserUseCases(profileRepository, auditRepository)
 
     /**
-     * D02: contexto de organización. El verificador remoto es fail-closed
-     * (niega todo) hasta que exista el adaptador que consulte al servidor;
-     * ninguna operación compartida puede despacharse mientras tanto.
+     * D02: contexto de organización. Con gateway configurado el verificador
+     * consulta `my_tenant_memberships` en Supabase en cada despacho
+     * (fail-closed ante cualquier duda); sin configuración queda DenyAll.
      */
+    val supabaseSyncGateway: SupabaseSyncGateway? =
+        if (BuildConfig.SUPABASE_URL.isNotBlank() &&
+            BuildConfig.SUPABASE_ANON_KEY.isNotBlank() &&
+            BuildConfig.API_BASE_URL.isNotBlank()
+        ) SupabaseSyncGateway(
+            BuildConfig.SUPABASE_URL, BuildConfig.API_BASE_URL, BuildConfig.SUPABASE_ANON_KEY,
+        ) else null
+
     val organizationUseCases = OrganizationUseCases(
-        organizationRepository, profileRepository, DenyAllRemoteMembershipVerifier,
+        organizationRepository, profileRepository,
+        remoteVerifier = supabaseSyncGateway?.let { gateway ->
+            RemoteMembershipVerifier { remoteUserId, organizationId ->
+                val token = authPort.currentAccessToken() ?: return@RemoteMembershipVerifier false
+                val sessionUser = authPort.currentRemoteIdentity()?.userId
+                gateway.verifyMembership(remoteUserId, organizationId, token, sessionUser)
+            }
+        } ?: DenyAllRemoteMembershipVerifier,
     )
+
+    /** PR-31: dispatcher del outbox; fail-closed sin config, sesión o membresía. */
+    val commandDispatcher = CommandDispatcher(
+        outboxRepository,
+        organizationUseCases,
+        sender = RemoteCommandSender { entry, organizationId, token ->
+            val gateway = supabaseSyncGateway
+                ?: return@RemoteCommandSender SendOutcome.Transient("sync_not_configured")
+            gateway.sendCommand(entry, organizationId, token)
+        },
+        accessToken = { authPort.currentAccessToken() },
+        enabled = {
+            supabaseSyncGateway?.configured == true && authPort.remoteAuthAvailable
+        },
+    )
+
+    /**
+     * Punto de entrada del worker: refresca sesión y caché de membresías
+     * antes de despachar. Sin red/configuración devuelve un informe skipped
+     * sin tocar el outbox.
+     */
+    suspend fun commandSync(): com.tucambio.app.application.DispatchReport {
+        val gateway = supabaseSyncGateway ?: return commandDispatcher.dispatchPending()
+        // Refrescar la caché de membresías si hay sesión remota y perfil
+        // vinculado; el dispatcher exige requireSharedContext después.
+        val profile = organizationUseCases.currentProfile()
+        if (profile != null && authPort.remoteAuthAvailable) {
+            val remoteId = remoteIdForProfile(profile.id)
+            val token = authPort.currentAccessToken()
+                ?: authPort.refreshRemoteSession()?.let { authPort.currentAccessToken() }
+            if (remoteId != null && token != null) {
+                gateway.syncMembershipCache(remoteId, token, organizationRepository)
+            }
+        }
+        return commandDispatcher.dispatchPending()
+    }
+
+    private suspend fun remoteIdForProfile(profileId: String) =
+        profileRepository.remoteIdentityFor(profileId)
 
     /** Los datos ficticios solo se cargan en builds debug; release inicia vacío. */
     fun seed() {

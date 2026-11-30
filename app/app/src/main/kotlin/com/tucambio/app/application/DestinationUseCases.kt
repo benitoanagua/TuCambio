@@ -58,6 +58,7 @@ class DestinationUseCases(
         direction: DestinationDirection = DestinationDirection.PAGO,
         ownerId: String? = null,
         isDefault: Boolean = false,
+        thirdParty: Boolean = false,
     ): Destination {
         val isAdmin = actor.can(Capability.ADMINISTRAR)
         // Los canales de depósito son de la casa; los destinos de pago del
@@ -96,11 +97,12 @@ class DestinationUseCases(
             validUntil = validUntil,
             createdBy = actor.id,
             createdAt = System.currentTimeMillis(),
+            thirdParty = thirdParty && direction == DestinationDirection.PAGO,
         )
         if (isDefault) clearOtherDefaults(dest)
         destinations.upsertDestination(dest)
         audit.audit("Destination", dest.id, "DESTINATION_CREATED", actor,
-            "${dest.label} dir=${direction.name} owner=${effectiveOwner ?: "casa"}")
+            "${dest.label} dir=${direction.name} owner=${effectiveOwner ?: "casa"} thirdParty=$thirdParty")
         return dest
     }
 
@@ -183,6 +185,7 @@ class DestinationUseCases(
         validFrom: Long,
         validUntil: Long?,
         isDefault: Boolean? = null,
+        thirdParty: Boolean? = null,
     ): Destination {
         actor.require(Capability.ADMINISTRAR)
         val current = destinations.destination(id) ?: error("Destino inexistente")
@@ -201,6 +204,7 @@ class DestinationUseCases(
             isDefault = isDefault ?: current.isDefault,
             validFrom = validFrom,
             validUntil = validUntil,
+            thirdParty = thirdParty ?: current.thirdParty,
         )
         if (updated.isDefault) clearOtherDefaults(updated)
         destinations.upsertDestination(updated)

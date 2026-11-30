@@ -42,6 +42,11 @@ class IncidenceUseCases(
         if (target == IncidenceStatus.RESUELTA) {
             require(!resolution.isNullOrBlank()) { "La resolución requiere detalle" }
         }
+        // D07/ADR-008: las incidencias de pago/diferencia solo las resuelve
+        // OPERACIONES/ADMIN (VERIFICAR) con motivo auditado.
+        if (inc.type in OperationUseCases.PAYMENT_OR_DIFFERENCE_TYPES) {
+            actor.require(Capability.VERIFICAR)
+        }
         val updated = inc.copy(
             status = target,
             resolution = resolution?.takeIf { it.isNotBlank() } ?: inc.resolution,

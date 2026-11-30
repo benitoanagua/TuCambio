@@ -8,6 +8,7 @@ plugins {
 fun asBuildConfigString(value: String) = "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
 val supabaseUrl = providers.gradleProperty("SUPABASE_URL").orElse(providers.environmentVariable("SUPABASE_URL")).getOrElse("")
 val supabaseAnonKey = providers.gradleProperty("SUPABASE_ANON_KEY").orElse(providers.environmentVariable("SUPABASE_ANON_KEY")).getOrElse("")
+val apiBaseUrl = providers.gradleProperty("TUCAMBIO_API_URL").orElse(providers.environmentVariable("TUCAMBIO_API_URL")).getOrElse("")
 
 android {
     namespace = "com.tucambio.app"
@@ -22,6 +23,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SUPABASE_URL", asBuildConfigString(supabaseUrl))
         buildConfigField("String", "SUPABASE_ANON_KEY", asBuildConfigString(supabaseAnonKey))
+        buildConfigField("String", "API_BASE_URL", asBuildConfigString(apiBaseUrl))
     }
 
     buildTypes {

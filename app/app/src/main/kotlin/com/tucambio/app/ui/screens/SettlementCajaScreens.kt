@@ -273,7 +273,13 @@ fun CajaScreen(vm: AppViewModel) {
     val profile by vm.profile.collectAsStateWithLifecycle()
     val me = profile ?: return
     var balances by remember { mutableStateOf<Map<String, BigDecimal>>(emptyMap()) }
-    LaunchedEffect(Unit) { balances = vm.balances() }
+    var cpSummary by remember {
+        mutableStateOf<List<com.tucambio.app.domain.model.CounterpartySummary>>(emptyList())
+    }
+    LaunchedEffect(movements.size) {
+        balances = vm.balances()
+        cpSummary = vm.cajaUC.counterpartySummary()
+    }
 
     var showAdjustment by remember { mutableStateOf(false) }
     var showClose by remember { mutableStateOf(false) }
@@ -293,6 +299,29 @@ fun CajaScreen(vm: AppViewModel) {
                 if (balances.isEmpty()) Text("Sin movimientos confirmados", style = MaterialTheme.typography.bodySmall)
                 balances.forEach { (code, v) ->
                     KvRow(code, v.setScale(8, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString())
+                }
+            }
+        }
+        item {
+            // G-CAJ-01/04, PR-19/20: saldos informativos por contraparte y
+            // moneda, derivados de movimientos — nunca editables.
+            SectionCard("Saldos por contraparte") {
+                if (cpSummary.isEmpty()) {
+                    Text("Sin movimientos clasificados por contraparte",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                cpSummary.forEach { s ->
+                    val sign = if (s.balance.signum() >= 0) "a favor" else "en contra"
+                    Column(Modifier.padding(vertical = 2.dp)) {
+                        Text("${s.counterparty.name} · ${s.currencyCode}",
+                            style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            "Saldo $sign: ${s.balance.setScale(2, RoundingMode.HALF_EVEN)}" +
+                                " · pendiente ${s.pendingIn.subtract(s.pendingOut).setScale(2, RoundingMode.HALF_EVEN)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
@@ -889,6 +918,39 @@ fun EvidencesScreen(vm: AppViewModel) {
                         Text("El OCR solo propone texto. No modifica el monto, la fecha ni confirma el movimiento.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        // D12/ADR-012: sugerencias estructuradas editables;
+                        // nunca se aplican solas al movimiento.
+                        val parsed = remember(ocrText) {
+                            com.tucambio.app.domain.service.OcrSuggestions.parse(ocrText)
+                        }
+                        if (!parsed.isEmpty) {
+                            Text("Sugerencias detectadas (editables, no aplicadas):",
+                                style = MaterialTheme.typography.labelMedium)
+                            var sugAmount by remember(ocrText) {
+                                mutableStateOf(parsed.amount?.toPlainString() ?: "")
+                            }
+                            var sugDate by remember(ocrText) {
+                                mutableStateOf(parsed.dateIso ?: "")
+                            }
+                            var sugRef by remember(ocrText) {
+                                mutableStateOf(parsed.reference ?: "")
+                            }
+                            var sugInst by remember(ocrText) {
+                                mutableStateOf(parsed.institution ?: "")
+                            }
+                            OutlinedTextField(sugAmount, { sugAmount = it },
+                                label = { Text("Monto sugerido${parsed.currencyCode?.let { " ($it)" } ?: ""}") },
+                                modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            OutlinedTextField(sugDate, { sugDate = it },
+                                label = { Text("Fecha sugerida (AAAA-MM-DD)") },
+                                modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            OutlinedTextField(sugRef, { sugRef = it },
+                                label = { Text("Referencia sugerida") },
+                                modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            OutlinedTextField(sugInst, { sugInst = it },
+                                label = { Text("Institución sugerida") },
+                                modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        }
                     }
                     if (previewEvidenceId == e.id) {
                         val bitmap = remember(evidenceFile, e.id) {

@@ -192,3 +192,45 @@ class OperationNoteRepositoryImpl(private val dao: OperationNoteDao) : Operation
         dao.forOperation(operationId).map { it.toDomain() }
     override suspend fun addNote(note: OperationNote) = dao.insert(note.toEntity())
 }
+
+class CounterpartyRepositoryImpl(private val dao: CounterpartyDao) : CounterpartyRepository {
+    override fun observeCounterparties() =
+        dao.observeAll().map { l -> l.map { it.toDomain() } }
+    override suspend fun counterparties() = dao.all().map { it.toDomain() }
+    override suspend fun counterparty(id: String) = dao.byId(id)?.toDomain()
+    override suspend fun upsertCounterparty(counterparty: Counterparty) =
+        dao.upsert(counterparty.toEntity())
+}
+
+class OutboxRepositoryImpl(private val dao: OutboxDao) : OutboxRepository {
+    override suspend fun pending() = dao.pending().map { it.toDomain() }
+    override suspend fun pendingForOrganization(organizationId: String) =
+        dao.pendingForOrg(organizationId).map { it.toDomain() }
+    override suspend fun findByIdempotencyKey(key: String) =
+        dao.byIdempotencyKey(key)?.toDomain()
+
+    override suspend fun enqueue(entry: OutboxEntry): OutboxEntry {
+        require(entry.idempotencyKey.isNotBlank()) { "El comando requiere clave de idempotencia" }
+        dao.byIdempotencyKey(entry.idempotencyKey)?.let { existing ->
+            require(
+                existing.commandType == entry.commandType &&
+                    existing.endpoint == entry.endpoint &&
+                    existing.payloadJson == entry.payloadJson &&
+                    existing.organizationId == entry.organizationId
+            ) { "La clave de idempotencia ya fue utilizada con otro contenido" }
+            return existing.toDomain()
+        }
+        dao.insert(entry.toEntity())
+        return entry
+    }
+
+    override suspend fun markSent(id: String) =
+        dao.updateState(id, OutboxStatus.SENT.name,
+            dao.byId(id)?.attempts ?: 0, null, System.currentTimeMillis())
+
+    override suspend fun markRetry(id: String, attempts: Int, lastError: String?) =
+        dao.updateState(id, OutboxStatus.PENDING.name, attempts, lastError?.take(500), System.currentTimeMillis())
+
+    override suspend fun markFailed(id: String, lastError: String?) =
+        dao.updateState(id, OutboxStatus.FAILED.name, Int.MAX_VALUE, lastError?.take(500), System.currentTimeMillis())
+}

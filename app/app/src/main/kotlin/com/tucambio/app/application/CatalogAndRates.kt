@@ -12,6 +12,8 @@ import java.util.UUID
 class CatalogUseCases(
     private val catalog: CatalogRepository,
     private val destinations: DestinationRepository,
+    private val outbox: OutboxRecorder? = null,
+    private val txRunner: suspend (suspend () -> Unit) -> Unit = { it() },
 ) {
 
     fun currencies(): Flow<List<Currency>> = catalog.observeCurrencies()
@@ -23,7 +25,10 @@ class CatalogUseCases(
 
     suspend fun createCurrency(actor: UserProfile, currency: Currency) {
         actor.require(Capability.ADMINISTRAR)
-        catalog.upsertCurrency(currency)
+        txRunner {
+            catalog.upsertCurrency(currency)
+            outbox?.record(actor, SyncPayloads.createCurrency(currency))
+        }
     }
 
     suspend fun setCurrencyEnabled(actor: UserProfile, code: String, enabled: Boolean) {
@@ -34,8 +39,11 @@ class CatalogUseCases(
     suspend fun createPair(actor: UserProfile, base: String, quote: String) {
         actor.require(Capability.ADMINISTRAR)
         val pair = CurrencyPair.directed(Ids.newId("pair"), base, quote)
-        catalog.upsertPair(pair)
-        catalog.upsertPairConfiguration(PairConfiguration(pairId = pair.id))
+        txRunner {
+            catalog.upsertPair(pair)
+            catalog.upsertPairConfiguration(PairConfiguration(pairId = pair.id))
+            outbox?.record(actor, SyncPayloads.createCurrencyPair(pair.baseCurrencyCode, pair.quoteCurrencyCode))
+        }
     }
 
     /**
@@ -90,6 +98,8 @@ class RateUseCases(
     private val audit: AuditRepository,
     private val notifications: NotificationRepository,
     private val operations: OperationRepository,
+    private val outbox: OutboxRecorder? = null,
+    private val txRunner: suspend (suspend () -> Unit) -> Unit = { it() },
 ) {
 
     fun ratesForPair(pairId: String): Flow<List<ExchangeRate>> = rates.observeRates(pairId)
@@ -165,7 +175,10 @@ class RateUseCases(
             publishedAt = System.currentTimeMillis(),
             publishedBy = actor.id,
         )
-        rates.publishRate(rate, closeOpenWindows = isCurrent)
+        txRunner {
+            rates.publishRate(rate, closeOpenWindows = isCurrent)
+            outbox?.record(actor, SyncPayloads.createCurrencyRate(rate))
+        }
         audit.audit("ExchangeRate", rate.id, "RATE_PUBLISHED", actor, "pair=$pairId buy=$buy sell=$sell")
         notifications.notify("Tasa publicada", "Nueva tasa para el par $pairId")
         return rate

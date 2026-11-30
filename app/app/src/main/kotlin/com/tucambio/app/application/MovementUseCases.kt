@@ -23,6 +23,9 @@ class MovementUseCases(
     private val audit: AuditRepository,
     private val notifications: NotificationRepository,
     private val operationUseCases: OperationUseCases,
+    private val counterparties: CounterpartyRepository,
+    private val outbox: OutboxRecorder? = null,
+    private val txRunner: suspend (suspend () -> Unit) -> Unit = { it() },
 ) {
 
     fun observeMovements(): Flow<List<Movement>> = movements.observeMovements()
@@ -49,6 +52,7 @@ class MovementUseCases(
         idempotencyKey: String? = null,
         effectiveZoneId: String? = null,
         counterpartyName: String? = null,
+        counterpartyId: String? = null,
     ): Movement {
         actor.require(Capability.OPERAR)
         require(amount.isPositive()) { "El monto debe ser positivo" }
@@ -64,6 +68,12 @@ class MovementUseCases(
                 ?: throw IllegalArgumentException("Zona horaria IANA inválida: $id")
         }
 
+        if (counterpartyId != null) {
+            require(counterparties.counterparty(counterpartyId)?.active == true) {
+                "La contraparte seleccionada no existe o está inactiva"
+            }
+        }
+
         idempotencyKey?.let { key ->
             movements.findByIdempotencyKey(key)?.let { existing ->
                 require(
@@ -77,6 +87,7 @@ class MovementUseCases(
                         existing.accountLabel == accountLabel?.takeIf { it.isNotBlank() } &&
                         existing.notes == notes?.takeIf { it.isNotBlank() } &&
                         existing.counterpartyName == counterpartyName?.takeIf { it.isNotBlank() } &&
+                        existing.counterpartyId == counterpartyId &&
                         existing.createdBy == actor.id
                 ) {
                     "La clave de idempotencia ya fue utilizada con otro contenido"
@@ -106,8 +117,12 @@ class MovementUseCases(
             idempotencyKey = idempotencyKey,
             kind = MovementKind.EXTERNO,
             counterpartyName = counterpartyName?.takeIf { it.isNotBlank() },
+            counterpartyId = counterpartyId,
         )
-        movements.upsertMovement(movement)
+        txRunner {
+            movements.upsertMovement(movement)
+            outbox?.record(actor, SyncPayloads.createMovement(movement))
+        }
         audit.audit("Movement", movement.id, "MOVEMENT_REGISTERED", actor,
             "${direction.label} ${amount.toPlainString()} ${amount.currencyCode}")
         return movement
@@ -124,6 +139,7 @@ class MovementUseCases(
         effectiveAt: Long,
         effectiveZoneId: String? = null,
         counterpartyName: String? = null,
+        counterpartyId: String? = null,
     ): Movement {
         actor.require(Capability.OPERAR)
         val movement = movements.movement(movementId) ?: error("Movimiento inexistente")
@@ -139,9 +155,15 @@ class MovementUseCases(
             EffectiveInstant.zoneOrNull(id)?.id
                 ?: throw IllegalArgumentException("Zona horaria IANA inválida: $id")
         }
+        if (counterpartyId != null) {
+            require(counterparties.counterparty(counterpartyId)?.active == true) {
+                "La contraparte seleccionada no existe o está inactiva"
+            }
+        }
         val updated = movement.copy(
             amount = amount, effectiveAt = effectiveAt, effectiveZone = effectiveZone,
             counterpartyName = counterpartyName?.takeIf { it.isNotBlank() } ?: movement.counterpartyName,
+            counterpartyId = counterpartyId ?: movement.counterpartyId,
         )
         movements.upsertMovement(updated)
         audit.audit("Movement", movementId, "MOVEMENT_DECLARATION_EDITED", actor,
@@ -180,7 +202,10 @@ class MovementUseCases(
             operationId = operationId,
             operationRole = role,
         )
-        movements.upsertMovement(updated)
+        txRunner {
+            movements.upsertMovement(updated)
+            outbox?.record(actor, SyncPayloads.associateMovement(updated, role))
+        }
         audit.audit("Movement", movementId, "MOVEMENT_ASSOCIATED", actor,
             "op=$operationId role=${role.label}")
         audit.audit("Operation", operationId, "MOVEMENT_LINKED", actor, "mov=$movementId role=${role.label}")
@@ -248,7 +273,11 @@ class MovementUseCases(
             verifiedAt = if (status == MovementStatus.CONFIRMADO) now else movement.verifiedAt,
             verifiedBy = if (status == MovementStatus.CONFIRMADO) actor.id else movement.verifiedBy,
         )
-        movements.upsertMovement(updated)
+        txRunner {
+            movements.upsertMovement(updated)
+            outbox?.record(actor, SyncPayloads.transitionMovement(
+                movementId, status, System.currentTimeMillis()))
+        }
         audit.audit("Movement", movementId, "MOVEMENT_${status.name}", actor, "prev=${movement.status.name}")
 
         if (status == MovementStatus.CONFIRMADO) {

@@ -213,6 +213,11 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
     fun activeOrgIdFlow(profileId: String) =
         container.organizationRepository.observeActiveOrganizationId(profileId)
 
+    // ── ADR-007: contrapartes ───────────────────────────────────────
+    val counterpartyUC get() = container.counterpartyUseCases
+    val counterpartiesFlow = container.counterpartyRepository.observeCounterparties()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     companion object {
         fun factory(container: AppContainer) = object : androidx.lifecycle.ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")

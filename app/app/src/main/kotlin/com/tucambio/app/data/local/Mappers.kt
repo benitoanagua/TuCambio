@@ -104,6 +104,13 @@ fun OperationEntity.toDomain() = Operation(
     destinationConfirmedAmount = stringToMoney(destinationConfirmedAmount, targetCurrencyCode),
     version = version,
     idempotencyKey = idempotencyKey,
+    thirdPartyDestinationId = thirdPartyDestinationId,
+    thirdPartyDeclaredBy = thirdPartyDeclaredBy,
+    thirdPartyDeclaredAt = thirdPartyDeclaredAt,
+    thirdPartyDeclaredReason = thirdPartyDeclaredReason,
+    thirdPartyApprovedBy = thirdPartyApprovedBy,
+    thirdPartyApprovedAt = thirdPartyApprovedAt,
+    thirdPartyRejectionReason = thirdPartyRejectionReason,
 )
 
 fun Operation.toEntity() = OperationEntity(
@@ -137,6 +144,13 @@ fun Operation.toEntity() = OperationEntity(
     destinationConfirmedAmount = moneyToStringOrNull(destinationConfirmedAmount),
     version = version,
     idempotencyKey = idempotencyKey,
+    thirdPartyDestinationId = thirdPartyDestinationId,
+    thirdPartyDeclaredBy = thirdPartyDeclaredBy,
+    thirdPartyDeclaredAt = thirdPartyDeclaredAt,
+    thirdPartyDeclaredReason = thirdPartyDeclaredReason,
+    thirdPartyApprovedBy = thirdPartyApprovedBy,
+    thirdPartyApprovedAt = thirdPartyApprovedAt,
+    thirdPartyRejectionReason = thirdPartyRejectionReason,
 )
 
 // ── Movimientos ──────────────────────────────────────────────────────
@@ -162,6 +176,7 @@ fun MovementEntity.toDomain() = Movement(
     idempotencyKey = idempotencyKey,
     kind = MovementKind.valueOf(kind),
     counterpartyName = counterpartyName,
+    counterpartyId = counterpartyId,
 )
 
 fun Movement.toEntity() = MovementEntity(
@@ -185,6 +200,7 @@ fun Movement.toEntity() = MovementEntity(
     idempotencyKey = idempotencyKey,
     kind = kind.name,
     counterpartyName = counterpartyName,
+    counterpartyId = counterpartyId,
 )
 
 // ── Notas de operación ───────────────────────────────────────────────
@@ -271,6 +287,7 @@ fun DestinationEntity.toDomain() = Destination(
     validUntil = validUntil,
     createdBy = createdBy,
     createdAt = createdAt,
+    thirdParty = thirdParty,
 )
 
 fun Destination.toEntity() = DestinationEntity(
@@ -292,6 +309,7 @@ fun Destination.toEntity() = DestinationEntity(
     validUntil = validUntil,
     createdBy = createdBy,
     createdAt = createdAt,
+    thirdParty = thirdParty,
 )
 
 // ── Incidencias ──────────────────────────────────────────────────────
@@ -374,10 +392,13 @@ fun CajaClosing.toEntity() = CajaClosingEntity(
 )
 
 fun UserProfileEntity.toDomain() = UserProfile(
-    id, displayName, Role.valueOf(role), active, pinHash, createdAt, updatedAt,
+    id, displayName, Role.valueOf(role), active, pinHash,
+    runCatching { PayoutPreference.valueOf(payoutPreference) }
+        .getOrDefault(PayoutPreference.POR_DEPOSITO),
+    createdAt, updatedAt,
 )
 fun UserProfile.toEntity() = UserProfileEntity(
-    id, displayName, role.name, active, pinHash, createdAt, updatedAt,
+    id, displayName, role.name, active, pinHash, payoutPreference.name, createdAt, updatedAt,
 )
 
 // ── Organización remota y membresías (D02) ───────────────────────────
@@ -395,4 +416,25 @@ fun OrganizationMembershipEntity.toDomain() = OrganizationMembership(
 )
 fun OrganizationMembership.toEntity() = OrganizationMembershipEntity(
     id, organizationId, remoteUserId, status.name, joinedAt, syncedAt,
+)
+
+// ── Contrapartes (ADR-007) ───────────────────────────────────────────
+
+fun CounterpartyEntity.toDomain() = Counterparty(
+    id, organizationId, name, CounterpartyKind.valueOf(kind), parentId, active,
+    createdBy, createdAt,
+)
+fun Counterparty.toEntity() = CounterpartyEntity(
+    id, organizationId, name, kind.name, parentId, active, createdBy, createdAt,
+)
+
+// ── Outbox ───────────────────────────────────────────────────────────
+
+fun OutboxEntryEntity.toDomain() = OutboxEntry(
+    id, commandType, endpoint, payloadJson, idempotencyKey, organizationId,
+    OutboxStatus.valueOf(status), attempts, lastError, createdAt, updatedAt,
+)
+fun OutboxEntry.toEntity() = OutboxEntryEntity(
+    id, commandType, endpoint, payloadJson, idempotencyKey, organizationId,
+    status.name, attempts, lastError, createdAt, updatedAt,
 )

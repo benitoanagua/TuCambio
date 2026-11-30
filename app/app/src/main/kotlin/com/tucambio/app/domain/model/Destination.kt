@@ -30,6 +30,8 @@ data class Destination(
     val validUntil: Long?,
     val createdBy: String,
     val createdAt: Long,
+    /** Cuenta de un tercero (D08/ADR-009): exige autorización por operación. */
+    val thirdParty: Boolean = false,
 ) {
     init {
         require(label.isNotBlank()) { "El destino requiere etiqueta" }

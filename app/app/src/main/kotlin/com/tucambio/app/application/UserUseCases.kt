@@ -96,6 +96,24 @@ class UserUseCases(
             "name=${current.displayName}")
     }
 
+    /**
+     * Preferencia de agrupación de liquidaciones (D09/ADR-010): el propio
+     * perfil o un ADMIN. Afecta solo la sugerencia de lotes, nunca montos.
+     */
+    suspend fun setPayoutPreference(
+        actor: UserProfile,
+        profileId: String,
+        preference: PayoutPreference,
+    ): UserProfile {
+        if (actor.id != profileId) actor.require(Capability.ADMINISTRAR)
+        val target = profiles.profile(profileId) ?: error("Perfil inexistente")
+        val updated = target.copy(payoutPreference = preference, updatedAt = System.currentTimeMillis())
+        profiles.upsertProfile(updated)
+        audit.audit("UserProfile", profileId, "PAYOUT_PREFERENCE_SET", actor,
+            "pref=${preference.name}")
+        return updated
+    }
+
     /** Cambio de PIN: el propio usuario con su PIN actual, o un admin. */
     suspend fun setPin(
         actor: UserProfile,

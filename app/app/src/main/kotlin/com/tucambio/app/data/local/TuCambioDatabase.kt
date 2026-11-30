@@ -209,6 +209,58 @@ val MIGRATION_12_13 = object : Migration(12, 13) {
     }
 }
 
+/**
+ * Contrapartes (ADR-007), autorización de terceros en operaciones (D08),
+ * preferencia de liquidación en perfiles (D09) y configuración por
+ * organización (D04/ADR-013).
+ */
+val MIGRATION_13_14 = object : Migration(13, 14) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS counterparties (" +
+                "id TEXT NOT NULL PRIMARY KEY, organizationId TEXT, " +
+                "name TEXT NOT NULL, kind TEXT NOT NULL, parentId TEXT, " +
+                "active INTEGER NOT NULL, createdBy TEXT NOT NULL, " +
+                "createdAt INTEGER NOT NULL)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_counterparties_parentId ON counterparties(parentId)")
+        db.execSQL("ALTER TABLE movements ADD COLUMN counterpartyId TEXT")
+        db.execSQL("ALTER TABLE destinations ADD COLUMN thirdParty INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE operations ADD COLUMN thirdPartyDestinationId TEXT")
+        db.execSQL("ALTER TABLE operations ADD COLUMN thirdPartyDeclaredBy TEXT")
+        db.execSQL("ALTER TABLE operations ADD COLUMN thirdPartyDeclaredAt INTEGER")
+        db.execSQL("ALTER TABLE operations ADD COLUMN thirdPartyDeclaredReason TEXT")
+        db.execSQL("ALTER TABLE operations ADD COLUMN thirdPartyApprovedBy TEXT")
+        db.execSQL("ALTER TABLE operations ADD COLUMN thirdPartyApprovedAt INTEGER")
+        db.execSQL("ALTER TABLE operations ADD COLUMN thirdPartyRejectionReason TEXT")
+        db.execSQL("ALTER TABLE user_profiles ADD COLUMN payoutPreference TEXT NOT NULL DEFAULT 'POR_DEPOSITO'")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS organization_settings (" +
+                "organizationId TEXT NOT NULL PRIMARY KEY, operationTtlHours INTEGER)"
+        )
+    }
+}
+
+/** Outbox durable de comandos de sincronización (PR-31/ADR-004). */
+val MIGRATION_14_15 = object : Migration(14, 15) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS outbox_entries (" +
+                "id TEXT NOT NULL PRIMARY KEY, commandType TEXT NOT NULL, " +
+                "endpoint TEXT NOT NULL, payloadJson TEXT NOT NULL, " +
+                "idempotencyKey TEXT NOT NULL, organizationId TEXT, " +
+                "status TEXT NOT NULL, attempts INTEGER NOT NULL, " +
+                "lastError TEXT, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_outbox_entries_status ON outbox_entries(status)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_outbox_entries_organizationId ON outbox_entries(organizationId)")
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS index_outbox_entries_idempotencyKey " +
+                "ON outbox_entries(idempotencyKey)"
+        )
+    }
+}
+
 @Database(
     entities = [
         CurrencyEntity::class,
@@ -231,8 +283,11 @@ val MIGRATION_12_13 = object : Migration(12, 13) {
         UserProfileEntity::class,
         OrganizationEntity::class,
         OrganizationMembershipEntity::class,
+        CounterpartyEntity::class,
+        OrganizationSettingsEntity::class,
+        OutboxEntryEntity::class,
     ],
-    version = 13,
+    version = 15,
     exportSchema = true,
 )
 
@@ -256,4 +311,7 @@ abstract class TuCambioDatabase : RoomDatabase() {
     abstract fun userProfileDao(): UserProfileDao
     abstract fun organizationDao(): OrganizationDao
     abstract fun organizationMembershipDao(): OrganizationMembershipDao
+    abstract fun counterpartyDao(): CounterpartyDao
+    abstract fun organizationSettingsDao(): OrganizationSettingsDao
+    abstract fun outboxDao(): OutboxDao
 }

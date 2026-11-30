@@ -61,6 +61,7 @@ class AuthPortTest {
         override suspend fun signIn(email: String, password: String) = identity
         override suspend fun refreshSession() = identity
         override suspend fun currentIdentity() = identity
+        override suspend fun accessToken(): String? = "test-token"
         override suspend fun signOut() = Unit
     }
 

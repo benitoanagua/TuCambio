@@ -213,6 +213,8 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
     }
 
     var showDestPicker by remember { mutableStateOf(false) }
+    var showThirdPartyDeclare by remember { mutableStateOf(false) }
+    var thirdPartyReason by remember { mutableStateOf("") }
     var destPickerForOwner by remember { mutableStateOf(false) }
     var showEditDraft by remember { mutableStateOf(false) }
     var draftAmount by remember { mutableStateOf("") }
@@ -285,6 +287,38 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                     KvRow("Depositar en", "${d["label"]} — ${d["institution"]}" +
                         (detail?.let { " · $it" } ?: ""))
                 }
+                op.thirdPartyDestinationId?.let { destId ->
+                    // D08/ADR-009: autorización de cuenta de terceros visible
+                    // en la tarjeta de la operación.
+                    val dName = destinations.firstOrNull { it.id == destId }?.label
+                        ?: Destination.parseSnapshot(op.destinationSnapshot ?: "")["label"]
+                    SectionCard("Cuenta de terceros") {
+                        KvRow("Destino", dName ?: "${destId.take(13)} (terceros)")
+                        op.thirdPartyDeclaredBy?.let {
+                            KvRow("Declarada por", it.take(13))
+                        }
+                        op.thirdPartyDeclaredReason?.let {
+                            KvRow("Motivo", it)
+                        }
+                        op.thirdPartyApprovedBy?.let {
+                            KvRow("Aprobada por", it.take(13))
+                        }
+                        op.thirdPartyRejectionReason?.let {
+                            KvRow("Rechazada", it)
+                        }
+                        when {
+                            op.thirdPartyApprovedBy != null ->
+                                Text("Autorizada por OPERACIONES", style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary)
+                            op.thirdPartyRejectionReason != null ->
+                                Text("Rechazada: requiere nueva declaración", style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error)
+                            op.thirdPartyDeclaredBy != null ->
+                                Text("Pendiente de revisión por OPERACIONES", style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
                 op.rejectReason?.let { KvRow("Motivo rechazo", it) }
                 op.cancelReason?.let { KvRow("Motivo cancelación", it) }
             }
@@ -331,6 +365,34 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                                 Text(if (op.destinationId == null) "Confirmar destino de pago"
                                     else "Cambiar destino de pago")
                             }
+                            // D08: si el destino confirmado es de terceros y no
+                            // hay autorización vigente, el titular lo declara.
+                            val payoutThirdParty = destinations.firstOrNull {
+                                it.id == op.destinationId && it.thirdParty
+                            } != null
+                            if (payoutThirdParty && op.thirdPartyApprovedBy == null &&
+                                op.thirdPartyDeclaredBy == null) {
+                                OutlinedButton(onClick = { showThirdPartyDeclare = true }) {
+                                    Text("Declarar cuenta de terceros")
+                                }
+                            }
+                        }
+                        if (me.can(Capability.VERIFICAR) && op.thirdPartyDeclaredBy != null &&
+                            op.thirdPartyApprovedBy == null && op.thirdPartyRejectionReason == null) {
+                            // Revisión OPERACIONES de la declaración (D08).
+                            OutlinedButton(onClick = {
+                                vm.run {
+                                    opUC.reviewThirdPartyDestination(me, op.id, approve = true,
+                                        expectedVersion = op.version)
+                                }
+                            }) { Text("Aprobar cuenta de terceros") }
+                            OutlinedButton(onClick = {
+                                vm.run {
+                                    opUC.reviewThirdPartyDestination(me, op.id, approve = false,
+                                        rejectionReason = reason.ifBlank { "Declaración no procedente" },
+                                        expectedVersion = op.version)
+                                }
+                            }) { Text("Rechazar cuenta de terceros") }
                         }
                         if (me.can(Capability.LIQUIDAR)) {
                             OutlinedButton(onClick = {
@@ -402,7 +464,8 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                                     }
                                     showDestPicker = false
                                 }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("${d.label} — ${d.institution} (${d.currencyCode})")
+                                    Text("${d.label} — ${d.institution} (${d.currencyCode})" +
+                                        if (d.thirdParty) " · cuenta de terceros" else "")
                                 }
                             }
                             if (destinations.isEmpty()) Text("No hay destinos vigentes para ${op.targetCurrencyCode}")
@@ -410,6 +473,43 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                     },
                     confirmButton = {},
                     dismissButton = { TextButton(onClick = { showDestPicker = false }) { Text("Cerrar") } },
+                )
+            }
+        }
+
+        if (showThirdPartyDeclare) {
+            item {
+                AlertDialog(
+                    onDismissRequest = { showThirdPartyDeclare = false },
+                    title = { Text("Declarar cuenta de terceros") },
+                    text = {
+                        Column {
+                            Text("El pago se dirige a una cuenta de un tercero. Declara el motivo; OPERACIONES debe aprobarla antes de liquidar.",
+                                style = MaterialTheme.typography.bodySmall)
+                            OutlinedTextField(
+                                value = thirdPartyReason,
+                                onValueChange = { thirdPartyReason = it },
+                                label = { Text("Motivo de la declaración") },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(
+                            enabled = thirdPartyReason.isNotBlank(),
+                            onClick = {
+                                vm.run {
+                                    opUC.declareThirdPartyDestination(me, op.id,
+                                        thirdPartyReason, op.version)
+                                }
+                                thirdPartyReason = ""
+                                showThirdPartyDeclare = false
+                            },
+                        ) { Text("Declarar") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showThirdPartyDeclare = false }) { Text("Cancelar") }
+                    },
                 )
             }
         }

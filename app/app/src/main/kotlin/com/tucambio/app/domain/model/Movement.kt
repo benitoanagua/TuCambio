@@ -36,6 +36,8 @@ data class Movement(
     val kind: MovementKind = MovementKind.EXTERNO,
     /** Ordenante declarado del movimiento (G-MOV-03); opcional. */
     val counterpartyName: String? = null,
+    /** Contraparte del catálogo (ADR-007); null = sin clasificar. */
+    val counterpartyId: String? = null,
 ) {
     init {
         require(amount.currencyCode == currencyCode) { "Moneda inconsistente" }

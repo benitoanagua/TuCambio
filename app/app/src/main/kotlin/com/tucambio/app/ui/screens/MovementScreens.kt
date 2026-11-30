@@ -212,6 +212,7 @@ private fun EffectiveDateTimePickerDialog(
 @Composable
 fun RegisterMovementScreen(vm: AppViewModel, onDone: () -> Unit) {
     val currencies by vm.currencies.collectAsStateWithLifecycle()
+    val counterparties by vm.counterpartiesFlow.collectAsStateWithLifecycle()
     val profile by vm.profile.collectAsStateWithLifecycle()
     val me = profile ?: return
 
@@ -223,6 +224,8 @@ fun RegisterMovementScreen(vm: AppViewModel, onDone: () -> Unit) {
     var effectiveAt by remember { mutableStateOf(System.currentTimeMillis()) }
     var effectiveZone by remember { mutableStateOf(ZoneId.systemDefault().id) }
     var counterparty by remember { mutableStateOf("") }
+    var selectedCounterparty by remember { mutableStateOf<com.tucambio.app.domain.model.Counterparty?>(null) }
+    var showCpPicker by remember { mutableStateOf(false) }
     var notes by remember { mutableStateOf("") }
 
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -256,6 +259,13 @@ fun RegisterMovementScreen(vm: AppViewModel, onDone: () -> Unit) {
                     zoneId = effectiveZone,
                     onResolved = { epoch, zone -> effectiveAt = epoch; effectiveZone = zone },
                 )
+                // ADR-007: la contraparte del catálogo clasifica el
+                // movimiento para los saldos informativos; el texto libre
+                // queda como ordenante textual cuando no hay selección.
+                OutlinedButton(onClick = { showCpPicker = true },
+                    modifier = Modifier.fillMaxWidth()) {
+                    Text("Contraparte: ${selectedCounterparty?.name ?: "Ninguna"}")
+                }
                 OutlinedTextField(counterparty, { counterparty = it },
                     label = { Text("Ordenante (opcional)") }, singleLine = true,
                     modifier = Modifier.fillMaxWidth())
@@ -275,7 +285,8 @@ fun RegisterMovementScreen(vm: AppViewModel, onDone: () -> Unit) {
                             effectiveZoneId = effectiveZone,
                             institution = institution, reference = reference,
                             accountLabel = null, notes = notes,
-                            counterpartyName = counterparty,
+                            counterpartyName = selectedCounterparty?.name ?: counterparty,
+                            counterpartyId = selectedCounterparty?.id,
                         )
                     }
                     onDone()
@@ -283,6 +294,35 @@ fun RegisterMovementScreen(vm: AppViewModel, onDone: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Registrar") }
         }
+    }
+
+    if (showCpPicker) {
+        AlertDialog(
+            onDismissRequest = { showCpPicker = false },
+            title = { Text("Seleccionar contraparte") },
+            text = {
+                Column {
+                    TextButton(onClick = {
+                        selectedCounterparty = null
+                        showCpPicker = false
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Ninguna") }
+                    counterparties.filter { it.active }.forEach { cp ->
+                        TextButton(onClick = {
+                            selectedCounterparty = cp
+                            showCpPicker = false
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text("${cp.name} — ${cp.kind.label}")
+                        }
+                    }
+                    if (counterparties.none { it.active }) {
+                        Text("No hay contrapartes activas",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { showCpPicker = false }) { Text("Cerrar") } },
+        )
     }
 }
 

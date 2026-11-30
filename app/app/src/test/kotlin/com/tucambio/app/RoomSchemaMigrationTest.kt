@@ -14,6 +14,8 @@ import com.tucambio.app.data.local.MIGRATION_9_10
 import com.tucambio.app.data.local.MIGRATION_10_11
 import com.tucambio.app.data.local.MIGRATION_11_12
 import com.tucambio.app.data.local.MIGRATION_12_13
+import com.tucambio.app.data.local.MIGRATION_13_14
+import com.tucambio.app.data.local.MIGRATION_14_15
 import com.tucambio.app.data.local.TuCambioDatabase
 import org.junit.Assert.*
 import org.junit.Rule
@@ -89,8 +91,8 @@ class RoomSchemaMigrationTest {
         migrationHelper.closeWhenFinished(oldDb)
 
         val migrated = migrationHelper.runMigrationsAndValidate(
-            "schema-v1.db", 13, true,
-            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+            "schema-v1.db", 15, true,
+            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15,
         )
         try {
             assertMigratedState(migrated)
@@ -112,7 +114,7 @@ class RoomSchemaMigrationTest {
         migrationHelper.closeWhenFinished(oldDb)
 
         val migrated = migrationHelper.runMigrationsAndValidate(
-            "schema-v3.db", 13, true, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+            "schema-v3.db", 15, true, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15,
         )
         try {
             migrated.query(
@@ -141,7 +143,7 @@ class RoomSchemaMigrationTest {
         migrationHelper.closeWhenFinished(oldDb)
 
         val migrated = migrationHelper.runMigrationsAndValidate(
-            "schema-v4.db", 13, true, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+            "schema-v4.db", 15, true, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15,
         )
         try {
             migrated.query(
@@ -188,7 +190,7 @@ class RoomSchemaMigrationTest {
         migrationHelper.closeWhenFinished(oldDb)
 
         val migrated = migrationHelper.runMigrationsAndValidate(
-            "schema-v5.db", 13, true, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+            "schema-v5.db", 15, true, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15,
         )
         try {
             migrated.query(
@@ -228,7 +230,7 @@ class RoomSchemaMigrationTest {
         migrationHelper.closeWhenFinished(oldDb)
 
         val migrated = migrationHelper.runMigrationsAndValidate(
-            "schema-v6.db", 13, true, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+            "schema-v6.db", 15, true, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15,
         )
         try {
             migrated.query(
@@ -270,7 +272,7 @@ class RoomSchemaMigrationTest {
         migrationHelper.closeWhenFinished(oldDb)
 
         val migrated = migrationHelper.runMigrationsAndValidate(
-            "schema-v7.db", 13, true, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+            "schema-v7.db", 15, true, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15,
         )
         try {
             // Movimientos conservados; counterpartyName existe y admite NULL.
@@ -324,7 +326,7 @@ class RoomSchemaMigrationTest {
         migrationHelper.closeWhenFinished(oldDb)
 
         val migrated = migrationHelper.runMigrationsAndValidate(
-            "schema-v8.db", 13, true, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+            "schema-v8.db", 15, true, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15,
         )
         try {
             migrated.query(
@@ -358,7 +360,7 @@ class RoomSchemaMigrationTest {
         migrationHelper.closeWhenFinished(oldDb)
 
         val migrated = migrationHelper.runMigrationsAndValidate(
-            "schema-v9.db", 13, true, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+            "schema-v9.db", 15, true, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15,
         )
         try {
             migrated.query(
@@ -392,7 +394,7 @@ class RoomSchemaMigrationTest {
         migrationHelper.closeWhenFinished(oldDb)
 
         val migrated = migrationHelper.runMigrationsAndValidate(
-            "schema-v10.db", 13, true, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+            "schema-v10.db", 15, true, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15,
         )
         try {
             migrated.execSQL(
@@ -422,7 +424,7 @@ class RoomSchemaMigrationTest {
         migrationHelper.closeWhenFinished(oldDb)
 
         val migrated = migrationHelper.runMigrationsAndValidate(
-            "schema-v11.db", 13, true, MIGRATION_11_12, MIGRATION_12_13,
+            "schema-v11.db", 15, true, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15,
         )
         try {
             migrated.query(
@@ -449,7 +451,7 @@ class RoomSchemaMigrationTest {
         migrationHelper.closeWhenFinished(oldDb)
 
         val migrated = migrationHelper.runMigrationsAndValidate(
-            "schema-v12.db", 13, true, MIGRATION_12_13,
+            "schema-v12.db", 15, true, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15,
         )
         try {
             // Las tablas D02 existen y admiten escritura/lectura.
@@ -479,6 +481,49 @@ class RoomSchemaMigrationTest {
             ).use { c ->
                 assertTrue(c.moveToFirst())
                 assertEquals("Socio", c.getString(0))
+            }
+        } finally {
+            migrated.close()
+        }
+    }
+
+    @Test
+    fun `migracion real v14 a v15 crea contrapartes ajustes y outbox`() {
+        val oldDb = migrationHelper.createDatabase("schema-v14.db", 14)
+        migrationHelper.closeWhenFinished(oldDb)
+
+        val migrated = migrationHelper.runMigrationsAndValidate(
+            "schema-v14.db", 15, true, MIGRATION_14_15,
+        )
+        try {
+            migrated.execSQL(
+                "INSERT INTO counterparties (id, organizationId, name, kind, parentId, " +
+                    "active, createdBy, createdAt) VALUES ('cp-1', 'org-1', 'Casa Norte', " +
+                    "'SUCURSAL', NULL, 1, 'u1', 1700000000000)"
+            )
+            migrated.execSQL(
+                "INSERT INTO organization_settings (organizationId, operationTtlHours) " +
+                    "VALUES ('org-1', 48)"
+            )
+            migrated.execSQL(
+                "INSERT INTO outbox_entries (id, commandType, endpoint, payloadJson, " +
+                    "idempotencyKey, organizationId, status, attempts, lastError, " +
+                    "createdAt, updatedAt) VALUES ('obx-1', 'create-operation', " +
+                    "'operations', '{}', 'sync-op-1', 'org-1', 'PENDING', 0, NULL, " +
+                    "1700000000000, 1700000000000)"
+            )
+            migrated.query(
+                "SELECT operationTtlHours FROM organization_settings WHERE organizationId = 'org-1'"
+            ).use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals(48L, c.getLong(0))
+            }
+            migrated.query(
+                "SELECT status, idempotencyKey FROM outbox_entries WHERE id = 'obx-1'"
+            ).use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("PENDING", c.getString(0))
+                assertEquals("sync-op-1", c.getString(1))
             }
         } finally {
             migrated.close()

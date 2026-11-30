@@ -241,3 +241,44 @@ interface OrganizationMembershipDao {
     @Query("DELETE FROM organization_memberships WHERE id = :id")
     suspend fun delete(id: String)
 }
+
+// ── Contrapartes y configuración por organización ────────────────────
+
+@Dao
+interface CounterpartyDao {
+    @Query("SELECT * FROM counterparties ORDER BY name")
+    fun observeAll(): Flow<List<CounterpartyEntity>>
+    @Query("SELECT * FROM counterparties ORDER BY name")
+    suspend fun all(): List<CounterpartyEntity>
+    @Query("SELECT * FROM counterparties WHERE id = :id")
+    suspend fun byId(id: String): CounterpartyEntity?
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: CounterpartyEntity)
+}
+
+@Dao
+interface OrganizationSettingsDao {
+    @Query("SELECT * FROM organization_settings WHERE organizationId = :organizationId")
+    suspend fun byOrg(organizationId: String): OrganizationSettingsEntity?
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: OrganizationSettingsEntity)
+}
+
+// ── Outbox de sincronización ─────────────────────────────────────────
+
+@Dao
+interface OutboxDao {
+    @Query("SELECT * FROM outbox_entries WHERE status = 'PENDING' ORDER BY createdAt")
+    suspend fun pending(): List<OutboxEntryEntity>
+    @Query("SELECT * FROM outbox_entries WHERE status = 'PENDING' AND organizationId = :orgId ORDER BY createdAt")
+    suspend fun pendingForOrg(orgId: String): List<OutboxEntryEntity>
+    @Query("SELECT * FROM outbox_entries WHERE idempotencyKey = :key LIMIT 1")
+    suspend fun byIdempotencyKey(key: String): OutboxEntryEntity?
+    @Query("SELECT * FROM outbox_entries WHERE id = :id")
+    suspend fun byId(id: String): OutboxEntryEntity?
+    /** Solo inserción: el outbox es append-only; el estado se actualiza por update acotado. */
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(entity: OutboxEntryEntity)
+    @Query("UPDATE outbox_entries SET status = :status, attempts = :attempts, lastError = :lastError, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateState(id: String, status: String, attempts: Int, lastError: String?, updatedAt: Long)
+}

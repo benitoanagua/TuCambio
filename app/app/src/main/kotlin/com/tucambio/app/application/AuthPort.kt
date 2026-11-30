@@ -9,6 +9,8 @@ interface SupabaseAuthProvider {
     suspend fun signIn(email: String, password: String): RemoteAuthIdentity
     suspend fun refreshSession(): RemoteAuthIdentity?
     suspend fun currentIdentity(): RemoteAuthIdentity?
+    /** Access token de la sesión actual para llamadas API/RPC; null si no hay sesión. */
+    suspend fun accessToken(): String?
     suspend fun signOut()
 }
 
@@ -20,6 +22,8 @@ interface AuthPort {
     suspend fun currentRemoteIdentity(): RemoteAuthIdentity?
     suspend fun linkRemoteIdentity(profileId: String, remoteUserId: String)
     suspend fun remoteIdentityFor(profileId: String): String?
+    /** Access token Supabase de la sesión remota actual; null si no hay sesión. */
+    suspend fun currentAccessToken(): String?
     suspend fun signOutRemote()
 }
 
@@ -49,5 +53,7 @@ class OfflineFirstAuthPort(
     }
 
     override suspend fun remoteIdentityFor(profileId: String) = profiles.remoteIdentityFor(profileId)
+    override suspend fun currentAccessToken(): String? =
+        if (remoteAuthAvailable) remote?.accessToken() else null
     override suspend fun signOutRemote() { if (remoteAuthAvailable) remote?.signOut() }
 }

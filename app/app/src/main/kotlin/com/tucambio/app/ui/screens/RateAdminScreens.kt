@@ -153,7 +153,7 @@ fun AdminScreen(vm: AppViewModel) {
     }
 
     var tab by remember { mutableStateOf(0) }
-    val tabs = listOf("Monedas", "Pares", "Destinos", "Usuarios", "Organización", "Ajustes")
+    val tabs = listOf("Monedas", "Pares", "Destinos", "Usuarios", "Organización", "Contrapartes", "Ajustes")
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text("Administración", style = MaterialTheme.typography.headlineSmall)
@@ -168,7 +168,8 @@ fun AdminScreen(vm: AppViewModel) {
             2 -> DestinationsAdmin(vm)
             3 -> UsersAdmin(vm)
             4 -> OrganizationAdmin(vm)
-            5 -> SettingsAdmin(vm)
+            5 -> CounterpartiesAdmin(vm)
+            6 -> SettingsAdmin(vm)
         }
     }
 }
@@ -394,6 +395,103 @@ private fun OrganizationAdmin(vm: AppViewModel) {
                 }) { Text("Desvincular") }
             },
             dismissButton = { TextButton(onClick = { showUnlink = false }) { Text("Cancelar") } },
+        )
+    }
+}
+
+// ── Contrapartes (ADR-007) ───────────────────────────────────────────
+
+@Composable
+private fun CounterpartiesAdmin(vm: AppViewModel) {
+    val me = vm.profile.collectAsStateWithLifecycle().value ?: return
+    val counterparties by vm.counterpartiesFlow.collectAsStateWithLifecycle()
+    var showCreate by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf(CounterpartyKind.SUCURSAL) }
+    var parentId by remember { mutableStateOf<String?>(null) }
+
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            Button(onClick = {
+                name = ""; kind = CounterpartyKind.SUCURSAL; parentId = null
+                showCreate = true
+            }) { Text("Nueva contraparte") }
+            Text("Las contrapartes clasifican movimientos y derivan saldos informativos; nunca se editan a mano.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        items(counterparties, key = { it.id }) { cp ->
+            val parent = counterparties.firstOrNull { it.id == cp.parentId }
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(cp.name, style = MaterialTheme.typography.titleSmall)
+                        Switch(checked = cp.active, onCheckedChange = {
+                            vm.run { counterpartyUC.setActive(me, cp.id, it) }
+                        })
+                    }
+                    Text("${cp.kind.label}" +
+                        (parent?.let { " · bajo ${it.name}" } ?: ""),
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        if (counterparties.isEmpty()) {
+            item {
+                Text("Sin contrapartes. Crea sucursales, casas o socios para clasificar movimientos.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+
+    if (showCreate) {
+        AlertDialog(
+            onDismissRequest = { showCreate = false },
+            title = { Text("Nueva contraparte") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(name, { name = it },
+                        label = { Text("Nombre") }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth())
+                    Text("Tipo")
+                    CounterpartyKind.entries.forEach { k ->
+                        FilterChip(selected = kind == k, onClick = { kind = k },
+                            label = { Text(k.label) })
+                    }
+                    if (kind != CounterpartyKind.SUCURSAL && counterparties.any { it.kind == CounterpartyKind.SUCURSAL && it.active }) {
+                        Text("Agrupar bajo sucursal (opcional)")
+                        counterparties.filter { it.kind == CounterpartyKind.SUCURSAL && it.active }
+                            .forEach { s ->
+                                FilterChip(selected = parentId == s.id,
+                                    onClick = { parentId = if (parentId == s.id) null else s.id },
+                                    label = { Text(s.name) })
+                            }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = name.isNotBlank(),
+                    onClick = {
+                        vm.run {
+                            counterpartyUC.upsert(me, Counterparty(
+                                id = com.tucambio.app.application.Ids.newId("cp"),
+                                organizationId = null,
+                                name = name.trim(),
+                                kind = kind,
+                                parentId = parentId,
+                                active = true,
+                                createdBy = me.id,
+                                createdAt = System.currentTimeMillis(),
+                            ))
+                        }
+                        showCreate = false
+                    },
+                ) { Text("Crear") }
+            },
+            dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancelar") } },
         )
     }
 }
@@ -624,6 +722,7 @@ private fun DestinationsAdmin(vm: AppViewModel) {
     var qr by remember { mutableStateOf("") }
     var verification by remember { mutableStateOf(VerificationMethod.MANUAL) }
     var direction by remember { mutableStateOf(DestinationDirection.PAGO) }
+    var thirdParty by remember { mutableStateOf(false) }
     var validUntilRaw by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
@@ -639,6 +738,7 @@ private fun DestinationsAdmin(vm: AppViewModel) {
         qr = destination?.qrPayload.orEmpty()
         verification = destination?.verificationMethod ?: VerificationMethod.MANUAL
         direction = destination?.direction ?: DestinationDirection.PAGO
+        thirdParty = destination?.thirdParty ?: false
         validUntilRaw = destination?.validUntil?.toString().orEmpty()
         showEditor = true
     }
@@ -661,7 +761,8 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                         })
                     }
                     Text("${d.direction.label} · ${d.institution} · ${d.currencyCode} · ${d.channelType.label}" +
-                        (d.ownerId?.let { " · cliente" } ?: " · casa"),
+                        (d.ownerId?.let { " · cliente" } ?: " · casa") +
+                        if (d.thirdParty) " · cuenta de terceros" else "",
                         style = MaterialTheme.typography.bodySmall)
                     d.accountNumber?.let { Text("Cuenta: $it", style = MaterialTheme.typography.bodySmall) }
                     d.walletAddress?.let { Text("Billetera: $it", style = MaterialTheme.typography.bodySmall) }
@@ -723,6 +824,13 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                         FilterChip(selected = direction == dir, onClick = { direction = dir },
                             label = { Text(dir.label) })
                     }
+                    if (direction == DestinationDirection.PAGO) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = thirdParty, onCheckedChange = { thirdParty = it })
+                            Text("Cuenta de terceros (exige autorización por operación)",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
                     OutlinedTextField(validUntilRaw, { validUntilRaw = it.filter(Char::isDigit) },
                         label = { Text("Vence (epoch ms, opcional)") }, singleLine = true)
                 }
@@ -745,6 +853,7 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                                     verificationMethod = verification,
                                     validFrom = System.currentTimeMillis(), validUntil = validUntil,
                                     direction = direction,
+                                    thirdParty = thirdParty,
                                 )
                             } else {
                                 destUC.update(
@@ -755,6 +864,7 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                                     verificationMethod = verification,
                                     validFrom = existing.validFrom, validUntil = validUntil,
                                     isDefault = null,
+                                    thirdParty = thirdParty,
                                 )
                             }
                         }

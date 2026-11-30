@@ -206,4 +206,38 @@ interface OrganizationRepository {
     fun observeActiveOrganizationId(profileId: String): Flow<String?>
     suspend fun activeOrganizationId(profileId: String): String?
     suspend fun selectActiveOrganization(profileId: String, organizationId: String?)
+
+    /**
+     * Configuración local por organización (ADR-013): horas de expiración de
+     * operaciones. null = hereda el defecto global de AppSettings (24 h).
+     * No es caché remota: la sincronización de membresías no la toca.
+     */
+    suspend fun operationTtlHours(organizationId: String): Long?
+    suspend fun setOperationTtlHours(organizationId: String, hours: Long?)
+}
+
+/** Contrapartes comerciales: sucursales, casas y socios (ADR-007). */
+interface CounterpartyRepository {
+    fun observeCounterparties(): Flow<List<Counterparty>>
+    suspend fun counterparties(): List<Counterparty>
+    suspend fun counterparty(id: String): Counterparty?
+    suspend fun upsertCounterparty(counterparty: Counterparty)
+}
+
+/**
+ * Outbox durable de comandos (PR-31/ADR-004): encolado en la misma
+ * transacción que el cambio local; el dispatcher los envía al backend.
+ */
+interface OutboxRepository {
+    suspend fun pending(): List<OutboxEntry>
+    suspend fun pendingForOrganization(organizationId: String): List<OutboxEntry>
+    suspend fun findByIdempotencyKey(key: String): OutboxEntry?
+    /**
+     * Encola un comando. Si la clave ya existe con distinto payload/tipo,
+     * lanza IllegalArgumentException (nunca sobrescribe ni duplica).
+     */
+    suspend fun enqueue(entry: OutboxEntry): OutboxEntry
+    suspend fun markSent(id: String)
+    suspend fun markRetry(id: String, attempts: Int, lastError: String?)
+    suspend fun markFailed(id: String, lastError: String?)
 }

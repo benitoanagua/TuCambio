@@ -57,6 +57,8 @@ class FlowTest {
     private lateinit var noteUC: OperationNoteUseCases
     private lateinit var userUC: UserUseCases
     private lateinit var profileRepo: ProfileRepository
+    private lateinit var orgRepo: OrganizationRepository
+    private lateinit var counterparties: CounterpartyRepository
 
     private val admin = UserProfile("u-admin", "Admin", Role.ADMIN)
     private val operaciones = UserProfile("u-op", "Operaciones", Role.OPERACIONES)
@@ -83,18 +85,22 @@ class FlowTest {
 
         noteUC = OperationNoteUseCases(
             OperationNoteRepositoryImpl(db.operationNoteDao()), operations, audit)
+        orgRepo = OrganizationRepositoryImpl(context, db.organizationDao(),
+            db.organizationMembershipDao(), db.organizationSettingsDao())
+        counterparties = CounterpartyRepositoryImpl(db.counterpartyDao())
         opUC = OperationUseCases(operations, movements, rates, catalog, destinations,
-            settlements, incidences, audit, notifications, noteUC)
+            settlements, incidences, audit, notifications, noteUC,
+            orgRepo, evidences)
         // opUC needed by movUC/settleUC — construct after
         movUC = MovementUseCases(movements, operations, evidences, incidences,
-            audit, notifications, opUC)
+            audit, notifications, opUC, counterparties)
         evUC = EvidenceUseCases(evidences, fileStore, operations, movements,
             audit, notifications)
         destUC = DestinationUseCases(destinations, audit, catalog)
         settleUC = SettlementUseCases(settlements, operations, movements,
             destinations, audit, notifications, opUC, noteUC)
         cajaUC = CajaUseCases(movements, CajaRepositoryImpl(db.cajaClosingDao()),
-            catalog, audit, notifications, operations)
+            catalog, audit, notifications, operations, counterparties)
         profileRepo = ProfileRepositoryImpl(context, db.userProfileDao())
         userUC = UserUseCases(profileRepo, audit)
         incUC = IncidenceUseCases(incidences, audit)
@@ -207,7 +213,12 @@ class FlowTest {
         }
         movUC.setVerification(operaciones, destinationMovement.id, MovementStatus.CONFIRMADO)
 
-        // 9. Solo el hecho externo verificado permite finalizar.
+        // 9. D07: finalizar exige evidencia en el movimiento de destino.
+        evUC.registerEvidence(
+            socio, EvidenceKind.COMPROBANTE_BANCARIO, "pago.png", "image/png",
+            byteArrayOf(9, 8, 7), operationId = op.id,
+            movementId = destinationMovement.id,
+        )
         opUC.confirmReceipt(socio, op.id)
         assertEquals(OperationStatus.FINALIZADA, operations.operation(op.id)!!.status)
 
@@ -914,14 +925,33 @@ class FlowTest {
         assertEquals(0, opUC.expireStale())
         assertNotEquals(OperationStatus.EXPIRADA, operations.operation(op.id)!!.status)
 
-        // Sin horas configuradas (null) la operación nunca vence.
+        // D04/ADR-013: sin ajuste configurado (null) el defecto es 24 h.
         catalog.updateSettings { it.copy(operationExpirationHours = null) }
         val op2 = opUC.createOperation(
             socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB", Money.of("USD", "5"))
         opUC.submit(socio, op2.id)
-        assertNull(operations.operation(op2.id)!!.expiresAt)
-        assertEquals(0, opUC.expireStale(System.currentTimeMillis() + 10L * 365 * 24 * 3_600_000))
-        assertEquals(OperationStatus.PENDIENTE, operations.operation(op2.id)!!.status)
+        val expiresAt = operations.operation(op2.id)!!.expiresAt
+        assertNotNull(expiresAt)
+        assertEquals(24L * 3_600_000L,
+            expiresAt!! - operations.operation(op2.id)!!.createdAt)
+        assertEquals(1, opUC.expireStale(expiresAt + 1))
+        assertEquals(OperationStatus.EXPIRADA, operations.operation(op2.id)!!.status)
+    }
+
+    @Test
+    fun `ttl por organizacion sobrescribe el defecto global`() = runTest {
+        seedCatalog()
+        val org = Organization("org-1", "Org", "org", OrganizationStatus.ACTIVE, 1L)
+        orgRepo.upsertOrganization(org)
+        orgRepo.selectActiveOrganization(socio.id, org.id)
+        orgRepo.setOperationTtlHours(org.id, 2)
+
+        val op = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB", Money.of("USD", "10"))
+        opUC.submit(socio, op.id)
+        val expiresAt = operations.operation(op.id)!!.expiresAt!!
+        assertEquals(2L * 3_600_000L,
+            expiresAt - operations.operation(op.id)!!.createdAt)
     }
 
     private suspend fun opEnLiquidacion(amount: String = "10"): Operation {
@@ -1409,5 +1439,253 @@ class FlowTest {
         assertEquals(1, removed)
         assertFalse(orphanFile.exists())
         assertTrue(keptFile.exists())
+    }
+    // ── D06/ADR-015: reapertura administrativa ────────────────────────
+
+    @Test
+    fun `reapertura solo admin con motivo y sin origen confirmado`() = runTest {
+        seedCatalog()
+        val op = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB", Money.of("USD", "10"))
+        opUC.submit(socio, op.id)
+        opUC.cancel(socio, op.id, "me equivoqué")
+
+        // No-admin no puede reabrir.
+        try {
+            opUC.reopen(operaciones, op.id, "error")
+            fail("OPERACIONES no debería reabrir")
+        } catch (expected: IllegalArgumentException) { }
+        // Motivo obligatorio.
+        try {
+            opUC.reopen(admin, op.id, "  ")
+            fail("motivo vacío")
+        } catch (expected: IllegalArgumentException) { }
+        // ADMIN reabre → PENDIENTE con expiresAt renovado.
+        val reopened = opUC.reopen(admin, op.id, "el cliente corrigió el comprobante")
+        assertEquals(OperationStatus.PENDIENTE, reopened.status)
+        assertNull(reopened.cancelReason)
+        assertNotNull(operations.operation(op.id)!!.expiresAt)
+        assertTrue(audit.eventsFor("Operation", op.id).any { it.action == "OPERATION_REOPENED" })
+    }
+
+    @Test
+    fun `reapertura bloqueada si el origen esta confirmado`() = runTest {
+        seedCatalog()
+        val op = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB", Money.of("USD", "10"))
+        opUC.submit(socio, op.id)
+        val mov = movUC.registerMovement(
+            socio, "USD", Money.of("USD", "10"), MovementDirection.INGRESO,
+            System.currentTimeMillis(), null, null, null, null, "src-reopen")
+        movUC.associate(socio, mov.id, op.id, MovementOperationRole.ORIGEN)
+        movUC.setVerification(operaciones, mov.id, MovementStatus.CONFIRMADO)
+        opUC.reject(operaciones, op.id, "comprobante dudoso")
+
+        try {
+            opUC.reopen(admin, op.id, "intento")
+            fail("no debe reabrir con origen confirmado")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("origen"))
+        }
+    }
+
+    // ── D08/ADR-009: cuentas de terceros ──────────────────────────────
+
+    private suspend fun thirdPartyDestination(): Destination {
+        val now = System.currentTimeMillis()
+        return Destination(
+            id = "dst-3p", label = "Cuenta tercero", institution = "Banco",
+            currencyCode = "BOB", channelType = ChannelType.BANK_TRANSFER,
+            accountHolder = "Tercero", accountNumber = "999",
+            walletAddress = null, qrPayload = null,
+            verificationMethod = VerificationMethod.MANUAL,
+            active = true, validFrom = now - 1000, validUntil = null,
+            createdBy = "test", createdAt = now, thirdParty = true,
+        ).also { destinations.upsertDestination(it) }
+    }
+
+    private suspend fun opEnPendienteLiquidacion(amount: String = "10"): Operation {
+        val op = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB", Money.of("USD", amount))
+        opUC.submit(socio, op.id)
+        val source = movUC.registerMovement(
+            socio, "USD", Money.of("USD", amount), MovementDirection.INGRESO,
+            System.currentTimeMillis(), "Banco", "REF-$amount", null, null, "src-$amount")
+        movUC.associate(socio, source.id, op.id, MovementOperationRole.ORIGEN)
+        movUC.setVerification(operaciones, source.id, MovementStatus.CONFIRMADO)
+        opUC.approveForLiquidation(operaciones, op.id)
+        return operations.operation(op.id)!!
+    }
+
+    @Test
+    fun `tercero requiere declaracion y aprobacion por operacion`() = runTest {
+        seedCatalog()
+        thirdPartyDestination()
+        val op = opEnPendienteLiquidacion("10")
+        // Seleccionar el destino tercero está permitido (es solo una
+        // preferencia); entrar en liquidación exige la autorización.
+        opUC.confirmPayoutDestination(socio, op.id, "dst-3p")
+        try {
+            opUC.requestLiquidation(operaciones, op.id)
+            fail("tercero sin autorización debe rechazarse")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("terceros"))
+        }
+        // Declarar (titular) → aprobar (OPERACIONES) → usable.
+        opUC.declareThirdPartyDestination(socio, op.id, "cuenta de mi hermano")
+        try {
+            opUC.reviewThirdPartyDestination(socio, op.id, approve = true)
+            fail("SOCIO no puede aprobar")
+        } catch (expected: IllegalArgumentException) { }
+        // Aún sin aprobar no se puede entrar en liquidación.
+        try {
+            opUC.requestLiquidation(operaciones, op.id)
+            fail("sin aprobación no debe liquidarse")
+        } catch (expected: IllegalArgumentException) { }
+        opUC.reviewThirdPartyDestination(operaciones, op.id, approve = true)
+        val updated = opUC.requestLiquidation(operaciones, op.id)
+        assertEquals(OperationStatus.EN_LIQUIDACION, updated.status)
+        assertEquals("dst-3p", updated.destinationId)
+        assertEquals(operaciones.id, updated.thirdPartyApprovedBy)
+        assertTrue(audit.eventsFor("Operation", op.id).any { it.action == "THIRD_PARTY_APPROVED" })
+    }
+
+    @Test
+    fun `cambio de destino invalida la autorizacion de terceros`() = runTest {
+        seedCatalog()
+        thirdPartyDestination()
+        val op = opEnPendienteLiquidacion("10")
+        opUC.confirmPayoutDestination(socio, op.id, "dst-3p")
+        opUC.declareThirdPartyDestination(socio, op.id, "cuenta de tercero")
+        opUC.reviewThirdPartyDestination(operaciones, op.id, approve = true)
+        // Cambiar a otro destino en PENDIENTE_LIQUIDACION invalida la auth.
+        opUC.confirmPayoutDestination(socio, op.id, "dst-1")
+        var reloaded = operations.operation(op.id)!!
+        assertNull(reloaded.thirdPartyDestinationId)
+        assertNull(reloaded.thirdPartyApprovedBy)
+        // Volver al tercero exige nueva declaración + aprobación.
+        opUC.confirmPayoutDestination(socio, op.id, "dst-3p")
+        try {
+            opUC.requestLiquidation(operaciones, op.id)
+            fail("debe exigir nueva autorización")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("terceros"))
+        }
+        opUC.declareThirdPartyDestination(socio, op.id, "de nuevo")
+        opUC.reviewThirdPartyDestination(operaciones, op.id, approve = true)
+        reloaded = opUC.requestLiquidation(operaciones, op.id)
+        assertEquals(OperationStatus.EN_LIQUIDACION, reloaded.status)
+    }
+
+    // ── D07/ADR-008: evidencia y diferencias en finalización ──────────
+
+    @Test
+    fun `finalizar sin evidencia en destino falla`() = runTest {
+        seedCatalog()
+        val op = opEnLiquidacion("10")
+        val payout = settleUC.registerPayout(
+            operaciones, op.id, op.finalTargetAmount!!, System.currentTimeMillis(),
+            "PO-EV", "Banco", "pay-noev")
+        val destMov = movements.findByIdempotencyKey("payout-pay-noev")!!
+        movUC.setVerification(operaciones, destMov.id, MovementStatus.CONFIRMADO)
+        try {
+            opUC.confirmReceipt(socio, op.id)
+            fail("sin evidencia no debe finalizar")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("evidencia"))
+        }
+        evUC.registerEvidence(socio, EvidenceKind.COMPROBANTE_BANCARIO, "p.png",
+            "image/png", byteArrayOf(1), operationId = op.id, movementId = destMov.id)
+        opUC.confirmReceipt(socio, op.id)
+        assertEquals(OperationStatus.FINALIZADA, operations.operation(op.id)!!.status)
+    }
+
+    @Test
+    fun `incidencia de pago abierta bloquea la finalizacion`() = runTest {
+        seedCatalog()
+        val op = opEnLiquidacion("10")
+        settleUC.registerPayout(
+            operaciones, op.id, op.finalTargetAmount!!, System.currentTimeMillis(),
+            "PO-INC", "Banco", "pay-inc")
+        val destMov = movements.findByIdempotencyKey("payout-pay-inc")!!
+        movUC.setVerification(operaciones, destMov.id, MovementStatus.CONFIRMADO)
+        evUC.registerEvidence(socio, EvidenceKind.COMPROBANTE_BANCARIO, "p.png",
+            "image/png", byteArrayOf(1), operationId = op.id, movementId = destMov.id)
+        // Incidencia de diferencia abierta.
+        val inc = incUC.create(operaciones, IncidenceType.PAGO_INSUFICIENTE,
+            "Operation", op.id, "Pago menor al esperado")
+        try {
+            opUC.confirmReceipt(socio, op.id)
+            fail("incidencia abierta debe bloquear")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("incidencia"))
+        }
+        // SOCIO no puede resolverla (requiere VERIFICAR).
+        try {
+            incUC.transition(socio, inc.id, IncidenceStatus.RESUELTA, "ok")
+            fail("SOCIO no resuelve incidencias de pago")
+        } catch (expected: IllegalArgumentException) { }
+        // OPERACIONES resuelve con motivo → se puede finalizar.
+        incUC.transition(operaciones, inc.id, IncidenceStatus.RESUELTA, "verificado con el banco")
+        opUC.confirmReceipt(socio, op.id)
+        assertEquals(OperationStatus.FINALIZADA, operations.operation(op.id)!!.status)
+    }
+
+    // ── ADR-007/PR-19/PR-20: contrapartes y saldos ────────────────────
+
+    @Test
+    fun `resumen por contraparte deriva de movimientos`() = runTest {
+        seedCatalog()
+        val cp = Counterparty("cp-1", null, "Socio Demo", CounterpartyKind.SOCIO,
+            null, true, "test", System.currentTimeMillis())
+        counterparties.upsertCounterparty(cp)
+        // Ingreso confirmado 100, egreso confirmado 30, ingreso declarado 50.
+        suspend fun mov(dir: MovementDirection, amt: String, status: MovementStatus) {
+            val m = movUC.registerMovement(
+                socio, "USD", Money.of("USD", amt), dir,
+                System.currentTimeMillis(), null, null, null, null, null,
+                counterpartyId = cp.id)
+            if (status == MovementStatus.CONFIRMADO) {
+                movUC.setVerification(operaciones, m.id, MovementStatus.CONFIRMADO)
+            }
+        }
+        mov(MovementDirection.INGRESO, "100", MovementStatus.CONFIRMADO)
+        mov(MovementDirection.EGRESO, "30", MovementStatus.CONFIRMADO)
+        mov(MovementDirection.INGRESO, "50", MovementStatus.DECLARADO)
+
+        val summary = cajaUC.counterpartySummary().single { it.counterparty.id == cp.id }
+        assertEquals(0, BigDecimal("100").compareTo(summary.confirmedIn))
+        assertEquals(0, BigDecimal("30").compareTo(summary.confirmedOut))
+        assertEquals(0, BigDecimal("50").compareTo(summary.pendingIn))
+        assertEquals(0, BigDecimal("70").compareTo(summary.balance))
+    }
+
+    @Test
+    fun `contraparte inexistente o inactiva se rechaza`() = runTest {
+        seedCatalog()
+        try {
+            movUC.registerMovement(
+                socio, "USD", Money.of("USD", "10"), MovementDirection.INGRESO,
+                System.currentTimeMillis(), null, null, null, null, null,
+                counterpartyId = "cp-fake")
+            fail("contraparte inexistente")
+        } catch (expected: IllegalArgumentException) { }
+    }
+
+    // ── D09/ADR-010: preferencia de liquidación ───────────────────────
+
+    @Test
+    fun `sugerencia de lote diaria agrupa por dia moneda y destino`() = runTest {
+        seedCatalog()
+        val op1 = opEnLiquidacion("10")
+        val op2 = opEnLiquidacion("20")
+        // Preferencia por depósito (defecto del perfil): solo la indicada.
+        assertEquals(listOf(op1.id), settleUC.suggestBatchFor(socio, op1.id).map { it.id })
+
+        // Con DIARIA se sugieren ambas (mismo dueño/día/moneda/destino).
+        val socioDiario = socio.copy(payoutPreference = PayoutPreference.DIARIA)
+        val suggestion = settleUC.suggestBatchFor(socioDiario, op1.id)
+            .map { it.id }.toSet()
+        assertEquals(setOf(op1.id, op2.id), suggestion)
     }
 }

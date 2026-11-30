@@ -52,6 +52,10 @@ class SupabaseAuthHttpProvider(
         RemoteAuthIdentity(id, stored["email"]?.jsonPrimitive?.content?.ifBlank { null })
     }
 
+    override suspend fun accessToken(): String? = withContext(Dispatchers.IO) {
+        sessionStore.read()?.get("access_token")?.jsonPrimitive?.content
+    }
+
     override suspend fun signOut() = withContext(Dispatchers.IO) {
         val access = sessionStore.read()?.get("access_token")?.jsonPrimitive?.content
         try { if (!access.isNullOrBlank()) request("logout", bearer = access) }

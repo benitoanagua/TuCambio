@@ -13,12 +13,20 @@ data class UserProfile(
     val active: Boolean = true,
     /** "salt$sha256" del PIN local; null = sin PIN configurado. */
     val pinHash: String? = null,
+    /** Preferencia de agrupación de liquidaciones (D09/ADR-010). */
+    val payoutPreference: PayoutPreference = PayoutPreference.POR_DEPOSITO,
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
 ) {
     val capabilities: Set<Capability> get() = RoleCapabilities.of(role)
 
     fun can(capability: Capability): Boolean = capability in capabilities
+}
+
+/** Preferencia de liquidación del socio (D09): agrupación, nunca montos. */
+enum class PayoutPreference(val label: String) {
+    POR_DEPOSITO("Por depósito"),
+    DIARIA("Diaria"),
 }
 
 enum class Role(val label: String) {

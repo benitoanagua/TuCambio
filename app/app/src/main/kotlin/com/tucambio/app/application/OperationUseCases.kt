@@ -30,6 +30,10 @@ class OperationUseCases(
     private val audit: AuditRepository,
     private val notifications: NotificationRepository,
     private val noteUC: OperationNoteUseCases,
+    private val organizations: OrganizationRepository,
+    private val evidences: EvidenceRepository,
+    private val outbox: OutboxRecorder? = null,
+    private val txRunner: suspend (suspend () -> Unit) -> Unit = { it() },
 ) {
 
     fun observeOperations(): Flow<List<Operation>> = operations.observeOperations()
@@ -144,6 +148,11 @@ class OperationUseCases(
 
         // Estimación con la tasa abierta actual (no vinculante, spec §20).
         val appSettings = catalog.settings()
+        // D04/ADR-013: TTL por organización (override local) → ajuste global
+        // → defecto 24 h. La organización activa es preferencia local.
+        val activeOrgId = organizations.activeOrganizationId(actor.id)
+        val ttlHours = activeOrgId?.let { organizations.operationTtlHours(it) }
+            ?: appSettings.operationExpirationHours ?: DEFAULT_OPERATION_TTL_HOURS
         val rounding = appSettings.rounding()
         val targetDecimals = catalog.currency(targetCurrencyCode)?.decimalPlaces ?: 2
         val openRate = rates.rateAt(pairId, System.currentTimeMillis())
@@ -185,8 +194,7 @@ class OperationUseCases(
             createdBy = actor.id,
             createdAt = now,
             updatedAt = now,
-            // null = sin expiración: la duración es política pendiente (D04/P09).
-            expiresAt = appSettings.operationExpirationHours?.let { now + it * 3_600_000L },
+            expiresAt = now + ttlHours * 3_600_000L,
             cancelReason = null,
             rejectReason = null,
             idempotencyKey = idempotencyKey?.takeIf { it.isNotBlank() },
@@ -194,7 +202,10 @@ class OperationUseCases(
             depositDestinationSnapshot = depositChannel?.snapshot(),
         )
         try {
-            operations.upsertOperation(op)
+            txRunner {
+                operations.upsertOperation(op)
+                outbox?.record(actor, SyncPayloads.createOperation(op))
+            }
         } catch (e: android.database.sqlite.SQLiteConstraintException) {
             // Carrera improbable: otro hilo insertó la misma clave entre la
             // comprobación y el alta. Se devuelve la operación ganadora.
@@ -340,6 +351,53 @@ class OperationUseCases(
             Capability.VERIFICAR, "OPERATION_APPROVED", expectedVersion = expectedVersion)
     }
 
+    /**
+     * Reapertura administrativa (D06/ADR-015): solo ADMIN, con motivo,
+     * únicamente desde RECHAZADA/CANCELADA y solo si el movimiento de
+     * origen NO está CONFIRMADO. La operación vuelve a PENDIENTE con
+     * expiresAt recalculado; el motivo queda auditado y en notas.
+     */
+    suspend fun reopen(
+        actor: UserProfile,
+        operationId: String,
+        reason: String,
+        expectedVersion: Int? = null,
+    ): Operation {
+        actor.require(Capability.ADMINISTRAR)
+        require(reason.isNotBlank()) { "La reapertura requiere motivo" }
+        val op = operations.operation(operationId) ?: error("Operación inexistente")
+        requireExpectedVersion(op, expectedVersion)
+        require(op.status == OperationStatus.RECHAZADA || op.status == OperationStatus.CANCELADA) {
+            "Solo se puede reabrir una operación rechazada o cancelada (${op.status.label})"
+        }
+        val sourceConfirmed = movements.movementsForOperation(op.id).any {
+            it.operationRole == MovementOperationRole.ORIGEN &&
+                it.status == MovementStatus.CONFIRMADO
+        }
+        require(!sourceConfirmed) {
+            "No se puede reabrir: el movimiento de origen ya está confirmado"
+        }
+        val appSettings = catalog.settings()
+        val activeOrgId = organizations.activeOrganizationId(op.ownerId)
+        val ttlHours = activeOrgId?.let { organizations.operationTtlHours(it) }
+            ?: appSettings.operationExpirationHours ?: DEFAULT_OPERATION_TTL_HOURS
+        val now = System.currentTimeMillis()
+        val updated = op.copy(
+            status = OperationStatus.PENDIENTE,
+            cancelReason = null,
+            rejectReason = null,
+            expiresAt = now + ttlHours * 3_600_000L,
+            updatedAt = now,
+        )
+        operations.upsertOperation(updated)
+        audit.audit("Operation", op.id, "OPERATION_REOPENED", actor,
+            "from=${op.status.name} reason=$reason")
+        noteUC.systemNote(op.id, "Operación reabierta por ${actor.displayName}: $reason")
+        notifications.notify("Operación reabierta",
+            "${op.id}: ${op.status.label} → Pendiente", "Operation", op.id)
+        return operations.operation(op.id) ?: updated
+    }
+
     /** EN_VERIFICACION → RECHAZADA (requiere motivo). */
     suspend fun reject(
         actor: UserProfile, operationId: String, reason: String, expectedVersion: Int? = null,
@@ -473,9 +531,19 @@ class OperationUseCases(
         requireOwnership(actor, op)
         val destination = usablePayoutDestination(destinationId, op)
         val previous = op.destinationId
+        val destinationChanged = previous != destination.id
         val updated = op.copy(
             destinationId = destination.id,
             destinationSnapshot = destination.snapshot(),
+            // D08/ADR-009: cambiar de destino invalida la autorización de
+            // terceros previa; exige nueva declaración + aprobación.
+            thirdPartyDestinationId = if (destinationChanged) null else op.thirdPartyDestinationId,
+            thirdPartyDeclaredBy = if (destinationChanged) null else op.thirdPartyDeclaredBy,
+            thirdPartyDeclaredAt = if (destinationChanged) null else op.thirdPartyDeclaredAt,
+            thirdPartyDeclaredReason = if (destinationChanged) null else op.thirdPartyDeclaredReason,
+            thirdPartyApprovedBy = if (destinationChanged) null else op.thirdPartyApprovedBy,
+            thirdPartyApprovedAt = if (destinationChanged) null else op.thirdPartyApprovedAt,
+            thirdPartyRejectionReason = if (destinationChanged) null else op.thirdPartyRejectionReason,
             updatedAt = System.currentTimeMillis(),
         )
         operations.upsertOperation(updated)
@@ -504,6 +572,112 @@ class OperationUseCases(
     }
 
     /**
+     * D08/ADR-009: un destino marcado como cuenta de terceros solo es usable
+     * si la operación tiene autorización vigente para ESE destino
+     * (declaración del titular + aprobación de VERIFICAR, sin rechazo).
+     */
+    private fun requireThirdPartyAuthorized(op: Operation, destinationId: String) {
+        require(
+            op.thirdPartyDestinationId == destinationId &&
+                op.thirdPartyDeclaredBy != null &&
+                op.thirdPartyApprovedBy != null &&
+                op.thirdPartyRejectionReason == null
+        ) {
+            "El destino es una cuenta de terceros: requiere declaración del " +
+                "titular y aprobación de operaciones para esta operación"
+        }
+    }
+
+    /**
+     * El titular declara que el destino de pago elegido es una cuenta de
+     * terceros (D08). Solo el dueño de la operación; requiere que el destino
+     * esté marcado `thirdParty` y ya seleccionado para la operación.
+     */
+    suspend fun declareThirdPartyDestination(
+        actor: UserProfile,
+        operationId: String,
+        reason: String,
+        expectedVersion: Int? = null,
+    ): Operation {
+        actor.require(Capability.OPERAR)
+        require(reason.isNotBlank()) { "La declaración de cuenta de terceros requiere motivo" }
+        val op = operations.operation(operationId) ?: error("Operación inexistente")
+        requireExpectedVersion(op, expectedVersion)
+        requireOwnership(actor, op)
+        require(op.status == OperationStatus.PENDIENTE_LIQUIDACION ||
+            op.status == OperationStatus.EN_LIQUIDACION) {
+            "La declaración de terceros solo aplica en liquidación"
+        }
+        val destinationId = op.destinationId
+            ?: error("Primero confirma el destino de pago de la operación")
+        val destination = destinations.destination(destinationId)
+            ?: error("Destino inexistente")
+        require(destination.thirdParty) {
+            "El destino ${destination.label} no está marcado como cuenta de terceros"
+        }
+        val now = System.currentTimeMillis()
+        val updated = op.copy(
+            thirdPartyDestinationId = destinationId,
+            thirdPartyDeclaredBy = actor.id,
+            thirdPartyDeclaredAt = now,
+            thirdPartyDeclaredReason = reason.trim(),
+            thirdPartyApprovedBy = null,
+            thirdPartyApprovedAt = null,
+            thirdPartyRejectionReason = null,
+            updatedAt = now,
+        )
+        operations.upsertOperation(updated)
+        audit.audit("Operation", op.id, "THIRD_PARTY_DECLARED", actor,
+            "dest=$destinationId reason=${reason.trim()}")
+        noteUC.systemNote(op.id,
+            "Declaración de cuenta de terceros para ${destination.label}: ${reason.trim()}")
+        return operations.operation(op.id) ?: updated
+    }
+
+    /**
+     * OPERACIONES/ADMIN aprueba o rechaza la declaración de cuenta de
+     * terceros (D08). La aprobación queda auditada; el rechazo exige motivo
+     * y deja la autorización inservible hasta una nueva declaración.
+     */
+    suspend fun reviewThirdPartyDestination(
+        actor: UserProfile,
+        operationId: String,
+        approve: Boolean,
+        rejectionReason: String? = null,
+        expectedVersion: Int? = null,
+    ): Operation {
+        actor.require(Capability.VERIFICAR)
+        val op = operations.operation(operationId) ?: error("Operación inexistente")
+        requireExpectedVersion(op, expectedVersion)
+        require(op.thirdPartyDeclaredBy != null && op.thirdPartyDestinationId != null) {
+            "La operación no tiene una declaración de cuenta de terceros pendiente"
+        }
+        require(op.thirdPartyApprovedBy == null && op.thirdPartyRejectionReason == null) {
+            "La declaración ya fue revisada"
+        }
+        if (!approve) {
+            require(!rejectionReason.isNullOrBlank()) {
+                "El rechazo de cuenta de terceros requiere motivo"
+            }
+        }
+        val now = System.currentTimeMillis()
+        val updated = op.copy(
+            thirdPartyApprovedBy = if (approve) actor.id else null,
+            thirdPartyApprovedAt = if (approve) now else null,
+            thirdPartyRejectionReason = if (approve) null else rejectionReason!!.trim(),
+            updatedAt = now,
+        )
+        operations.upsertOperation(updated)
+        audit.audit("Operation", op.id,
+            if (approve) "THIRD_PARTY_APPROVED" else "THIRD_PARTY_REJECTED", actor,
+            "dest=${op.thirdPartyDestinationId} ${rejectionReason?.trim() ?: ""}")
+        noteUC.systemNote(op.id,
+            if (approve) "Cuenta de terceros aprobada por ${actor.displayName}"
+            else "Cuenta de terceros rechazada por ${actor.displayName}: ${rejectionReason!!.trim()}")
+        return operations.operation(op.id) ?: updated
+    }
+
+    /**
      * PENDIENTE_LIQUIDACION → EN_LIQUIDACION: congela snapshot del destino.
      * Si el titular ya confirmó un destino (confirmPayoutDestination), se usa
      * ese; si no, se exige `destinationId` y se valida igual.
@@ -523,9 +697,26 @@ class OperationUseCases(
             val id = destinationId ?: error("Debe indicarse un destino de pago")
             usablePayoutDestination(id, op)
         }
+        // D08/ADR-009: entrar en liquidación con una cuenta de terceros
+        // exige autorización vigente (declaración + aprobación).
+        if (destination.thirdParty) {
+            requireThirdPartyAuthorized(op, destination.id)
+        }
+        val destinationChanged = confirmedId != null && confirmedId != destination.id
         val updated = transition(op, OperationStatus.EN_LIQUIDACION, actor, Capability.LIQUIDAR,
             "LIQUIDATION_REQUESTED", expectedVersion = expectedVersion) {
-            it.copy(destinationId = destination.id, destinationSnapshot = destination.snapshot())
+            it.copy(
+                destinationId = destination.id,
+                destinationSnapshot = destination.snapshot(),
+                // D08/ADR-009: destino distinto invalida la autorización previa.
+                thirdPartyDestinationId = if (destinationChanged) null else it.thirdPartyDestinationId,
+                thirdPartyDeclaredBy = if (destinationChanged) null else it.thirdPartyDeclaredBy,
+                thirdPartyDeclaredAt = if (destinationChanged) null else it.thirdPartyDeclaredAt,
+                thirdPartyDeclaredReason = if (destinationChanged) null else it.thirdPartyDeclaredReason,
+                thirdPartyApprovedBy = if (destinationChanged) null else it.thirdPartyApprovedBy,
+                thirdPartyApprovedAt = if (destinationChanged) null else it.thirdPartyApprovedAt,
+                thirdPartyRejectionReason = if (destinationChanged) null else it.thirdPartyRejectionReason,
+            )
         }
         noteUC.systemNote(operationId,
             "Liquidación solicitada con destino ${destination.label} (${destination.institution})")
@@ -569,6 +760,22 @@ class OperationUseCases(
                 payout.amount == op.finalTargetAmount &&
                 payout.amount.currencyCode == op.targetCurrencyCode
         ) { "El importe confirmado del destino no coincide con el pago de la operación" }
+        // D07/ADR-008: evidencia mínima — el movimiento de destino debe tener
+        // al menos una evidencia registrada para poder finalizar.
+        val evidenceCount = evidences.evidencesForMovement(destinationMovement.id).size
+        require(evidenceCount > 0) {
+            "No se puede finalizar: el movimiento de destino no tiene evidencia asociada"
+        }
+        // D07/ADR-008: diferencias de importe → incidencia abierta bloquea la
+        // finalización hasta que OPERACIONES la resuelva con motivo auditado.
+        val blocking = incidences.openIncidencesFor("Operation", operationId)
+            .filter {
+                it.type in PAYMENT_OR_DIFFERENCE_TYPES
+            }
+        require(blocking.isEmpty()) {
+            "No se puede finalizar: hay ${blocking.size} incidencia(s) de pago/diferencia " +
+                "abiertas; OPERACIONES debe resolverlas con motivo"
+        }
         // Captura del hecho externo verificado (PR-07, como el servidor).
         return transition(op, OperationStatus.FINALIZADA, actor, Capability.OPERAR,
             "OPERATION_FINALIZED", expectedVersion = expectedVersion) {
@@ -613,4 +820,17 @@ class OperationUseCases(
     }
 
     private fun systemActor() = UserProfile("system", "Sistema", Role.OPERACIONES)
+
+    companion object {
+        /** D04/ADR-013: defecto global de expiración cuando nada lo configura. */
+        const val DEFAULT_OPERATION_TTL_HOURS = 24L
+
+        /** D07/ADR-008: incidencias de pago/diferencia que bloquean la finalización. */
+        val PAYMENT_OR_DIFFERENCE_TYPES = setOf(
+            IncidenceType.PAGO_INSUFICIENTE,
+            IncidenceType.PAGO_EXCESIVO,
+            IncidenceType.DIFERENCIA_MONTO_MENOR,
+            IncidenceType.DIFERENCIA_MONTO_MAYOR,
+        )
+    }
 }

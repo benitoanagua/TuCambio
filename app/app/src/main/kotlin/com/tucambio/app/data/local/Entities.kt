@@ -112,6 +112,14 @@ data class OperationEntity(
     val version: Int = 1,
     /** Clave de idempotencia de la creación; única cuando no es nula. */
     val idempotencyKey: String? = null,
+    /** Autorización de cuenta de terceros por operación (D08/ADR-009). */
+    val thirdPartyDestinationId: String? = null,
+    val thirdPartyDeclaredBy: String? = null,
+    val thirdPartyDeclaredAt: Long? = null,
+    val thirdPartyDeclaredReason: String? = null,
+    val thirdPartyApprovedBy: String? = null,
+    val thirdPartyApprovedAt: Long? = null,
+    val thirdPartyRejectionReason: String? = null,
 )
 
 // ── Movimientos ──────────────────────────────────────────────────────
@@ -142,6 +150,8 @@ data class MovementEntity(
     val kind: String,
     /** Ordenante declarado (G-MOV-03); opcional. */
     val counterpartyName: String? = null,
+    /** Contraparte del catálogo (ADR-007); opcional. */
+    val counterpartyId: String? = null,
 )
 
 // ── Evidencias ───────────────────────────────────────────────────────
@@ -193,6 +203,8 @@ data class DestinationEntity(
     val validUntil: Long?,
     val createdBy: String,
     val createdAt: Long,
+    /** Cuenta de un tercero: exige autorización por operación (D08/ADR-009). */
+    val thirdParty: Boolean = false,
 )
 
 // ── Notas de operación (append-only) ─────────────────────────────────
@@ -329,6 +341,8 @@ data class UserProfileEntity(
     val active: Boolean,
     /** "salt$sha256" o null si el perfil aún no tiene PIN. */
     val pinHash: String?,
+    /** Preferencia de agrupación de liquidaciones (D09/ADR-010). */
+    val payoutPreference: String = "POR_DEPOSITO",
     val createdAt: Long,
     val updatedAt: Long,
 )
@@ -357,4 +371,57 @@ data class OrganizationMembershipEntity(
     val status: String,
     val joinedAt: Long,
     val syncedAt: Long,
+)
+
+// ── Contrapartes y configuración por organización (ADR-007/013) ──────
+
+/** Catálogo de contrapartes: sucursales, casas y socios (ADR-007). */
+@Entity(tableName = "counterparties", indices = [Index("parentId")])
+data class CounterpartyEntity(
+    @PrimaryKey val id: String,
+    val organizationId: String?,
+    val name: String,
+    val kind: String,
+    val parentId: String?,
+    val active: Boolean,
+    val createdBy: String,
+    val createdAt: Long,
+)
+
+/** Configuración local por organización (no es caché remota). */
+@Entity(tableName = "organization_settings")
+data class OrganizationSettingsEntity(
+    @PrimaryKey val organizationId: String,
+    /** null = hereda el defecto global de AppSettings (24 h, D04/ADR-013). */
+    val operationTtlHours: Long?,
+)
+
+// ── Outbox de sincronización por comandos (PR-31/ADR-004) ────────────
+
+@Entity(
+    tableName = "outbox_entries",
+    indices = [
+        Index("status"),
+        Index("organizationId"),
+        Index(value = ["idempotencyKey"], unique = true),
+    ],
+)
+data class OutboxEntryEntity(
+    @PrimaryKey val id: String,
+    /** create-currency | create-currency-pair | create-currency-rate |
+     *  create-operation | create-movement | associate-movement | transition-movement */
+    val commandType: String,
+    /** Ruta relativa del endpoint del backend (sin host). */
+    val endpoint: String,
+    /** Cuerpo JSON del request según el DTO del servidor. */
+    val payloadJson: String,
+    /** Idempotency-Key enviada al servidor; única cuando no es nula. */
+    val idempotencyKey: String,
+    /** Tenant destino; null = sin organización activa al encolar. */
+    val organizationId: String?,
+    val status: String,
+    val attempts: Int,
+    val lastError: String?,
+    val createdAt: Long,
+    val updatedAt: Long,
 )

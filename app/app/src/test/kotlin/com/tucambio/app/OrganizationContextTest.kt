@@ -52,6 +52,7 @@ class OrganizationContextTest {
             .build()
         orgRepo = OrganizationRepositoryImpl(
             context, db.organizationDao(), db.organizationMembershipDao(),
+            db.organizationSettingsDao(),
         )
         profileRepo = ProfileRepositoryImpl(context, db.userProfileDao())
         verifierAllows = false
@@ -155,6 +156,7 @@ class OrganizationContextTest {
         val repo2 = OrganizationRepositoryImpl(
             ApplicationProvider.getApplicationContext(),
             db.organizationDao(), db.organizationMembershipDao(),
+            db.organizationSettingsDao(),
         )
         assertEquals(orgA.id, repo2.activeOrganizationId(actor.id))
     }

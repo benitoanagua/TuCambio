@@ -50,11 +50,11 @@ data class PairConfiguration(
 data class AppSettings(
     val roundingModeName: String = "HALF_EVEN",
     /**
-     * Horas hasta expirar una operación pendiente. null = sin expiración:
-     * la duración es política de negocio pendiente (D04/P09), no se fija
-     * ningún valor por defecto.
+     * Horas hasta expirar una operación pendiente (D04/ADR-013): defecto
+     * global 24 h; el override por organización vive en
+     * `organization_settings`. null en filas antiguas se resuelve a 24 h.
      */
-    val operationExpirationHours: Long? = null,
+    val operationExpirationHours: Long? = 24,
     /**
      * Minuto del día UTC para el cierre automático de caja (D10 provisional:
      * hora configurable). null = sin cierre programado.

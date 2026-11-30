@@ -20,12 +20,57 @@ class CajaUseCases(
     private val audit: AuditRepository,
     private val notifications: NotificationRepository,
     private val operations: OperationRepository,
+    private val counterparties: CounterpartyRepository,
 ) {
 
     fun observeClosings(): Flow<List<CajaClosing>> = caja.observeClosings()
     suspend fun closings() = caja.closings()
     suspend fun balances() = movements.balancesByCurrency()
     suspend fun movements() = movements.movements()
+
+    /**
+     * Saldos por contraparte (G-CAJ-01/G-CAJ-04, ADR-007): entradas,
+     * salidas, pendiente y saldo informativo "a favor/en contra" por
+     * contraparte y moneda. Todo derivado de los movimientos — nunca
+     * editable. Los ajustes (kind=AJUSTE) cuentan como movimientos.
+     */
+    suspend fun counterpartySummary(): List<CounterpartySummary> {
+        val catalog = counterparties.counterparties().associateBy { it.id }
+        data class Acc(
+            var inAmt: java.math.BigDecimal = java.math.BigDecimal.ZERO,
+            var outAmt: java.math.BigDecimal = java.math.BigDecimal.ZERO,
+            var pin: java.math.BigDecimal = java.math.BigDecimal.ZERO,
+            var pout: java.math.BigDecimal = java.math.BigDecimal.ZERO,
+        )
+        val acc = mutableMapOf<Pair<String, String>, Acc>()
+        for (m in movements.movements()) {
+            val cpId = m.counterpartyId ?: continue
+            if (catalog[cpId]?.active != true) continue
+            val key = cpId to m.currencyCode
+            val a = acc.getOrPut(key) { Acc() }
+            val signed = if (m.direction == MovementDirection.INGRESO) m.amount.amount
+                else m.amount.amount.negate()
+            when (m.status) {
+                MovementStatus.CONFIRMADO ->
+                    if (signed.signum() >= 0) a.inAmt = a.inAmt.add(signed)
+                    else a.outAmt = a.outAmt.add(signed.negate())
+                MovementStatus.DECLARADO, MovementStatus.EN_VERIFICACION ->
+                    if (signed.signum() >= 0) a.pin = a.pin.add(signed)
+                    else a.pout = a.pout.add(signed.negate())
+                MovementStatus.NO_CONFIRMADO -> Unit
+            }
+        }
+        return acc.map { (key, a) ->
+            CounterpartySummary(
+                counterparty = catalog.getValue(key.first),
+                currencyCode = key.second,
+                confirmedIn = a.inAmt,
+                confirmedOut = a.outAmt,
+                pendingIn = a.pin,
+                pendingOut = a.pout,
+            )
+        }.sortedWith(compareBy({ it.counterparty.name }, { it.currencyCode }))
+    }
 
     /**
      * Ajuste contable: registra un movimiento AJUSTE ya CONFIRMADO con
