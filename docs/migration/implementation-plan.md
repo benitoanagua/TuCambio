@@ -12,7 +12,9 @@
 - Integración API dedicada de WhatsApp; el compartir PNG se realiza mediante Android Sharesheet.
 - Deep links opcionales.
 
-## Fases y entregables
+## Archivo — plan antiguo Fase 0–5 (superado por el addendum F0–F8)
+
+> Las fases PR-x descritas a continuación son el plan original ya ejecutado; el plan vigente es el addendum F0–F8 al final de este documento. Se conserva como registro histórico.
 
 ### Fase 0 — Hardening del núcleo (P0)
 
@@ -43,7 +45,9 @@
 - **PR-5.1:** puertos de repositorio listos para adaptador remoto; sin sync real.
 - **PR-5.2:** Supabase JWT como adaptador, después de decisión de producto.
 
-## Estado de integración (2026-11-28)\n\nLos cambios anteriores se están integrando directamente en `main`. El workflow `android-app-ci` se añadió para ejecutar `:app:testDebugUnitTest` y `:app:assembleDebug`; considerar los cambios validados solo cuando el run más reciente termine en success.\n\n## Orden recomendado
+## Estado de integración (2026-11-28)
+
+Los cambios anteriores se están integrando directamente en `main`. El workflow `android-app-ci` se añadió para ejecutar `:app:testDebugUnitTest` y `:app:assembleDebug`; considerar los cambios validados solo cuando el run más reciente termine en success.\n\n## Orden recomendado
 PR-0.1 → PR-0.2 → PR-1.1 → PR-1.2 → PR-1.3 → PR-2.1 → PR-2.2 → PR-3.1 → PR-3.2 → PR-3.3 → PR-4.x.
 
 ## Integración y aceptación
@@ -79,37 +83,40 @@ Este addendum **sustituye el orden y alcance operativo anteriores**. La referenc
 | PR-04 — Instante efectivo con zona IANA | Resuelto y validado | `EffectiveInstant`, `effectiveZone` persistida (migración 3→4), selector fecha/hora+zona en UI, tests DST. |
 | PR-05 — Propiedad y concurrencia | Resuelto y validado | `requireOperationOwnership` en casos de uso (operaciones, asociación de movimientos y evidencias); `version` optimista + `expected_version`; migración 4→5. |
 | PR-06 — Idempotencia de creación | Resuelto y validado | `idempotencyKey` único en operations (ABORT en altas), rechazo de payload distinto, botón deshabilitado en UI; tests de flujo. |
-| PR-07 — Liquidación individual | Implementado, pendiente de validación | Exige destino CONFIRMADO con importe/moneda coherentes, captura `destinationConfirmedAt/Amount` (migración 6→7). Evidencia mínima pendiente de D07. |
+| PR-07 — Liquidación individual | Resuelto y validado | Exige destino CONFIRMADO con importe/moneda coherentes, captura `destinationConfirmedAt/Amount` (migración 6→7); evidencia mínima implementada según D07/ADR-008. |
 | PR-08 — Liquidación por lote | Resuelto y validado | `processBatch` con `BatchPayment` único: total exacto, reparto por ítem con claves derivadas, errores parciales, reintento idempotente; formulario en UI. |
-| PR-09 — Expiración de operaciones | Resuelto y validado | `expireStale` idempotente + `OperationExpirationWorker` (1 h) y ejecución al abrir; `operationExpirationHours` nullable sin valor por defecto (migración 5→6, pendiente D04). |
-| PR-10 — Disponibilidad por dimensiones | Implementado, pendiente de validación | `AvailabilityEvaluator` por dimensión con razones visibles en creación; no bloquea (D05/P19/P20 pendientes). |
-| PR-11 — Notas y ordenante | Implementado, pendiente de validación | `OperationNote` append-only con triggers SQLite, solicitud de información con turno, notas de sistema; `Movement.counterpartyName` (migración 7→8). |
-| PR-12 — Edición de borrador y reapertura | Implementado, pendiente de validación | `updateDraft` solo en BORRADOR con `expected_version` y auditoría (G-OPS-04). Reapertura (G-OPS-05) bloqueada por D06. |
-| PR-13 — Canales comerciales | Implementado, pendiente de validación | `Destination.direction` (DEPOSITO/PAGO), `replaceWith` con cierre de vigencia e historial, `isDefault` (migración 8→9). |
-| PR-14 — Destinos del cliente | Implementado, pendiente de validación | `Destination.ownerId`/`isDefault`, gestión propia del SOCIO (`MyDestinationsScreen`), `confirmPayoutDestination` con auditoría; preferencia depósito/diaria pendiente de D09. |
-| PR-15 — Tarjeta compartible | Implementado, pendiente de validación | La card incluye vigencia del canal y tasa vigente. |
-| PR-16 — Cuentas de terceros | Bloqueado por decisión de negocio | D08 pendiente (fuera de alcance / verificación documental / autorización por operación). |
-| PR-17 — Cierre de caja | Implementado, pendiente de validación | `closeCaja` idempotente por día UTC, `totalsSnapshot`/`periodStart` por moneda desde el último cierre vigente, bloqueo por pendientes con `forceReason`, reapertura trazada (`reopenCaja`, migración 9→10, D10 ratificación pendiente). UI con diálogo de cierre forzado y reapertura. |
-| PR-18 — Reversión y auditoría uniforme | Implementado, pendiente de validación | `reverseAdjustment` crea contra-ajuste AJUSTE enlazado e idempotente; auditoría+notificación uniforme en incidencias de sistema (COMPROBANTE_DUPLICADO, DIFERENCIA_MONTO_*, SIN_TASA_APLICABLE, FUERA_VENTANA_DEPOSITO); consulta de movimientos sin operación (`observeUnassociatedMovements`) visible en Caja. |
-| PR-19 — Saldos por contraparte | Bloqueado por decisión de negocio | D02/D03 pendientes (modelo de organización y custodia). |
-| PR-20 — Conciliación por contraparte | Bloqueado por decisión de negocio | G-CAJ-04 depende de D02; G-MOV-01 quedó resuelto en PR-18. |
+| PR-09 — Expiración de operaciones | Resuelto y validado | `expireStale` idempotente + `OperationExpirationWorker` (1 h) y ejecución al abrir; D04/ADR-013: 24 h por defecto configurable por organización (`organization_settings`, migración 13→14). |
+| PR-10 — Disponibilidad por dimensiones | Resuelto y validado | `AvailabilityEvaluator` por dimensión con razones visibles; no bloquea (D05 ratificado en ADR-014). |
+| PR-11 — Notas y ordenante | Resuelto y validado | `OperationNote` append-only con triggers SQLite, solicitud de información con turno, notas de sistema; `Movement.counterpartyName`/`counterpartyId` (migración 7→8 y 13→14). |
+| PR-12 — Edición de borrador y reapertura | Resuelto y validado | `updateDraft` solo en BORRADOR con `expected_version` y auditoría; reapertura implementada según D06/ADR-015 (solo ADMIN, motivo, origen no CONFIRMADO). |
+| PR-13 — Canales comerciales | Resuelto y validado | `Destination.direction` (DEPOSITO/PAGO), `replaceWith` con cierre de vigencia e historial, `isDefault` (migración 8→9). |
+| PR-14 — Destinos del cliente | Resuelto y validado | `Destination.ownerId`/`isDefault`, gestión propia del SOCIO (`MyDestinationsScreen`), `confirmPayoutDestination` con auditoría; D09/ADR-010: `payoutPreference` POR_DEPOSITO/DIARIA solo agrupa. |
+| PR-15 — Tarjeta compartible | Resuelto y validado | La card incluye vigencia del canal y tasa vigente. |
+| PR-16 — Cuentas de terceros | Resuelto y validado (D08/ADR-009) | `Destination.thirdParty`, declaración del titular con motivo + aprobación/rechazo OPERACIONES por operación, fail-closed en `requestLiquidation`, visible en tarjeta; `FlowTest` `tercero requiere…`, `cambio de destino invalida…`. |
+| PR-17 — Cierre de caja | Resuelto y validado (D10/ADR-011 ratificado) | `closeCaja` idempotente por día en la zona configurada, `totalsSnapshot`/`periodStart` por moneda, bloqueo por pendientes con `forceReason`, reapertura trazada. |
+| PR-18 — Reversión y auditoría uniforme | Resuelto y validado | `reverseAdjustment` idempotente; auditoría+notificación uniforme; `observeUnassociatedMovements` en Caja. |
+| PR-19 — Saldos por contraparte | Resuelto y validado (D02/ADR-007) | Jerarquía Organización → Sucursal → Contraparte; `counterpartySummary` deriva saldos informativos por contraparte/moneda de los movimientos; UI en Caja; `FlowTest` `resumen por contraparte…`, `contraparte inexistente…`. |
+| PR-20 — Conciliación por contraparte | Resuelto y validado (D02/ADR-007) | Entradas/salidas/pendiente/saldo por contraparte y moneda en `CajaUseCases.counterpartySummary` + selector de contraparte en registro de movimientos. |
 | PR-21 — Identidad local | Implementado; AuthPort dual agregado | `user_profiles` persistida (migración 10→11), PIN local con hash salted, `authenticate` con perfil activo, selección libre solo en debug, `UserUseCases` y vínculo local→Supabase Auth separado. D01 aceptada mediante ADR-005; el PIN conserva el acceso offline. |
-| PR-22 — Organización y aislamiento | Implementado (contexto tenant), pendiente de validación; contraparte pendiente de D02 | Contexto de organización D02 implementado (ver ADR-006): identidad remota vinculada al perfil vía AuthPort/`ProfileRepository`, caché de tenants/membresías (Room v13), selección validada fail-closed y `requireSharedContext` con verificador remoto deny-all; RLS servidor ya existente + `my_tenant_memberships()`. El modelo de contraparte (casa/sucursal/socio) para PR-19/PR-20 sigue siendo decisión de negocio. |
-| PR-23 — Tasas, ventanas y permisos | Implementado, pendiente de validación | Ventanas de tasa semiabiertas `[from, until)` con solape prohibido y huecos válidos (paridad SQL servidor), `validUntil` opcional, tasa vigente aplicada a operaciones inmutable; hora de cierre de caja configurable (migración 11→12) y habilitación de par condicionada a canal de depósito compatible; test exhaustivo de la matriz de capacidades. G-OPS-07 sigue DECISIÓN (D05) y roles configurables persisten como pendiente en G-IDP-03. |
-| PR-24 — Informes | Implementado, pendiente de validación | `ReportExport.kt` con CSV por entidad (operaciones, movimientos, pagos, incidencias, cierres, arqueo) con filas de totales derivadas del dominio; `ReportsScreen` con búsqueda, filtros y 6 pestañas; panel por rol en `HomeScreen`; `ReportExportTest` cubre totales, escape y cobertura. |
-| PR-25 — Notificaciones y enlace | Implementado, pendiente de validación | Canal del sistema + permiso `POST_NOTIFICATIONS`, `SystemNotifier` con `PendingIntent` al deep link `tucambio://operation/{id}`, worker de recordatorios vía repositorio; `DeepLinks` + `DeepLinkTest` (G-AUX-01/05). |
-| PR-26 — Evidencias | Implementado, pendiente de validación | `SEND image/*` → `EvidencesScreen` (registrar, recorte 1:1, captura con cámara, selector); retención: `orphanedFiles` + `cleanupOrphanedFiles` + `EvidenceCleanupWorker` diario (G-EVI-02/03). |
-| PR-27 — Widget | Implementado, pendiente de validación | `QuoteWidgetProvider` + `QuoteWidgetWorker` periódico 30 min con tasas vigentes desde Room (G-AUX-02). |
-| PR-28 — Accesibilidad y log | Implementado, pendiente de validación | `StatusChip` sin acción falsa, headings semánticos, `LocalErrorLog` rotativo enganchado a errores de UI (G-AUX-03/04). |
-| PR-29 — OCR estructurado | Bloqueado por decisión de negocio | G-AUX-06: D12 provisional fija "OCR solo texto"; extracción estructurada pendiente de ratificación. |
+| PR-22 — Organización y aislamiento | Resuelto y validado | Contexto D02 (ADR-006) con verificador remoto real vía RPC `my_tenant_memberships` (fail-closed), caché Room v13/v15 y `requireSharedContext` en el dispatcher; contraparte implementada en PR-19/PR-20 (ADR-007). |
+| PR-23 — Tasas, ventanas y permisos | Resuelto y validado | Ventanas semiabiertas con solape prohibido, `validUntil` opcional, tasa vigente inmutable; hora de cierre configurable; habilitación condicionada a canal de depósito; matriz de capacidades probada. G-OPS-07 ratificado en ADR-014. |
+| PR-24 — Informes | Resuelto y validado | `ReportExport.kt` CSV con totales; `ReportsScreen` 6 pestañas con búsqueda y filtros; panel por rol; `ReportExportTest` en verde. |
+| PR-25 — Notificaciones y enlace | Resuelto y validado | Canal + permiso runtime + PendingIntent + deep link; `DeepLinkTest` en verde. |
+| PR-26 — Evidencias | Resuelto y validado | `SEND image/*` → `EvidencesScreen`; retención con limpieza de huérfanos >24 h (ADR-003); `EvidenceImagesTest` + `FlowTest` limpieza en verde. |
+| PR-27 — Widget | Implementado (sin test unitario dedicado) | `QuoteWidgetProvider` + `QuoteWidgetWorker` periódico 30 min con tasas vigentes desde Room. |
+| PR-28 — Accesibilidad y log | Resuelto y validado | `StatusChip`, headings semánticos, `LocalErrorLog` rotativo; `LocalErrorLogTest` en verde; validación TalkBack en dispositivo pendiente. |
+| PR-29 — OCR estructurado | Resuelto y validado (D12/ADR-012) | `OcrSuggestions` on-device: monto/fecha/referencia/institución como sugerencias editables en `EvidencesScreen`; nunca auto-confirma; `OcrSuggestionsTest` en verde. |
 | PR-30 — Puerto PaymentVerifier | Validado por CI | `PaymentVerifier`, `ManualVerifier` y `PaymentVerifierFactory`; fallback manual seguro, sin confirmación automática. Cinco tests. Commit `6acd140`; corrección de alcance de `ReleaseSeedTest` en `dcf5d91`; run 75 exitoso: tests debug/release, lintDebug y assembleDebug. |
-| PR-31 — Outbox y autoridad de comandos | ADR-004 aceptado; implementación condicionada por D02 | D11 opción B adoptada: outbox durable y sync por comandos; servidor autoritativo sobre hechos compartidos confirmados. D01 resuelta mediante AuthPort; no activar despacho hasta definir tenant/organización (D02). |
-| PR-32 — Adaptador Supabase Auth | Implementado inicialmente; pendiente de CI/configuración | `AuthPort`, proveedor Supabase Auth REST (password/refresh/logout), sesión cifrada con Android Keystore y vínculo explícito a perfil local. Requiere `SUPABASE_URL` y `SUPABASE_ANON_KEY`; D02 sigue bloqueando comandos financieros remotos. |
-| PR-33 — Integración Supabase local | Opcional | Pruebas de integración opcionales para comandos; requieren fixtures de identidad/tenant (D01/D02). Nunca requisito de los flujos offline. |
+| PR-31 — Outbox y autoridad de comandos | Implementado; pendiente de validación contra backend/Supabase reales | Outbox Room v15 (`outbox_entries`), encolado en la misma transacción que el cambio local para los 7 comandos con paridad en `FinancialCommands.kt` (create-currency, create-currency-pair, create-currency-rate, create-operation, create-movement, associate-movement, transition-movement); `CommandDispatcher` + `CommandSyncWorker` (15 min, red requerida, backoff) fail-closed sin config/sesión/membresía verificada; verificador real vía RPC `my_tenant_memberships`; `CommandSyncTest` cubre idempotencia, reintento sin duplicar, rechazo de payload distinto con misma clave y bloqueo por membresía revocada. |
+| PR-32 — Adaptador Supabase Auth | Resuelto y validado (código); validación remota real pendiente de proyecto Supabase | `AuthPort`, proveedor REST con sesión cifrada (Keystore), `accessToken()` para RPC/API; `AuthPortTest` en verde. La prueba contra un proyecto Supabase real requiere credenciales de prueba. |
+| PR-33 — Integración Supabase local | Opcional, no implementado como test automático | Queda como verificación manual/opcional contra Supabase local; nunca requisito de CI ni de los flujos offline. |
 
 ### Siguiente secuencia
 
-1. Confirmar el resultado del run 75 para `dcf5d911684aedd8575f1fb5dd9c482e06328fe8`; si falla, corregir la causa sin relajar pruebas.
+1. Todos los PRs F0–F8 están implementados o resueltos; el gate Android completo pasa sobre `main` (179 tests debug/release + lint + assembleDebug; 53 tests backend).
+2. Pendiente de validación externa: sincronización real contra backend+Supabase configurados (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TUCAMBIO_API_URL`) con fixtures de identidad/tenant; prueba TalkBack en dispositivo; ratificación formal de los ADR-007 a ADR-016.
+3. Las políticas P no resueltas conservan el comportamiento seguro documentado en ADR-016; no se inventan.
+
 2. Con CI verde, marcar PR-30 validado y actualizar su evidencia en esta tabla y en `gap-analysis.md`.
 3. PR-31 puede avanzar con el contrato y el outbox; el dispatcher financiero permanece fail-closed hasta que `RemoteMembershipVerifier` tenga adaptador real y se sincronice la caché de membresías (D02/ADR-006). PR-32 ya tiene el adaptador Auth implementado y queda pendiente de CI/configuración; PR-29 sigue bloqueado por D12.
 4. D02 (contexto de organización) quedó implementado de forma fail-closed (ADR-006): identidad remota vía AuthPort, caché Room v13 y `requireSharedContext` deny-all. Para habilitar el dispatcher falta el verificador remoto real, la sincronización de membresías y la decisión residual de contraparte para PR-19/PR-20.

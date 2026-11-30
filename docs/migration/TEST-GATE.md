@@ -78,3 +78,18 @@ Se añadió AuthPort, vínculo de identidad remota en DataStore, proveedor Supab
 - Nuevo `OrganizationContextTest`: dominio, persistencia (DataStore, offline), seguridad (manipulación del id, revocación, membresía ajena, ausencia de sesión, fail-closed de `requireSharedContext`).
 - Migración SQL `20261129000100_my_memberships.sql` + `assert_my_memberships.sql` verificados en PostgreSQL 17 (Docker) junto a todas las migraciones y asserts existentes; registrado en `backend-ci.yml`.
 - `:app:testDebugUnitTest`, `:app:testReleaseUnitTest`, `:app:lintDebug` y `:app:assembleDebug` en verde sobre el código D02 (BUILD SUCCESSFUL).
+
+## Reejecución — decisiones D02–D12, PR-16/19/20/29 y PR-31 (2026-11-30, `main`)
+
+- Esquemas Room **v1–v15** versionados; `RoomSchemaMigrationTest` valida la cadena completa de migraciones hasta v15 con `MigrationTestHelper`, incluidos los casos puntuales v11→v13, v12→v13 y v14→v15 (nuevas tablas `counterparties`, `organization_settings`, `outbox_entries`).
+- Migraciones nuevas registradas en `AppContainer`: `MIGRATION_13_14` (contrapartes, `thirdParty` en destinos, campos de terceros en operaciones, `payoutPreference`, `organization_settings`) y `MIGRATION_14_15` (`outbox_entries` con `idempotencyKey` UNIQUE).
+- Comando ejecutado: `cd app && ./gradlew --no-daemon :app:testDebugUnitTest :app:testReleaseUnitTest :app:lintDebug :app:assembleDebug` → **BUILD SUCCESSFUL**.
+- Tests reales contados desde `app/build/test-results`: **179 tests en `testDebugUnitTest`** (1 skipped: `ReleaseSeedTest` por assumption de variante) y **179 en `testReleaseUnitTest`** (0 skipped); **0 fallos** en ambas. Backend: **53 tests, 0 fallos** (ejecutado previamente sobre el mismo código de backend, sin cambios desde entonces).
+- Nuevos tests: `CommandSyncTest` (7 casos: encolado idempotente, rechazo de payload distinto con misma clave, no-despatch sin configuración ni sesión, bloqueo por membresía revocada, reintento sin duplicar, aislamiento por organización), casos de reapertura/terceros/evidencia/contraparte/lote-diario en `FlowTest`, `OcrSuggestionsTest`, y el caso de migración v14→v15.
+- Backend/supabase sin cambios en esta iteración; las migraciones SQL y asserts PostgreSQL 17 siguen verdes según la ejecución documentada en la sección D02.
+
+### Pendiente de validación (no ejecutado)
+
+- Sincronización real de comandos contra un backend + Supabase configurados (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TUCAMBIO_API_URL`): requiere credenciales y fixtures de identidad/tenant; PR-33 queda como verificación opcional manual, nunca requisito de CI.
+- Validación TalkBack en dispositivo físico.
+- Ratificación formal de los ADR-007 a ADR-016 (estado provisional).

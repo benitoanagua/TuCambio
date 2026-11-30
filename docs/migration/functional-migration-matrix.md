@@ -1,6 +1,6 @@
 # Matriz de migración funcional — Tu-Pago-App → TuCambio
 
-Estado tras la ejecución del plan de migración en `main` (PR-00 a PR-29; F8 pendiente de D11).
+Estado tras la ejecución del plan de migración en `main` (PR-00 a PR-33; D11 resuelta por ADR-004; decisiones D02–D12 resueltas por ADR-007 a ADR-016, pendientes solo de ratificación formal).
 
 La app Android nueva vive en `app/` (proyecto Gradle independiente,
 paquete `com.tucambio.app`, offline-first con Room). El backend Ktor
@@ -18,7 +18,7 @@ existente en `backend/` no fue modificado.
 
 | # | Flujo origen (Tu-Pago-App) | Destino TuCambio | Estado | Notas |
 |---|---------------------------|------------------|--------|-------|
-| 1 | Autenticación Firebase | Selector de perfil local (ADMIN/OPERACIONES/TASAS/SOCIO) | Diferencia | Modo local de pruebas, no autenticación de producción. Permisos por rol implementados en casos de uso. |
+| 1 | Autenticación Firebase | PIN local por perfil (AuthPort dual: PIN offline + Supabase Auth remoto con vínculo explícito) | Diferencia | PIN local para operar offline (ADR-005); la sesión Supabase remota es opcional, cifrada con Keystore y nunca concede membresía por sí sola. Permisos por rol en casos de uso. |
 | 2 | Catálogo de monedas | `Currency`, `CurrencyPair`, catálogo en Room | Completo | Multi-moneda, genérico (sin ARS/BOB hardcodeados). |
 | 3 | Tasas compra/venta | `ExchangeRate`, vigencia `[válidaDesde, válidaHasta)`, histórico | Completo | Resolución por instante efectivo del movimiento origen (regla M13 adaptada). INV12: no se inventan tasas. |
 | 4 | Cotización previa | Cálculo en `ExchangeCalculator` + pantalla de operación | Completo | BigDecimal, escala por moneda, RoundingMode explícito (HALF_EVEN). |
@@ -28,13 +28,13 @@ existente en `backend/` no fue modificado.
 | 8 | Revisión/aprobación | `setVerification`, `approveForLiquidation`, rechazo con motivo, incidencias | Completo | Roles verificados en casos de uso; historial en `AuditEvent`. |
 | 9 | Liquidación individual | `Settlement` (solicitud → pago → comprobante → confirmación recepción) | Completo | Destino de pago validado; pago usa moneda de recepción de la operación. |
 | 10 | Liquidación por lote | `SettlementBatch` con procesamiento por operación | Completo | Error parcial no pierde operaciones; reintento idempotente. |
-| 11 | Cuentas / destinos de pago / QR | `Destination` por canal comercial (dirección INGRESO/EGRESO) | Parcial | CRUD, predeterminado por usuario, snapshot en operación y tarjeta compartible con tasa vigente (PR-13/14/15). Cuentas de terceros pendientes de D08. |
-| 12 | Administración de usuarios/perfiles | `user_profiles` persistida + PIN local (`PinHash`) | Parcial | CRUD, activar/desactivar, cambio de PIN, borrado bloqueado con historial (PR-21); PIN exigido en release. Identidad real/Supabase Auth pendiente (D01/D11). |
-| 13 | Caja, cuentas corrientes y ajustes | `CajaUseCases` (apertura/cierre, ajustes con movimiento de contrapartida, arqueo) | Completo | Todo ajuste registra su movimiento; saldos no se modifican sin traza. |
+| 11 | Cuentas / destinos de pago / QR | `Destination` por canal comercial (dirección INGRESO/EGRESO) + `thirdParty` | Completo | CRUD, predeterminado por usuario, snapshot en operación, tarjeta compartible con tasa vigente y cuentas de terceros con autorización por operación (PR-13/14/15/16, ADR-009). |
+| 12 | Administración de usuarios/perfiles | `user_profiles` persistida + PIN local + vínculo remoto | Completo | CRUD, activar/desactivar, cambio de PIN, borrado bloqueado con historial (PR-21); PIN offline + Supabase Auth remoto mediante AuthPort (PR-32, ADR-005). |
+| 13 | Caja, cuentas corrientes y ajustes | `CajaUseCases` + saldos por contraparte | Completo | Cierre idempotente por día en zona configurada, ajustes con contrapartida, reversión idempotente y saldos informativos por contraparte/moneda derivados de movimientos (PR-17/18/19/20, ADR-007/011). |
 | 14 | Reportes e historial | `ReportExport` CSV con totales + `ReportsScreen` | Completo | 6 pestañas (operaciones, movimientos, pagos, incidencias, cierres, arqueo), búsqueda, filtros moneda/rango, totales por entidad, panel por rol en Home (PR-24). PDF no incluido. |
 | 15 | Notificaciones | Bandeja Room + notificaciones del sistema | Completo | Canal `tucambio-operaciones`, permiso runtime, `PendingIntent` al deep link de la operación; recordatorio WorkManager ≥24 h (PR-25). Push/FCM fuera del alcance offline. |
 | 16 | Widgets | `QuoteWidgetProvider` + `QuoteWidgetWorker` | Completo | Widget de cotización (RemoteViews) actualizado cada 30 min y al instalarse, leyendo tasas vigentes desde Room (PR-27). |
-| 17 | Sincronización Firebase/Supabase | — | N/A | El modo local no sincroniza; arquitectura de repositorios permite añadir sincronización futura sin tocar dominio. |
+| 17 | Sincronización Firebase/Supabase | Outbox de comandos + dispatcher fail-closed | Parcial | Outbox durable Room v15 con los 7 comandos de paridad backend; `CommandSyncWorker` envía solo con configuración, sesión remota y membresía verificada (`requireSharedContext` + RPC `my_tenant_memberships`); servidor autoritativo, sin last-write-wins (PR-31, ADR-004). Validación contra backend/Supabase reales pendiente de credenciales de prueba. |
 | 18 | Deep link a operación | `tucambio://operation/{id}` | Completo | Ruta Navigation Compose, `singleTask`/`onNewIntent`, `DeepLinks.operationId` cubierto por `DeepLinkTest` (PR-25). |
 
 ## Reglas de negocio preservadas
@@ -67,9 +67,9 @@ La tabla de inventario anterior conserva la clasificación funcional del anális
 - **Paridad de cálculo (PR-03):** existen 31 vectores JSON compartidos entre app y backend. No confundir existencia de vectores con validación del último commit.
 - **Room (PR-01):** esquemas v1–v13 versionados; `RoomSchemaMigrationTest` valida la cadena de migraciones hasta v13 con `MigrationTestHelper`; el worker reutiliza la instancia de base del contenedor.
 - **Seed release (PR-02):** `AppContainer.seed()` solo carga datos demo cuando `BuildConfig.DEBUG` es true. `ReleaseSeedTest` debe ejecutarse únicamente en la variante release; el run 74 reveló que el test también se ejecutaba en debug. Se añadió una assumption para limitar esa comprobación a release.
-- **PaymentVerifier (PR-30):** implementados el puerto, `ManualVerifier` y `PaymentVerifierFactory`. Los métodos sin adaptador específico vuelven a revisión manual; ningún verificador local confirma pagos. Cinco tests añadidos. Pendiente de CI.
-- **CI:** el workflow ejecuta tests debug/release, lintDebug y assembleDebug. El run 74 falló por el alcance incorrecto de `ReleaseSeedTest`; el run 75, sobre el commit `dcf5d911684aedd8575f1fb5dd9c482e06328fe8`, debe confirmar la corrección antes de declarar el gate verde.
-- **Decisiones:** PR-29 permanece bloqueado por D12. PR-31 a PR-33 permanecen bloqueados por D11 (y PR-32 también por D01). No implementar sincronización, outbox ni autenticación remota sin decisión expresa.
+- **PaymentVerifier (PR-30):** puerto, `ManualVerifier` y `PaymentVerifierFactory` con fallback manual seguro; validado por CI (run 75) y `PaymentVerifierTest`.
+- **CI:** el workflow `android-app-ci` ejecuta tests debug/release, lintDebug y assembleDebug; el run 75 sobre `dcf5d911684aedd8575f1fb5dd9c482e06328fe8` terminó en success. La ejecución local más reciente del gate completo (2026-11-30): 179 tests en `testDebugUnitTest` y `testReleaseUnitTest`, `lintDebug` y `assembleDebug` en verde; 53 tests backend en verde.
+- **Decisiones:** D11 resuelta por ADR-004 (outbox + comandos). D02–D12 resueltas provisionalmente por ADR-006 a ADR-016 con implementación y tests; PR-16 (terceros), PR-19/20 (saldos y conciliación por contraparte), PR-29 (OCR estructurado) y PR-31 (outbox + dispatcher fail-closed) implementados. PR-32 (Auth) implementado; PR-33 queda como verificación opcional no automática.
 
 Esta nota actualiza la fotografía de implementación; no modifica reglas de negocio ni convierte decisiones pendientes en decisiones adoptadas.
 
@@ -77,3 +77,9 @@ Esta nota actualiza la fotografía de implementación; no modifica reglas de neg
 ## Decisión D11 — sincronización por comandos (2026-11-29)
 
 D11 deja de estar pendiente: se adopta la opción B mediante [ADR-004](./ADR-004-sync-por-comandos.md). La app conserva Room y su operación offline; la sincronización futura será por comandos idempotentes, con el servidor como autoridad sobre hechos compartidos confirmados. No se adopta réplica completa ni last-write-wins. El dispatcher no se activa hasta resolver D01 (identidad Supabase↔perfil local) y D02 (tenant/organización). Solo se sincronizarán comandos con paridad de backend; el resto seguirá local.
+
+## Actualización 2026-11-30 — decisiones D02–D12 y sincronización
+
+- Room v15 añade `counterparties`, `organization_settings` y `outbox_entries` (migraciones 13→14 y 14→15 registradas y cubiertas por `RoomSchemaMigrationTest`).
+- PR-16: cuentas de terceros con autorización por operación (ADR-009). PR-19/20: catálogo de contrapartes y saldos informativos derivados (ADR-007). PR-29: OCR estructurado como sugerencias editables (ADR-012). PR-31: outbox + dispatcher fail-closed (ADR-004).
+- Los estados "Completo" se refieren a la existencia y cobertura de tests del flujo en el gate local; la sincronización remota real sigue pendiente de validación con credenciales de prueba (PR-31/PR-33).

@@ -45,8 +45,32 @@ Instalar el APK en un dispositivo/emulador:
 ```
 
 La app arranca sin internet. Al primer inicio ejecuta un seed
-determinista e idempotente (monedas ARS/BOB/USD, pares, tasas, perfiles
-de prueba ADMIN/OPERACIONES/TASAS/SOCIO).
+determinista e idempotente solo en builds debug (monedas, pares,
+tasas, perfiles de prueba ADMIN/OPERACIONES/TASAS/SOCIO); en release
+arranca vacía.
+
+## Modo offline y sincronización opcional
+
+Toda la operación es offline-first: ningún flujo requiere red,
+Docker ni Supabase. Los datos viven en Room (`tucambio.db`, versión
+15, migraciones registradas y probadas con `MigrationTestHelper`).
+
+La sincronización por comandos (PR-31, ADR-004) es opcional y
+fail-closed. Para habilitarla hay que compilar con:
+
+```bash
+./gradlew :app:assembleDebug \
+  -PSUPABASE_URL=https://<proyecto>.supabase.co \
+  -PSUPABASE_ANON_KEY=<anon key> \
+  -PTUCAMBIO_API_URL=https://<backend>
+```
+
+(o las variables de entorno equivalentes). Sin esas variables el
+outbox sigue encolando comandos localmente y el dispatcher no envía
+nada. El envío además exige sesión Supabase remota y membresía
+verificada en el servidor (`my_tenant_memberships`); nunca se usa
+`service_role` ni se marcan comandos como enviados sin confirmación
+del backend.
 
 ## Estructura
 
@@ -62,7 +86,8 @@ de prueba ADMIN/OPERACIONES/TASAS/SOCIO).
 
 ## Notas
 
-- Los perfiles son una herramienta local de pruebas, no autenticación
-  de producción.
+- Los perfiles locales más el PIN son la identidad de operación
+  offline (ADR-005); la identidad remota Supabase se vincula
+  explícitamente y no concede membresía por sí sola.
 - La matriz de migración funcional está en
   `../docs/migration/functional-migration-matrix.md`.
