@@ -240,6 +240,12 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
             syncUC.syncNow(me)?.let { notify(it) } ?: notify("Sincronización programada")
         }
     }
+    fun restoreSyncEntry(entryId: String, reason: String) = run {
+        profile.value?.let { syncUC.restoreEntry(it, entryId, reason); notify("Comando restaurado") }
+    }
+    fun rescanSyncData() = run {
+        profile.value?.let { syncUC.rescanLocalData(it); notify("Re-escaneo de datos locales programado") }
+    }
 
     companion object {
         fun factory(container: AppContainer) = object : androidx.lifecycle.ViewModelProvider.Factory {

@@ -29,6 +29,8 @@ fun SyncStatusScreen(vm: AppViewModel) {
     val counts = vm.syncUC.summarize(entries)
     var discardTarget by remember { mutableStateOf<OutboxEntry?>(null) }
     var discardReason by remember { mutableStateOf("") }
+    var restoreTarget by remember { mutableStateOf<OutboxEntry?>(null) }
+    var restoreReason by remember { mutableStateOf("") }
 
     LazyColumn(
         Modifier.fillMaxSize().padding(16.dp),
@@ -70,6 +72,9 @@ fun SyncStatusScreen(vm: AppViewModel) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { vm.syncNow() }) { Text("Sincronizar ahora") }
+                    OutlinedButton(onClick = { vm.rescanSyncData() }) {
+                        Text("Re-escanear datos locales")
+                    }
                     val failed = counts[OutboxStatus.FAILED] ?: 0
                     if (failed > 0) {
                         OutlinedButton(onClick = { vm.retryAllSyncFailed() }) {
@@ -98,6 +103,8 @@ fun SyncStatusScreen(vm: AppViewModel) {
                 canAct = canAct,
                 onRetry = { vm.retrySyncEntry(entry.id) },
                 onDiscard = { discardTarget = entry; discardReason = "" },
+                onRestore = { restoreTarget = entry; restoreReason = "" },
+                cascadeCount = cascadeDescendantsCount(entries, entry.idempotencyKey),
             )
         }
     }
@@ -113,6 +120,14 @@ fun SyncStatusScreen(vm: AppViewModel) {
                             "El cambio local no se borra; el motivo queda auditado.",
                         style = MaterialTheme.typography.bodySmall,
                     )
+                    val cascade = cascadeDescendantsCount(entries, target.idempotencyKey)
+                    if (cascade > 0) {
+                        Text(
+                            "También se descartarán en cascada $cascade comando(s) dependiente(s).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                     OutlinedTextField(
                         value = discardReason,
                         onValueChange = { discardReason = it },
@@ -136,14 +151,77 @@ fun SyncStatusScreen(vm: AppViewModel) {
             },
         )
     }
+
+    restoreTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { restoreTarget = null },
+            title = { Text("Restaurar comando") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "El comando ${target.commandType} volverá a pendiente con " +
+                            "intentos reiniciados; si fue descartado en cascada, " +
+                            "también se restauran sus dependientes.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    OutlinedTextField(
+                        value = restoreReason,
+                        onValueChange = { restoreReason = it },
+                        label = { Text("Motivo") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.restoreSyncEntry(target.id, restoreReason)
+                        restoreTarget = null
+                    },
+                    enabled = restoreReason.isNotBlank(),
+                ) { Text("Restaurar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { restoreTarget = null }) { Text("Cancelar") }
+            },
+        )
+    }
+}
+
+/**
+ * Número de comandos que se descartarían en cascada si se descarta la
+ * entrada con [rootKey]: descendientes transitivos que no están SENT ni
+ * DISCARDED (misma regla que SyncUseCases.discardEntry, ADR-021).
+ */
+private fun cascadeDescendantsCount(entries: List<OutboxEntry>, rootKey: String): Int {
+    val seen = mutableSetOf(rootKey)
+    val queue = ArrayDeque(listOf(rootKey))
+    var count = 0
+    while (queue.isNotEmpty()) {
+        val key = queue.removeFirst()
+        entries.filter { child ->
+            child.idempotencyKey !in seen &&
+                child.dependsOnKeys.contains(key) &&
+                child.status != OutboxStatus.SENT &&
+                child.status != OutboxStatus.DISCARDED
+        }.forEach { child ->
+            seen += child.idempotencyKey
+            count++
+            queue += child.idempotencyKey
+        }
+    }
+    return count
 }
 
 @Composable
 private fun SyncEntryCard(
     entry: OutboxEntry,
     canAct: Boolean,
+    cascadeCount: Int,
     onRetry: () -> Unit,
     onDiscard: () -> Unit,
+    onRestore: () -> Unit,
 ) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -181,10 +259,13 @@ private fun SyncEntryCard(
             if (canAct && (entry.status == OutboxStatus.FAILED || entry.status == OutboxStatus.BLOCKED)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = onRetry) { Text("Reintentar") }
-                    if (entry.status == OutboxStatus.FAILED) {
-                        TextButton(onClick = onDiscard) { Text("Descartar") }
+                    TextButton(onClick = onDiscard) {
+                        Text(if (cascadeCount > 0) "Descartar (+$cascadeCount)" else "Descartar")
                     }
                 }
+            }
+            if (canAct && entry.status == OutboxStatus.DISCARDED) {
+                TextButton(onClick = onRestore) { Text("Restaurar") }
             }
         }
     }
