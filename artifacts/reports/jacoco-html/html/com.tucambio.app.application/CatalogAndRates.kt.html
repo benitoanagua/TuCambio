@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CatalogAndRates.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.application</a> &gt; <span class="el_source">CatalogAndRates.kt</span></div><h1>CatalogAndRates.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.application
+
+import com.tucambio.app.domain.model.*
+import com.tucambio.app.domain.repository.*
+import com.tucambio.app.domain.service.ExchangeCalculator
+import kotlinx.coroutines.flow.Flow
+import java.math.RoundingMode
+import java.util.UUID
+
+// ───────────────────────────── Catálogo ─────────────────────────────
+
+<span class="nc" id="L12">class CatalogUseCases(</span>
+<span class="nc" id="L13">    private val catalog: CatalogRepository,</span>
+<span class="nc" id="L14">    private val destinations: DestinationRepository,</span>
+<span class="nc" id="L15">    private val outbox: OutboxRecorder? = null,</span>
+<span class="nc bnc" id="L16" title="All 5 branches missed.">    private val txRunner: suspend (suspend () -&gt; Unit) -&gt; Unit = { it() },</span>
+<span class="nc" id="L17">) {</span>
+
+<span class="nc" id="L19">    fun currencies(): Flow&lt;List&lt;Currency&gt;&gt; = catalog.observeCurrencies()</span>
+<span class="nc" id="L20">    fun pairs(): Flow&lt;List&lt;CurrencyPair&gt;&gt; = catalog.observePairs()</span>
+<span class="nc" id="L21">    fun pairConfigurations(): Flow&lt;List&lt;PairConfiguration&gt;&gt; = catalog.observePairConfigurations()</span>
+<span class="nc" id="L22">    fun settings(): Flow&lt;AppSettings&gt; = catalog.observeSettings()</span>
+
+<span class="nc" id="L24">    suspend fun currency(code: String): Currency? = catalog.currency(Currency.codeOf(code))</span>
+
+    suspend fun createCurrency(actor: UserProfile, currency: Currency) {
+<span class="nc" id="L27">        actor.require(Capability.ADMINISTRAR)</span>
+<span class="nc" id="L28">        txRunner {</span>
+<span class="nc" id="L29">            catalog.upsertCurrency(currency)</span>
+<span class="nc bnc" id="L30" title="All 2 branches missed.">            outbox?.record(actor, SyncPayloads.createCurrency(currency))</span>
+<span class="nc" id="L31">        }</span>
+<span class="nc" id="L32">    }</span>
+
+    suspend fun setCurrencyEnabled(actor: UserProfile, code: String, enabled: Boolean) {
+<span class="nc" id="L35">        actor.require(Capability.ADMINISTRAR)</span>
+<span class="nc" id="L36">        catalog.setCurrencyEnabled(Currency.codeOf(code), enabled)</span>
+<span class="nc" id="L37">    }</span>
+
+    suspend fun createPair(actor: UserProfile, base: String, quote: String) {
+<span class="nc" id="L40">        actor.require(Capability.ADMINISTRAR)</span>
+<span class="nc" id="L41">        val pair = CurrencyPair.directed(Ids.newId(&quot;pair&quot;), base, quote)</span>
+<span class="nc" id="L42">        txRunner {</span>
+<span class="nc" id="L43">            catalog.upsertPair(pair)</span>
+<span class="nc" id="L44">            catalog.upsertPairConfiguration(PairConfiguration(pairId = pair.id))</span>
+<span class="nc bnc" id="L45" title="All 2 branches missed.">            outbox?.record(actor, SyncPayloads.createCurrencyPair(pair))</span>
+<span class="nc" id="L46">        }</span>
+<span class="nc" id="L47">    }</span>
+
+    /**
+     * Habilitar un par exige un canal de depósito activo y vigente para la
+     * moneda base (G-ADM-01): sin canal compatible no hay forma real de
+     * recibir el depósito que la operación necesita.
+     */
+<span class="nc" id="L54">    private suspend fun requireDepositChannel(baseCurrencyCode: String) {</span>
+<span class="nc" id="L55">        val now = System.currentTimeMillis()</span>
+<span class="nc" id="L56">        val hasChannel = destinations.usableDestinationsFor(baseCurrencyCode, now)</span>
+<span class="nc bnc" id="L57" title="All 2 branches missed.">            .any { it.direction == DestinationDirection.DEPOSITO }</span>
+<span class="nc bnc" id="L58" title="All 2 branches missed.">        require(hasChannel) {</span>
+<span class="nc" id="L59">            &quot;No hay canal de depósito activo para $baseCurrencyCode; &quot; +</span>
+<span class="nc" id="L60">                &quot;configúralo antes de habilitar el par&quot;</span>
+        }
+<span class="nc" id="L62">    }</span>
+
+    suspend fun setPairEnabled(actor: UserProfile, pairId: String, enabled: Boolean) {
+<span class="nc" id="L65">        actor.require(Capability.ADMINISTRAR)</span>
+<span class="nc bnc" id="L66" title="All 2 branches missed.">        if (enabled) {</span>
+<span class="nc bnc" id="L67" title="All 2 branches missed.">            val pair = catalog.pair(pairId) ?: error(&quot;Par inexistente: $pairId&quot;)</span>
+<span class="nc" id="L68">            requireDepositChannel(pair.baseCurrencyCode)</span>
+        }
+<span class="nc bnc" id="L70" title="All 2 branches missed.">        catalog.setPairEnabled(pairId, enabled)</span>
+<span class="nc bnc" id="L71" title="All 2 branches missed.">        catalog.pairConfiguration(pairId)?.let {</span>
+<span class="nc bnc" id="L72" title="All 2 branches missed.">            catalog.upsertPairConfiguration(it.copy(enabled = enabled))</span>
+<span class="nc" id="L73">        }</span>
+<span class="nc" id="L74">    }</span>
+
+<span class="nc" id="L76">    suspend fun updatePairConfiguration(actor: UserProfile, config: PairConfiguration) {</span>
+<span class="nc" id="L77">        actor.require(Capability.ADMINISTRAR)</span>
+<span class="nc bnc" id="L78" title="All 2 branches missed.">        val pair = catalog.pair(config.pairId) ?: error(&quot;Par inexistente: ${config.pairId}&quot;)</span>
+<span class="nc bnc" id="L79" title="All 4 branches missed.">        require(config.rateIntervalMinutes &gt; 0) { &quot;El intervalo de tasa debe ser positivo&quot; }</span>
+<span class="nc" id="L80">        val previous = catalog.pairConfiguration(config.pairId)</span>
+<span class="nc bnc" id="L81" title="All 8 branches missed.">        if (config.enabled &amp;&amp; previous?.enabled != true) {</span>
+<span class="nc" id="L82">            requireDepositChannel(pair.baseCurrencyCode)</span>
+        }
+<span class="nc" id="L84">        catalog.upsertPairConfiguration(config)</span>
+<span class="nc" id="L85">    }</span>
+
+    suspend fun updateSettings(actor: UserProfile, transform: (AppSettings) -&gt; AppSettings) {
+<span class="nc" id="L88">        actor.require(Capability.ADMINISTRAR)</span>
+<span class="nc" id="L89">        catalog.updateSettings(transform)</span>
+<span class="nc" id="L90">    }</span>
+}
+
+// ───────────────────────────── Tasas ─────────────────────────────
+
+<span class="nc" id="L95">class RateUseCases(</span>
+<span class="nc" id="L96">    private val rates: RateRepository,</span>
+<span class="nc" id="L97">    private val catalog: CatalogRepository,</span>
+<span class="nc" id="L98">    private val audit: AuditRepository,</span>
+<span class="nc" id="L99">    private val notifications: NotificationRepository,</span>
+<span class="nc" id="L100">    private val operations: OperationRepository,</span>
+<span class="nc" id="L101">    private val outbox: OutboxRecorder? = null,</span>
+<span class="nc bnc" id="L102" title="All 5 branches missed.">    private val txRunner: suspend (suspend () -&gt; Unit) -&gt; Unit = { it() },</span>
+<span class="nc" id="L103">) {</span>
+
+<span class="nc" id="L105">    fun ratesForPair(pairId: String): Flow&lt;List&lt;ExchangeRate&gt;&gt; = rates.observeRates(pairId)</span>
+
+    /**
+     * Publica una tasa (G-MON-02/03, alineado con el servidor):
+     * - Ventanas semiabiertas `[validFrom, validUntil)`; `validUntil = null`
+     *   es la tasa vigente y cierra las ventanas abiertas previas.
+     * - Solapes prohibidos contra TODAS las ventanas del par; los huecos
+     *   son estados válidos (P21, igual que en el servidor).
+     * - Una ventana abierta ya aplicada a operaciones no puede cerrarse.
+     */
+<span class="nc" id="L115">    suspend fun publishRate(</span>
+        actor: UserProfile,
+        pairId: String,
+        buy: String,
+        sell: String,
+        validFrom: Long,
+<span class="nc" id="L121">        validUntil: Long? = null,</span>
+    ): ExchangeRate {
+<span class="nc" id="L123">        actor.require(Capability.GESTIONAR_TASAS)</span>
+<span class="nc" id="L124">        val buyBd = java.math.BigDecimal(buy.trim())</span>
+<span class="nc" id="L125">        val sellBd = java.math.BigDecimal(sell.trim())</span>
+<span class="nc bnc" id="L126" title="All 6 branches missed.">        require(buyBd &gt; java.math.BigDecimal.ZERO &amp;&amp; sellBd &gt; java.math.BigDecimal.ZERO) {</span>
+<span class="nc" id="L127">            &quot;Las tasas deben ser positivas&quot;</span>
+        }
+<span class="nc bnc" id="L129" title="All 4 branches missed.">        require(validFrom &gt; 0) { &quot;Vigencia inválida&quot; }</span>
+<span class="nc bnc" id="L130" title="All 6 branches missed.">        require(validUntil == null || validUntil &gt; validFrom) {</span>
+<span class="nc" id="L131">            &quot;El fin de vigencia debe ser posterior al inicio&quot;</span>
+        }
+
+<span class="nc" id="L134">        val existing = rates.ratesForPair(pairId)</span>
+<span class="nc bnc" id="L135" title="All 2 branches missed.">        val newEnd = validUntil ?: Long.MAX_VALUE</span>
+<span class="nc bnc" id="L136" title="All 2 branches missed.">        val isCurrent = validUntil == null</span>
+
+        fun overlaps(from: Long, until: Long, otherFrom: Long, otherUntil: Long?) =
+<span class="nc bnc" id="L139" title="All 6 branches missed.">            otherFrom &lt; until &amp;&amp; from &lt; (otherUntil ?: Long.MAX_VALUE)</span>
+
+<span class="nc bnc" id="L141" title="All 2 branches missed.">        if (isCurrent) {</span>
+            // Tasa vigente: todas las ventanas abiertas deben empezar antes
+            // (se cerrarán en validFrom) y ninguna ventana cerrada puede solapar.
+<span class="nc bnc" id="L144" title="All 2 branches missed.">            val open = existing.filter { it.validUntil == null }</span>
+<span class="nc bnc" id="L145" title="All 4 branches missed.">            require(open.all { it.validFrom &lt; validFrom }) {</span>
+<span class="nc" id="L146">                &quot;No se puede publicar una tasa en el pasado de la vigente&quot;</span>
+            }
+            // El servidor prohíbe cerrar una ventana aplicada a operaciones.
+<span class="nc" id="L149">            val usedOpen = open.filter { w -&gt;</span>
+<span class="nc bnc" id="L150" title="All 2 branches missed.">                operations.operationsUsingRate(w.id).isNotEmpty()</span>
+            }
+<span class="nc bnc" id="L152" title="All 2 branches missed.">            require(usedOpen.isEmpty()) {</span>
+<span class="nc" id="L153">                &quot;La tasa vigente ya fue aplicada a operaciones y no puede reemplazarse&quot;</span>
+            }
+<span class="nc bnc" id="L155" title="All 4 branches missed.">            require(existing.none { it.validUntil != null &amp;&amp;</span>
+<span class="nc bnc" id="L156" title="All 2 branches missed.">                overlaps(validFrom, newEnd, it.validFrom, it.validUntil) }) {</span>
+<span class="nc" id="L157">                &quot;La nueva ventana de tasa se solapa con una existente&quot;</span>
+            }
+        } else {
+            // Ventana acotada: no toca las abiertas; solape contra todas.
+<span class="nc bnc" id="L161" title="All 2 branches missed.">            require(existing.none {</span>
+<span class="nc" id="L162">                overlaps(validFrom, newEnd, it.validFrom, it.validUntil)</span>
+            }) {
+<span class="nc" id="L164">                &quot;La ventana de tasa se solapa con una existente&quot;</span>
+            }
+        }
+
+<span class="nc" id="L168">        val rate = ExchangeRate(</span>
+<span class="nc" id="L169">            id = Ids.newId(&quot;rate&quot;),</span>
+<span class="nc" id="L170">            pairId = pairId,</span>
+<span class="nc" id="L171">            buy = buyBd,</span>
+<span class="nc" id="L172">            sell = sellBd,</span>
+<span class="nc" id="L173">            validFrom = validFrom,</span>
+<span class="nc" id="L174">            validUntil = validUntil,</span>
+<span class="nc" id="L175">            publishedAt = System.currentTimeMillis(),</span>
+<span class="nc" id="L176">            publishedBy = actor.id,</span>
+        )
+<span class="nc bnc" id="L178" title="All 2 branches missed.">        txRunner {</span>
+<span class="nc" id="L179">            rates.publishRate(rate, closeOpenWindows = isCurrent)</span>
+<span class="nc bnc" id="L180" title="All 2 branches missed.">            outbox?.record(actor, SyncPayloads.createCurrencyRate(rate))</span>
+<span class="nc" id="L181">        }</span>
+<span class="nc" id="L182">        audit.audit(&quot;ExchangeRate&quot;, rate.id, &quot;RATE_PUBLISHED&quot;, actor, &quot;pair=$pairId buy=$buy sell=$sell&quot;)</span>
+<span class="nc" id="L183">        notifications.notify(&quot;Tasa publicada&quot;, &quot;Nueva tasa para el par $pairId&quot;)</span>
+<span class="nc" id="L184">        return rate</span>
+    }
+
+    /** Tasa aplicable en un instante; null si no existe (spec §19: no se inventa). */
+<span class="nc" id="L188">    suspend fun rateAt(pairId: String, instant: Long): ExchangeRate? = rates.rateAt(pairId, instant)</span>
+
+    /** Estimación previa para la calculadora: usa la tasa abierta actual. */
+    suspend fun estimate(
+        pair: CurrencyPair,
+        source: Money,
+        roundingMode: RoundingMode,
+        decimalPlacesOf: suspend (String) -&gt; Int,
+    ): Pair&lt;Money, ExchangeRate&gt;? {
+<span class="nc" id="L197">        val now = System.currentTimeMillis()</span>
+<span class="nc bnc" id="L198" title="All 2 branches missed.">        val rate = rates.rateAt(pair.id, now) ?: return null</span>
+<span class="nc" id="L199">        val targetCode = pair.other(source.currencyCode)</span>
+<span class="nc" id="L200">        val converted = com.tucambio.app.domain.service.ExchangeCalculator.convert(</span>
+<span class="nc" id="L201">            source, pair, rate, decimalPlacesOf(targetCode), roundingMode</span>
+        )
+<span class="nc" id="L203">        return converted to rate</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

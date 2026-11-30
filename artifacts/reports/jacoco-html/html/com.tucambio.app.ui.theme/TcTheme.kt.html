@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TcTheme.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.ui.theme</a> &gt; <span class="el_source">TcTheme.kt</span></div><h1>TcTheme.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.ui.theme
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import com.tucambio.app.R
+
+/**
+ * Sistema visual de TuCambio (prefijo `Tc*`).
+ *
+ * Usa IBM Plex como tipografía productiva e inspira sus fundamentos en
+ * IBM Carbon, expuestos con nombres propios para que el código de producto
+ * nunca dependa de nombres de terceros. Ver `docs/design-system/` y ADR-028.
+ *
+ * Las familias tipográficas y la escala se construyen una sola vez
+ * (`remember`): no dependen del modo claro/oscuro, solo la paleta cambia.
+ */
+@Composable
+<span class="nc" id="L26">fun TcTheme(</span>
+<span class="nc bnc" id="L27" title="All 2 branches missed.">    themeMode: ThemeMode = ThemeMode.SYSTEM,</span>
+    content: @Composable () -&gt; Unit,
+<span class="nc bnc" id="L29" title="All 18 branches missed.">) {</span>
+<span class="nc bnc" id="L30" title="All 4 branches missed.">    val darkTheme = when (themeMode) {</span>
+<span class="nc" id="L31">        ThemeMode.LIGHT -&gt; false</span>
+<span class="nc" id="L32">        ThemeMode.DARK -&gt; true</span>
+<span class="nc" id="L33">        ThemeMode.SYSTEM -&gt; isSystemInDarkTheme()</span>
+    }
+
+    // Edge-to-edge: los íconos de barra de estado/navegación deben contrastar
+    // con el fondo de ventana, que sigue al tema efectivo (no al del sistema).
+<span class="nc" id="L38">    val view = LocalView.current</span>
+<span class="nc" id="L39">    SideEffect {</span>
+<span class="nc bnc" id="L40" title="All 4 branches missed.">        val window = (view.context as? android.app.Activity)?.window</span>
+<span class="nc bnc" id="L41" title="All 2 branches missed.">        window?.let {</span>
+<span class="nc" id="L42">            androidx.core.view.WindowCompat.getInsetsController(it, view).apply {</span>
+<span class="nc bnc" id="L43" title="All 2 branches missed.">                isAppearanceLightStatusBars = !darkTheme</span>
+<span class="nc bnc" id="L44" title="All 2 branches missed.">                isAppearanceLightNavigationBars = !darkTheme</span>
+<span class="nc" id="L45">            }</span>
+<span class="nc" id="L46">        }</span>
+<span class="nc" id="L47">    }</span>
+
+    // Efecto secundario controlado: TcType/TcTypography leen estas familias
+    // globales en cada acceso, por eso se fijan antes de componer el contenido.
+<span class="nc" id="L51">    remember {</span>
+<span class="nc" id="L52">        val plexSans = FontFamily(</span>
+<span class="nc" id="L53">            Font(R.font.ibm_plex_sans_light, FontWeight.Light),</span>
+<span class="nc" id="L54">            Font(R.font.ibm_plex_sans_regular, FontWeight.Normal),</span>
+<span class="nc" id="L55">            Font(R.font.ibm_plex_sans_medium, FontWeight.Medium),</span>
+<span class="nc" id="L56">            Font(R.font.ibm_plex_sans_semibold, FontWeight.SemiBold),</span>
+<span class="nc" id="L57">            Font(R.font.ibm_plex_sans_bold, FontWeight.Bold),</span>
+        )
+<span class="nc" id="L59">        val plexMono = FontFamily(</span>
+<span class="nc" id="L60">            Font(R.font.ibm_plex_mono_regular, FontWeight.Normal),</span>
+<span class="nc" id="L61">            Font(R.font.ibm_plex_mono_medium, FontWeight.Medium),</span>
+<span class="nc" id="L62">            Font(R.font.ibm_plex_mono_semibold, FontWeight.SemiBold),</span>
+        )
+<span class="nc" id="L64">        FontDisplay = plexSans</span>
+<span class="nc" id="L65">        FontBody = plexSans</span>
+<span class="nc" id="L66">        FontMono = plexMono</span>
+<span class="nc" id="L67">        tcTypography = createTypography(displayFont = plexSans, bodyFont = plexSans, monoFont = plexMono)</span>
+<span class="nc" id="L68">        true</span>
+    }
+
+<span class="nc bnc" id="L71" title="All 2 branches missed.">    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme</span>
+<span class="nc bnc" id="L72" title="All 2 branches missed.">    val tcPalette = if (darkTheme) DarkTcPalette else LightTcPalette</span>
+
+<span class="nc bnc" id="L74" title="All 2 branches missed.">    CompositionLocalProvider(</span>
+<span class="nc" id="L75">        LocalTcPalette provides tcPalette,</span>
+<span class="nc" id="L76">    ) {</span>
+<span class="nc bnc" id="L77" title="All 2 branches missed.">        MaterialTheme(</span>
+<span class="nc" id="L78">            colorScheme = colorScheme,</span>
+<span class="nc" id="L79">            typography = tcTypography,</span>
+<span class="nc" id="L80">            shapes = tcShapes,</span>
+<span class="nc" id="L81">            content = content,</span>
+        )
+<span class="nc" id="L83">    }</span>
+<span class="nc bnc" id="L84" title="All 2 branches missed.">}</span>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

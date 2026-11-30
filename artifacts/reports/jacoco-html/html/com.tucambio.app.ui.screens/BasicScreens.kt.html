@@ -1,0 +1,254 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BasicScreens.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.ui.screens</a> &gt; <span class="el_source">BasicScreens.kt</span></div><h1>BasicScreens.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.ui.screens
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tucambio.app.domain.model.*
+import com.tucambio.app.ui.*
+import com.tucambio.app.ui.components.*
+import com.tucambio.app.ui.layout.*
+import com.tucambio.app.ui.theme.*
+import androidx.compose.ui.res.stringResource
+import com.tucambio.app.R
+
+// ── Selección de perfil con PIN local (G-IDP-01; libre solo en debug) ──
+
+@Composable
+<span class="nc bnc" id="L25" title="All 10 branches missed.">fun ProfileSelectScreen(vm: AppViewModel) {</span>
+<span class="nc" id="L26">    val profiles by vm.profilesFlow.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L27">    var pinTarget by remember { mutableStateOf&lt;UserProfile?&gt;(null) }</span>
+<span class="nc" id="L28">    var pin by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L29">    val active = profiles.filter { it.active }</span>
+
+<span class="nc" id="L31">    Box(</span>
+<span class="nc" id="L32">        Modifier.fillMaxSize().padding(TcScreenMargin()),</span>
+<span class="nc" id="L33">        contentAlignment = Alignment.Center,</span>
+    ) {
+<span class="nc" id="L35">        Column(</span>
+<span class="nc" id="L36">            Modifier.widthIn(max = TcSpacing.FormMaxWidth).fillMaxWidth(),</span>
+<span class="nc" id="L37">            horizontalAlignment = Alignment.CenterHorizontally,</span>
+<span class="nc" id="L38">            verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),</span>
+        ) {
+<span class="nc" id="L40">            Text(stringResource(R.string.app_name), style = TcType.Heading05, color = TcColor.TextPrimary)</span>
+<span class="nc" id="L41">            Text(</span>
+<span class="nc" id="L42">                stringResource(R.string.inicia_sesion_con_tu_perfil_local),</span>
+<span class="nc" id="L43">                style = TcType.Body01,</span>
+<span class="nc" id="L44">                color = TcColor.TextSecondary,</span>
+            )
+<span class="nc" id="L46">            active.forEach { p -&gt;</span>
+<span class="nc" id="L47">                TcCard(</span>
+<span class="nc" id="L48">                    onClick = { pin = &quot;&quot;; pinTarget = p },</span>
+<span class="nc" id="L49">                    modifier = Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space02),</span>
+<span class="nc" id="L50">                ) {</span>
+<span class="nc" id="L51">                    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {</span>
+<span class="nc" id="L52">                        Text(p.displayName, style = TcType.Heading02, color = TcColor.TextPrimary)</span>
+<span class="nc" id="L53">                        Text(</span>
+<span class="nc" id="L54">                            &quot;${p.role.label} — ${p.capabilities.joinToString { it.label }}&quot;,</span>
+<span class="nc" id="L55">                            style = TcType.Body01,</span>
+<span class="nc" id="L56">                            color = TcColor.TextSecondary,</span>
+                        )
+<span class="nc" id="L58">                    }</span>
+<span class="nc" id="L59">                }</span>
+<span class="nc" id="L60">            }</span>
+<span class="nc" id="L61">        }</span>
+<span class="nc" id="L62">    }</span>
+
+<span class="nc bnc" id="L64" title="All 4 branches missed.">    pinTarget?.let { p -&gt;</span>
+        // Diálogo con campo de texto: TcConfirmationDialog no admite
+        // contenido libre; se mantiene AlertDialog con tokens Tc*.
+<span class="nc" id="L67">        AlertDialog(</span>
+<span class="nc" id="L68">            onDismissRequest = { pinTarget = null },</span>
+<span class="nc" id="L69">            containerColor = TcColor.SuperficiePrimaria,</span>
+<span class="nc" id="L70">            title = {</span>
+<span class="nc bnc" id="L71" title="All 2 branches missed.">                Text(&quot;Entrar como ${p.displayName}&quot;, style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary)</span>
+<span class="nc" id="L72">            },</span>
+<span class="nc" id="L73">            text = {</span>
+<span class="nc" id="L74">                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc" id="L75">                    TcTextField(</span>
+<span class="nc" id="L76">                        value = pin,</span>
+<span class="nc" id="L77">                        onValueChange = { pin = it.filter(Char::isDigit).take(8) },</span>
+<span class="nc" id="L78">                        label = stringResource(R.string.pin_local),</span>
+<span class="nc" id="L79">                        singleLine = true,</span>
+                    )
+<span class="nc bnc" id="L81" title="All 2 branches missed.">                    if (com.tucambio.app.BuildConfig.DEBUG) {</span>
+<span class="nc" id="L82">                        Text(</span>
+<span class="nc" id="L83">                            stringResource(R.string.debug_puedes_dejar_el_pin_vacio_para_seleccionar),</span>
+<span class="nc" id="L84">                            style = TcTypography.LabelSmall,</span>
+<span class="nc" id="L85">                            color = TcColor.TextSecondary,</span>
+                        )
+                    }
+<span class="nc" id="L88">                }</span>
+<span class="nc" id="L89">            },</span>
+<span class="nc" id="L90">            confirmButton = {</span>
+<span class="nc bnc" id="L91" title="All 2 branches missed.">                TcPrimaryButton(onClick = {</span>
+<span class="nc bnc" id="L92" title="All 2 branches missed.">                    vm.selectProfile(p, pin.ifBlank { null })</span>
+<span class="nc" id="L93">                    pinTarget = null</span>
+<span class="nc bnc" id="L94" title="All 2 branches missed.">                }) { Text(stringResource(R.string.entrar)) }</span>
+<span class="nc" id="L95">            },</span>
+<span class="nc" id="L96">            dismissButton = {</span>
+<span class="nc bnc" id="L97" title="All 4 branches missed.">                TcTextButton(onClick = { pinTarget = null }) { Text(stringResource(R.string.cancelar)) }</span>
+<span class="nc" id="L98">            },</span>
+        )
+<span class="nc" id="L100">    }</span>
+<span class="nc bnc" id="L101" title="All 2 branches missed.">}</span>
+
+// ── Home ─────────────────────────────────────────────────────────────
+// La Home por rol vive en HomeScreens.kt (paridad Tu-Pago-App).
+
+// ── Más ──────────────────────────────────────────────────────────────
+
+@Composable
+<span class="nc bnc" id="L109" title="All 14 branches missed.">fun MoreScreen(vm: AppViewModel, onNavigate: (String) -&gt; Unit) {</span>
+<span class="nc" id="L110">    val profile by vm.profile.collectAsStateWithLifecycle()</span>
+<span class="nc bnc" id="L111" title="All 4 branches missed.">    val me = profile ?: return</span>
+<span class="nc" id="L112">    var showRemoteLink by remember { mutableStateOf(false) }</span>
+<span class="nc" id="L113">    var remoteEmail by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L114">    var remotePassword by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L115">    var linkedRemoteId by remember { mutableStateOf&lt;String?&gt;(null) }</span>
+<span class="nc" id="L116">    val themeMode by vm.themeMode.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L117">    LaunchedEffect(me.id) { linkedRemoteId = vm.remoteIdentityForCurrentProfile() }</span>
+<span class="nc" id="L118">    val items = NavGraph.visibleMoreRoutes(me)</span>
+<span class="nc" id="L119">    LazyColumn(</span>
+<span class="nc" id="L120">        Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()),</span>
+<span class="nc" id="L121">        contentPadding = PaddingValues(vertical = TcSpacing.Space06),</span>
+<span class="nc" id="L122">        verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03),</span>
+<span class="nc bnc" id="L123" title="All 2 branches missed.">    ) {</span>
+<span class="nc" id="L124">        item {</span>
+<span class="nc bnc" id="L125" title="All 2 branches missed.">            TcSection(title = stringResource(R.string.identidad_y_acceso)) {</span>
+<span class="nc bnc" id="L126" title="All 2 branches missed.">                TcCard {</span>
+<span class="nc" id="L127">                    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {</span>
+<span class="nc" id="L128">                        Text(stringResource(R.string.pin_local_acceso_disponible_sin_conexion), style = TcType.Body01, color = TcColor.TextSecondary)</span>
+<span class="nc bnc" id="L129" title="All 2 branches missed.">                        if (linkedRemoteId != null) {</span>
+<span class="nc" id="L130">                            Text(stringResource(R.string.identidad_supabase_vinculada), style = TcType.Body01, color = TcColor.TextPrimary)</span>
+<span class="nc" id="L131">                            Text(linkedRemoteId!!, style = TcType.Label01, color = TcColor.TextSecondary)</span>
+<span class="nc bnc" id="L132" title="All 2 branches missed.">                        } else if (vm.container.authPort.remoteAuthAvailable) {</span>
+<span class="nc" id="L133">                            Text(</span>
+<span class="nc" id="L134">                                stringResource(R.string.la_cuenta_remota_no_reemplaza_el_pin_local_ni_co),</span>
+<span class="nc" id="L135">                                style = TcType.Body01,</span>
+<span class="nc" id="L136">                                color = TcColor.TextSecondary,</span>
+                            )
+<span class="nc" id="L138">                            TcSecondaryButton(onClick = { showRemoteLink = true }) {</span>
+<span class="nc bnc" id="L139" title="All 2 branches missed.">                                Text(stringResource(R.string.vincular_cuenta_supabase))</span>
+<span class="nc" id="L140">                            }</span>
+                        } else {
+<span class="nc" id="L142">                            Text(</span>
+<span class="nc" id="L143">                                stringResource(R.string.supabase_auth_no_esta_configurado_en_esta_compil),</span>
+<span class="nc" id="L144">                                style = TcType.Body01,</span>
+<span class="nc" id="L145">                                color = TcColor.TextSecondary,</span>
+                            )
+                        }
+<span class="nc" id="L148">                    }</span>
+<span class="nc" id="L149">                }</span>
+<span class="nc" id="L150">            }</span>
+<span class="nc" id="L151">        }</span>
+<span class="nc" id="L152">        item {</span>
+<span class="nc bnc" id="L153" title="All 2 branches missed.">            TcSection(title = stringResource(R.string.apariencia)) {</span>
+<span class="nc bnc" id="L154" title="All 2 branches missed.">                TcCard {</span>
+<span class="nc" id="L155">                    Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc" id="L156">                        ThemeMode.entries.forEach { mode -&gt;</span>
+<span class="nc" id="L157">                            TcFilterChip(</span>
+<span class="nc bnc" id="L158" title="All 2 branches missed.">                                selected = themeMode == mode,</span>
+<span class="nc" id="L159">                                onClick = { vm.setThemeMode(mode) },</span>
+<span class="nc bnc" id="L160" title="All 3 branches missed.">                                label = when (mode) {</span>
+<span class="nc" id="L161">                                    ThemeMode.LIGHT -&gt; &quot;Claro&quot;</span>
+<span class="nc" id="L162">                                    ThemeMode.DARK -&gt; &quot;Oscuro&quot;</span>
+<span class="nc" id="L163">                                    ThemeMode.SYSTEM -&gt; &quot;Sistema&quot;</span>
+                                },
+                            )
+<span class="nc" id="L166">                        }</span>
+<span class="nc" id="L167">                    }</span>
+<span class="nc" id="L168">                }</span>
+<span class="nc" id="L169">            }</span>
+<span class="nc" id="L170">        }</span>
+<span class="nc" id="L171">        items(items) { route -&gt;</span>
+<span class="nc" id="L172">            TcCard(onClick = { onNavigate(route) }, modifier = Modifier.fillMaxWidth()) {</span>
+<span class="nc bnc" id="L173" title="All 2 branches missed.">                Text(stringResource(NavGraph.labels.getValue(route)), style = TcType.Heading02, color = TcColor.TextPrimary)</span>
+<span class="nc" id="L174">            }</span>
+        }
+<span class="nc" id="L176">    }</span>
+<span class="nc bnc" id="L177" title="All 2 branches missed.">    if (showRemoteLink) {</span>
+        // Diálogo con campos de texto: mismo criterio que el diálogo de PIN.
+<span class="nc bnc" id="L179" title="All 2 branches missed.">        AlertDialog(</span>
+<span class="nc" id="L180">            onDismissRequest = { showRemoteLink = false; remotePassword = &quot;&quot; },</span>
+<span class="nc" id="L181">            containerColor = TcColor.SuperficiePrimaria,</span>
+<span class="nc" id="L182">            title = {</span>
+<span class="nc bnc" id="L183" title="All 2 branches missed.">                Text(stringResource(R.string.vincular_identidad_supabase), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary)</span>
+<span class="nc" id="L184">            },</span>
+<span class="nc" id="L185">            text = {</span>
+<span class="nc" id="L186">                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc" id="L187">                    Text(</span>
+<span class="nc" id="L188">                        stringResource(R.string.inicia_sesion_con_tu_cuenta_remota_se_vinculara),</span>
+<span class="nc" id="L189">                        style = TcType.Body01,</span>
+<span class="nc" id="L190">                        color = TcColor.TextSecondary,</span>
+                    )
+<span class="nc" id="L192">                    TcTextField(value = remoteEmail, onValueChange = { remoteEmail = it }, label = stringResource(R.string.email), singleLine = true)</span>
+<span class="nc" id="L193">                    TcTextField(</span>
+<span class="nc" id="L194">                        value = remotePassword,</span>
+<span class="nc" id="L195">                        onValueChange = { remotePassword = it },</span>
+<span class="nc" id="L196">                        label = stringResource(R.string.contrasena_supabase),</span>
+<span class="nc" id="L197">                        singleLine = true,</span>
+<span class="nc" id="L198">                        visualTransformation = PasswordVisualTransformation(),</span>
+                    )
+<span class="nc" id="L200">                }</span>
+<span class="nc" id="L201">            },</span>
+<span class="nc" id="L202">            confirmButton = {</span>
+<span class="nc bnc" id="L203" title="All 2 branches missed.">                TcPrimaryButton(</span>
+<span class="nc" id="L204">                    onClick = {</span>
+<span class="nc" id="L205">                        vm.linkRemoteAccount(remoteEmail, remotePassword) { linkedRemoteId = it }</span>
+<span class="nc" id="L206">                        remotePassword = &quot;&quot;</span>
+<span class="nc" id="L207">                        showRemoteLink = false</span>
+<span class="nc" id="L208">                    },</span>
+<span class="nc bnc" id="L209" title="All 8 branches missed.">                    enabled = remoteEmail.isNotBlank() &amp;&amp; remotePassword.isNotBlank(),</span>
+<span class="nc bnc" id="L210" title="All 2 branches missed.">                ) { Text(stringResource(R.string.vincular)) }</span>
+<span class="nc" id="L211">            },</span>
+<span class="nc" id="L212">            dismissButton = {</span>
+<span class="nc bnc" id="L213" title="All 4 branches missed.">                TcTextButton(onClick = { showRemoteLink = false; remotePassword = &quot;&quot; }) { Text(stringResource(R.string.cancelar)) }</span>
+<span class="nc" id="L214">            },</span>
+        )
+    }
+<span class="nc bnc" id="L217" title="All 4 branches missed.">}</span>
+
+// ── Notificaciones ───────────────────────────────────────────────────
+
+@Composable
+<span class="nc bnc" id="L222" title="All 10 branches missed.">fun NotificationsScreen(vm: AppViewModel) {</span>
+<span class="nc" id="L223">    val items by vm.notificationsFlow.collectAsStateWithLifecycle()</span>
+<span class="nc bnc" id="L224" title="All 2 branches missed.">    LazyColumn(</span>
+<span class="nc" id="L225">        Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()),</span>
+<span class="nc" id="L226">        contentPadding = PaddingValues(vertical = TcSpacing.Space06),</span>
+<span class="nc" id="L227">        verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03),</span>
+<span class="nc" id="L228">    ) {</span>
+<span class="nc" id="L229">        item {</span>
+<span class="nc" id="L230">            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {</span>
+<span class="nc" id="L231">                Text(stringResource(R.string.notificaciones), style = TcType.Heading03, color = TcColor.TextPrimary)</span>
+<span class="nc" id="L232">                TcTextButton(onClick = {</span>
+<span class="nc" id="L233">                    vm.run { vm.notificationsRepo.markAllRead() }</span>
+<span class="nc bnc" id="L234" title="All 2 branches missed.">                }) { Text(stringResource(R.string.marcar_leidas)) }</span>
+<span class="nc" id="L235">            }</span>
+<span class="nc" id="L236">        }</span>
+<span class="nc" id="L237">        items(items) { n -&gt;</span>
+<span class="nc" id="L238">            TcCard(Modifier.fillMaxWidth()) {</span>
+<span class="nc" id="L239">                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {</span>
+<span class="nc" id="L240">                    Text(n.title, style = TcType.Heading02, color = TcColor.TextPrimary)</span>
+<span class="nc" id="L241">                    Text(n.body, style = TcType.Body01, color = TcColor.TextSecondary)</span>
+<span class="nc" id="L242">                    Text(formatInstant(n.createdAt), style = TcType.Label01, color = TcColor.TextSecondary)</span>
+<span class="nc bnc" id="L243" title="All 2 branches missed.">                    if (!n.read) {</span>
+<span class="nc" id="L244">                        TcTextButton(onClick = { vm.run { vm.notificationsRepo.markRead(n.id) } }) {</span>
+<span class="nc bnc" id="L245" title="All 2 branches missed.">                            Text(stringResource(R.string.marcar_leida))</span>
+<span class="nc" id="L246">                        }</span>
+                    }
+<span class="nc" id="L248">                }</span>
+<span class="nc" id="L249">            }</span>
+        }
+<span class="nc" id="L251">    }</span>
+<span class="nc bnc" id="L252" title="All 2 branches missed.">}</span>
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

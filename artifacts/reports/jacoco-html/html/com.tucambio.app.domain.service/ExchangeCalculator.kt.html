@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ExchangeCalculator.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.domain.service</a> &gt; <span class="el_source">ExchangeCalculator.kt</span></div><h1>ExchangeCalculator.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.domain.service
+
+import com.tucambio.app.domain.model.CurrencyPair
+import com.tucambio.app.domain.model.ExchangeRate
+import com.tucambio.app.domain.model.Money
+import java.math.BigDecimal
+import java.math.RoundingMode
+
+/**
+ * Único cálculo económico autoritativo de la app (spec §21).
+ *
+ * Semántica idéntica a `ExchangeCalculator` del backend TuCambio:
+ * - base → quote:  amount * rate.buy
+ * - quote → base:  amount / rate.sell
+ *
+ * El redondeo es explícito: se aplica la precisión de la moneda destino y
+ * el modo configurado en [AppSettings]; nunca Double.
+ */
+object ExchangeCalculator {
+
+    fun convert(
+        source: Money,
+        pair: CurrencyPair,
+        rate: ExchangeRate,
+        targetDecimalPlaces: Int,
+        roundingMode: RoundingMode,
+    ): Money {
+<span class="fc bfc" id="L28" title="All 2 branches covered.">        require(rate.pairId == pair.id) { &quot;La tasa no corresponde al par seleccionado&quot; }</span>
+<span class="fc" id="L29">        val targetCode = pair.other(source.currencyCode)</span>
+<span class="pc bpc" id="L30" title="2 of 4 branches missed.">        require(targetCode.isNotBlank()) { &quot;El par no contiene la moneda origen&quot; }</span>
+
+<span class="fc" id="L32">        val converted = when (source.currencyCode) {</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">            pair.baseCurrencyCode -&gt; source.amount.multiply(rate.buy)</span>
+<span class="pc bpc" id="L34" title="1 of 2 branches missed.">            pair.quoteCurrencyCode -&gt; source.amount.divide(</span>
+<span class="fc" id="L35">                rate.sell, Money.MAX_SCALE, RoundingMode.HALF_EVEN</span>
+            )
+<span class="nc" id="L37">            else -&gt; throw IllegalArgumentException(</span>
+<span class="nc" id="L38">                &quot;La moneda ${source.currencyCode} no pertenece al par ${pair.canonicalKey}&quot;</span>
+            )
+        }
+        // El producto intermedio puede exceder MAX_SCALE (p. ej. escala 18 × 9);
+        // el redondeo se aplica antes de construir el Money persistible.
+<span class="fc" id="L43">        return Money.of(</span>
+<span class="fc" id="L44">            targetCode,</span>
+<span class="fc" id="L45">            converted.setScale(targetDecimalPlaces.coerceIn(0, Money.MAX_SCALE), roundingMode),</span>
+        )
+    }
+
+    /** Inverso: dado un monto destino, estima el origen requerido. */
+    fun convertInverse(
+        target: Money,
+        pair: CurrencyPair,
+        rate: ExchangeRate,
+        sourceDecimalPlaces: Int,
+        roundingMode: RoundingMode,
+    ): Money {
+<span class="nc bnc" id="L57" title="All 2 branches missed.">        require(rate.pairId == pair.id) { &quot;La tasa no corresponde al par seleccionado&quot; }</span>
+<span class="nc" id="L58">        val sourceCode = pair.other(target.currencyCode)</span>
+<span class="nc" id="L59">        val converted = when (target.currencyCode) {</span>
+<span class="nc bnc" id="L60" title="All 2 branches missed.">            pair.quoteCurrencyCode -&gt; target.amount.divide(</span>
+<span class="nc" id="L61">                rate.buy, Money.MAX_SCALE, RoundingMode.HALF_EVEN</span>
+            )
+<span class="nc bnc" id="L63" title="All 2 branches missed.">            pair.baseCurrencyCode -&gt; target.amount.multiply(rate.sell)</span>
+<span class="nc" id="L64">            else -&gt; throw IllegalArgumentException(</span>
+<span class="nc" id="L65">                &quot;La moneda ${target.currencyCode} no pertenece al par ${pair.canonicalKey}&quot;</span>
+            )
+        }
+<span class="nc" id="L68">        return Money.of(</span>
+<span class="nc" id="L69">            sourceCode,</span>
+<span class="nc" id="L70">            converted.setScale(sourceDecimalPlaces.coerceIn(0, Money.MAX_SCALE), roundingMode),</span>
+        )
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

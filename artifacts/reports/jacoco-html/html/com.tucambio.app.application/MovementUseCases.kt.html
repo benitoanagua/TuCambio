@@ -1,0 +1,313 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MovementUseCases.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.application</a> &gt; <span class="el_source">MovementUseCases.kt</span></div><h1>MovementUseCases.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.application
+
+import com.tucambio.app.domain.model.*
+import com.tucambio.app.domain.repository.*
+import com.tucambio.app.domain.service.EffectiveInstant
+import kotlinx.coroutines.flow.Flow
+import java.math.BigDecimal
+
+/**
+ * Movimientos: registro de hechos externos, asociación con operaciones,
+ * verificación y lectura para conciliación.
+ *
+ * Reglas: un movimiento puede existir sin operación (spec §6); la
+ * asociación exige rol ORIGEN/DESTINO y no puede estar CONFIRMADO; un
+ * movimiento CONFIRMADO es inmutable (INV05); la misma evidencia no puede
+ * confirmar dos movimientos (spec §14 → incidencia).
+ */
+<span class="nc" id="L18">class MovementUseCases(</span>
+<span class="nc" id="L19">    private val movements: MovementRepository,</span>
+<span class="nc" id="L20">    private val operations: OperationRepository,</span>
+<span class="nc" id="L21">    private val evidences: EvidenceRepository,</span>
+<span class="nc" id="L22">    private val incidences: IncidenceRepository,</span>
+<span class="nc" id="L23">    private val audit: AuditRepository,</span>
+<span class="nc" id="L24">    private val notifications: NotificationRepository,</span>
+<span class="nc" id="L25">    private val operationUseCases: OperationUseCases,</span>
+<span class="nc" id="L26">    private val counterparties: CounterpartyRepository,</span>
+<span class="nc" id="L27">    private val outbox: OutboxRecorder? = null,</span>
+<span class="nc bnc" id="L28" title="All 5 branches missed.">    private val txRunner: suspend (suspend () -&gt; Unit) -&gt; Unit = { it() },</span>
+<span class="nc" id="L29">) {</span>
+
+<span class="nc" id="L31">    fun observeMovements(): Flow&lt;List&lt;Movement&gt;&gt; = movements.observeMovements()</span>
+<span class="nc" id="L32">    fun observeMovement(id: String): Flow&lt;Movement?&gt; = movements.observeMovement(id)</span>
+<span class="nc" id="L33">    fun observeUnassociated(): Flow&lt;List&lt;Movement&gt;&gt; = movements.observeUnassociatedMovements()</span>
+
+<span class="nc" id="L35">    suspend fun movement(id: String): Movement? = movements.movement(id)</span>
+<span class="nc" id="L36">    suspend fun movementsForOperation(operationId: String) = movements.movementsForOperation(operationId)</span>
+<span class="nc" id="L37">    suspend fun unassociatedMovements() = movements.unassociatedMovements()</span>
+<span class="nc" id="L38">    suspend fun balancesByCurrency() = movements.balancesByCurrency()</span>
+
+    // ── Registro ──────────────────────────────────────────────────────
+
+<span class="nc" id="L42">    suspend fun registerMovement(</span>
+        actor: UserProfile,
+        currencyCode: String,
+        amount: Money,
+        direction: MovementDirection,
+        effectiveAt: Long,
+        institution: String?,
+        reference: String?,
+        accountLabel: String?,
+        notes: String?,
+<span class="nc" id="L52">        idempotencyKey: String? = null,</span>
+<span class="nc" id="L53">        effectiveZoneId: String? = null,</span>
+<span class="nc" id="L54">        counterpartyName: String? = null,</span>
+<span class="nc" id="L55">        counterpartyId: String? = null,</span>
+    ): Movement {
+<span class="nc" id="L57">        actor.require(Capability.OPERAR)</span>
+<span class="nc bnc" id="L58" title="All 2 branches missed.">        require(amount.isPositive()) { &quot;El monto debe ser positivo&quot; }</span>
+<span class="nc bnc" id="L59" title="All 2 branches missed.">        require(amount.currencyCode == Currency.codeOf(currencyCode)) {</span>
+<span class="nc" id="L60">            &quot;La moneda del movimiento no coincide con el monto&quot;</span>
+        }
+<span class="nc bnc" id="L62" title="All 4 branches missed.">        require(effectiveAt &gt; 0) { &quot;El instante efectivo es obligatorio&quot; }</span>
+<span class="nc bnc" id="L63" title="All 4 branches missed.">        require(effectiveAt &lt;= System.currentTimeMillis() + 60_000) {</span>
+<span class="nc" id="L64">            &quot;El instante efectivo no puede ser futuro&quot;</span>
+        }
+<span class="nc bnc" id="L66" title="All 2 branches missed.">        val effectiveZone = effectiveZoneId?.let { id -&gt;</span>
+<span class="nc bnc" id="L67" title="All 4 branches missed.">            EffectiveInstant.zoneOrNull(id)?.id</span>
+<span class="nc" id="L68">                ?: throw IllegalArgumentException(&quot;Zona horaria IANA inválida: $id&quot;)</span>
+        }
+
+<span class="nc bnc" id="L71" title="All 2 branches missed.">        if (counterpartyId != null) {</span>
+<span class="nc bnc" id="L72" title="All 6 branches missed.">            require(counterparties.counterparty(counterpartyId)?.active == true) {</span>
+<span class="nc" id="L73">                &quot;La contraparte seleccionada no existe o está inactiva&quot;</span>
+            }
+        }
+
+<span class="nc bnc" id="L77" title="All 2 branches missed.">        idempotencyKey?.let { key -&gt;</span>
+<span class="nc bnc" id="L78" title="All 2 branches missed.">            movements.findByIdempotencyKey(key)?.let { existing -&gt;</span>
+<span class="nc bnc" id="L79" title="All 2 branches missed.">                require(</span>
+<span class="nc bnc" id="L80" title="All 2 branches missed.">                    existing.currencyCode == amount.currencyCode &amp;&amp;</span>
+<span class="nc bnc" id="L81" title="All 2 branches missed.">                        existing.amount == amount &amp;&amp;</span>
+<span class="nc bnc" id="L82" title="All 2 branches missed.">                        existing.direction == direction &amp;&amp;</span>
+<span class="nc bnc" id="L83" title="All 2 branches missed.">                        existing.effectiveAt == effectiveAt &amp;&amp;</span>
+<span class="nc bnc" id="L84" title="All 2 branches missed.">                        existing.effectiveZone == effectiveZone &amp;&amp;</span>
+<span class="nc bnc" id="L85" title="All 8 branches missed.">                        existing.institution == institution?.takeIf { it.isNotBlank() } &amp;&amp;</span>
+<span class="nc bnc" id="L86" title="All 8 branches missed.">                        existing.reference == reference?.takeIf { it.isNotBlank() } &amp;&amp;</span>
+<span class="nc bnc" id="L87" title="All 8 branches missed.">                        existing.accountLabel == accountLabel?.takeIf { it.isNotBlank() } &amp;&amp;</span>
+<span class="nc bnc" id="L88" title="All 8 branches missed.">                        existing.notes == notes?.takeIf { it.isNotBlank() } &amp;&amp;</span>
+<span class="nc bnc" id="L89" title="All 8 branches missed.">                        existing.counterpartyName == counterpartyName?.takeIf { it.isNotBlank() } &amp;&amp;</span>
+<span class="nc bnc" id="L90" title="All 2 branches missed.">                        existing.counterpartyId == counterpartyId &amp;&amp;</span>
+<span class="nc bnc" id="L91" title="All 2 branches missed.">                        existing.createdBy == actor.id</span>
+                ) {
+<span class="nc" id="L93">                    &quot;La clave de idempotencia ya fue utilizada con otro contenido&quot;</span>
+                }
+<span class="nc" id="L95">                return existing</span>
+<span class="nc" id="L96">            }</span>
+        }
+
+<span class="nc" id="L99">        val movement = Movement(</span>
+<span class="nc" id="L100">            id = Ids.newId(&quot;mov&quot;),</span>
+<span class="nc" id="L101">            currencyCode = amount.currencyCode,</span>
+<span class="nc" id="L102">            amount = amount,</span>
+<span class="nc" id="L103">            direction = direction,</span>
+<span class="nc" id="L104">            effectiveAt = effectiveAt,</span>
+<span class="nc" id="L105">            effectiveZone = effectiveZone,</span>
+<span class="nc bnc" id="L106" title="All 6 branches missed.">            institution = institution?.takeIf { it.isNotBlank() },</span>
+<span class="nc bnc" id="L107" title="All 6 branches missed.">            reference = reference?.takeIf { it.isNotBlank() },</span>
+<span class="nc bnc" id="L108" title="All 6 branches missed.">            accountLabel = accountLabel?.takeIf { it.isNotBlank() },</span>
+<span class="nc" id="L109">            operationId = null,</span>
+<span class="nc" id="L110">            operationRole = null,</span>
+<span class="nc" id="L111">            status = MovementStatus.DECLARADO,</span>
+<span class="nc" id="L112">            verifiedAt = null,</span>
+<span class="nc" id="L113">            verifiedBy = null,</span>
+<span class="nc bnc" id="L114" title="All 6 branches missed.">            notes = notes?.takeIf { it.isNotBlank() },</span>
+<span class="nc" id="L115">            createdBy = actor.id,</span>
+<span class="nc" id="L116">            createdAt = System.currentTimeMillis(),</span>
+<span class="nc" id="L117">            idempotencyKey = idempotencyKey,</span>
+<span class="nc" id="L118">            kind = MovementKind.EXTERNO,</span>
+<span class="nc bnc" id="L119" title="All 6 branches missed.">            counterpartyName = counterpartyName?.takeIf { it.isNotBlank() },</span>
+<span class="nc" id="L120">            counterpartyId = counterpartyId,</span>
+        )
+<span class="nc" id="L122">        txRunner {</span>
+<span class="nc" id="L123">            movements.upsertMovement(movement)</span>
+<span class="nc bnc" id="L124" title="All 2 branches missed.">            outbox?.record(actor, SyncPayloads.createMovement(movement))</span>
+<span class="nc" id="L125">        }</span>
+<span class="nc" id="L126">        audit.audit(&quot;Movement&quot;, movement.id, &quot;MOVEMENT_REGISTERED&quot;, actor,</span>
+<span class="nc" id="L127">            &quot;${direction.label} ${amount.toPlainString()} ${amount.currencyCode}&quot;)</span>
+<span class="nc" id="L128">        return movement</span>
+    }
+
+    /**
+     * Permite corregir importe/fecha declarados antes de la verificación.
+     * Una vez confirmado el movimiento, el hecho externo es inmutable.
+     */
+<span class="nc" id="L135">    suspend fun editDeclaredMovement(</span>
+        actor: UserProfile,
+        movementId: String,
+        amount: Money,
+        effectiveAt: Long,
+<span class="nc" id="L140">        effectiveZoneId: String? = null,</span>
+<span class="nc" id="L141">        counterpartyName: String? = null,</span>
+<span class="nc" id="L142">        counterpartyId: String? = null,</span>
+    ): Movement {
+<span class="nc" id="L144">        actor.require(Capability.OPERAR)</span>
+<span class="nc bnc" id="L145" title="All 2 branches missed.">        val movement = movements.movement(movementId) ?: error(&quot;Movimiento inexistente&quot;)</span>
+<span class="nc bnc" id="L146" title="All 6 branches missed.">        require(movement.status == MovementStatus.DECLARADO &amp;&amp; movement.verifiedAt == null) {</span>
+<span class="nc" id="L147">            &quot;Solo se puede editar un movimiento declarado y aún no verificado&quot;</span>
+        }
+<span class="nc bnc" id="L149" title="All 2 branches missed.">        require(amount.isPositive()) { &quot;El monto debe ser positivo&quot; }</span>
+<span class="nc bnc" id="L150" title="All 2 branches missed.">        require(amount.currencyCode == movement.currencyCode) { &quot;No se puede cambiar la moneda del movimiento&quot; }</span>
+<span class="nc bnc" id="L151" title="All 6 branches missed.">        require(effectiveAt &gt; 0 &amp;&amp; effectiveAt &lt;= System.currentTimeMillis() + 60_000) {</span>
+<span class="nc" id="L152">            &quot;La fecha efectiva es inválida o futura&quot;</span>
+        }
+<span class="nc bnc" id="L154" title="All 2 branches missed.">        val effectiveZone = effectiveZoneId?.let { id -&gt;</span>
+<span class="nc bnc" id="L155" title="All 4 branches missed.">            EffectiveInstant.zoneOrNull(id)?.id</span>
+<span class="nc" id="L156">                ?: throw IllegalArgumentException(&quot;Zona horaria IANA inválida: $id&quot;)</span>
+        }
+<span class="nc bnc" id="L158" title="All 2 branches missed.">        if (counterpartyId != null) {</span>
+<span class="nc bnc" id="L159" title="All 6 branches missed.">            require(counterparties.counterparty(counterpartyId)?.active == true) {</span>
+<span class="nc" id="L160">                &quot;La contraparte seleccionada no existe o está inactiva&quot;</span>
+            }
+        }
+<span class="nc" id="L163">        val updated = movement.copy(</span>
+<span class="nc" id="L164">            amount = amount, effectiveAt = effectiveAt, effectiveZone = effectiveZone,</span>
+<span class="nc bnc" id="L165" title="All 8 branches missed.">            counterpartyName = counterpartyName?.takeIf { it.isNotBlank() } ?: movement.counterpartyName,</span>
+<span class="nc bnc" id="L166" title="All 2 branches missed.">            counterpartyId = counterpartyId ?: movement.counterpartyId,</span>
+        )
+<span class="nc" id="L168">        txRunner {</span>
+            // ADR-022: misma regla que en operaciones — el payload
+            // create-movement solo se reemplaza si nunca pudo enviarse.
+<span class="nc bnc" id="L171" title="All 4 branches missed.">            if (outbox?.replacePayloadIfUnsent(SyncPayloads.createMovement(updated)) ==</span>
+<span class="nc" id="L172">                PayloadEditResult.LOCKED</span>
+            ) {
+<span class="nc" id="L174">                throw IllegalStateException(</span>
+<span class="nc" id="L175">                    &quot;El movimiento ya fue enviado al servidor: &quot; +</span>
+                        &quot;el servidor es la autoridad sobre este hecho&quot;
+                )
+            }
+<span class="nc" id="L179">            movements.upsertMovement(updated)</span>
+<span class="nc" id="L180">        }</span>
+<span class="nc" id="L181">        audit.audit(&quot;Movement&quot;, movementId, &quot;MOVEMENT_DECLARATION_EDITED&quot;, actor,</span>
+<span class="nc bnc" id="L182" title="All 2 branches missed.">            &quot;amount=${amount.toPlainString()} ${amount.currencyCode} effectiveAt=${effectiveAt} zone=${effectiveZone ?: &quot;-&quot;}&quot;)</span>
+<span class="nc" id="L183">        return updated</span>
+    }
+
+    // ── Asociación ────────────────────────────────────────────────────
+
+<span class="nc" id="L188">    suspend fun associate(</span>
+        actor: UserProfile,
+        movementId: String,
+        operationId: String,
+        role: MovementOperationRole,
+    ): Movement {
+<span class="nc" id="L194">        actor.require(Capability.OPERAR)</span>
+<span class="nc bnc" id="L195" title="All 2 branches missed.">        val movement = movements.movement(movementId) ?: error(&quot;Movimiento inexistente&quot;)</span>
+<span class="nc bnc" id="L196" title="All 2 branches missed.">        val operation = operations.operation(operationId) ?: error(&quot;Operación inexistente&quot;)</span>
+<span class="nc bnc" id="L197" title="All 2 branches missed.">        require(movement.canAssociate()) {</span>
+<span class="nc" id="L198">            &quot;El movimiento ya está asociado o confirmado y no puede modificarse&quot;</span>
+        }
+<span class="nc bnc" id="L200" title="All 4 branches missed.">        require(!operation.isTerminal) { &quot;La operación está cerrada&quot; }</span>
+<span class="nc" id="L201">        actor.requireOperationOwnership(operation)</span>
+<span class="nc bnc" id="L202" title="All 6 branches missed.">        require(movement.currencyCode == operation.sourceCurrencyCode &amp;&amp; role == MovementOperationRole.ORIGEN ||</span>
+<span class="nc bnc" id="L203" title="All 4 branches missed.">            movement.currencyCode == operation.targetCurrencyCode &amp;&amp; role == MovementOperationRole.DESTINO) {</span>
+<span class="nc" id="L204">            &quot;La moneda del movimiento no corresponde al rol ${role.label} de la operación&quot;</span>
+        }
+        // Un movimiento solo puede ocupar un rol por operación; un rol ORIGEN
+        // no admite dos movimientos origen distintos.
+<span class="nc" id="L208">        val existing = movements.movementsForOperation(operationId)</span>
+<span class="nc bnc" id="L209" title="All 8 branches missed.">        require(existing.none { it.operationRole == role &amp;&amp; it.id != movementId &amp;&amp; it.status != MovementStatus.NO_CONFIRMADO }) {</span>
+<span class="nc" id="L210">            &quot;La operación ya tiene un movimiento ${role.label} activo&quot;</span>
+        }
+
+<span class="nc" id="L213">        val updated = movement.copy(</span>
+<span class="nc" id="L214">            operationId = operationId,</span>
+<span class="nc" id="L215">            operationRole = role,</span>
+        )
+<span class="nc" id="L217">        txRunner {</span>
+<span class="nc" id="L218">            movements.upsertMovement(updated)</span>
+<span class="nc bnc" id="L219" title="All 2 branches missed.">            outbox?.record(actor, SyncPayloads.associateMovement(updated, role))</span>
+<span class="nc" id="L220">        }</span>
+<span class="nc" id="L221">        audit.audit(&quot;Movement&quot;, movementId, &quot;MOVEMENT_ASSOCIATED&quot;, actor,</span>
+<span class="nc" id="L222">            &quot;op=$operationId role=${role.label}&quot;)</span>
+<span class="nc" id="L223">        audit.audit(&quot;Operation&quot;, operationId, &quot;MOVEMENT_LINKED&quot;, actor, &quot;mov=$movementId role=${role.label}&quot;)</span>
+<span class="nc" id="L224">        return updated</span>
+    }
+
+    suspend fun unassociate(actor: UserProfile, movementId: String): Movement {
+<span class="nc" id="L228">        actor.require(Capability.OPERAR)</span>
+<span class="nc bnc" id="L229" title="All 2 branches missed.">        val movement = movements.movement(movementId) ?: error(&quot;Movimiento inexistente&quot;)</span>
+<span class="nc bnc" id="L230" title="All 2 branches missed.">        require(movement.canBeModified) { &quot;Un movimiento confirmado no puede desasociarse&quot; }</span>
+<span class="nc bnc" id="L231" title="All 2 branches missed.">        movement.operationId?.let { opId -&gt;</span>
+<span class="nc bnc" id="L232" title="All 2 branches missed.">            operations.operation(opId)?.let { actor.requireOperationOwnership(it) }</span>
+        }
+<span class="nc" id="L234">        val updated = movement.copy(operationId = null, operationRole = null)</span>
+<span class="nc" id="L235">        txRunner {</span>
+<span class="nc" id="L236">            movements.upsertMovement(updated)</span>
+            // ADR-027: la desasociación también es un hecho remoto; se
+            // encola con el movimiento pre-desasociación (rol y operación
+            // que el servidor debe desvincular). Sin asociación local no
+            // hay comando que enviar.
+<span class="nc" id="L241">            SyncPayloads.unassociateMovement(movement)</span>
+<span class="nc bnc" id="L242" title="All 4 branches missed.">                ?.let { outbox?.record(actor, it) }</span>
+<span class="nc" id="L243">        }</span>
+<span class="nc" id="L244">        audit.audit(&quot;Movement&quot;, movementId, &quot;MOVEMENT_UNASSOCIATED&quot;, actor)</span>
+<span class="nc" id="L245">        return updated</span>
+    }
+
+    // ── Verificación ──────────────────────────────────────────────────
+
+<span class="nc" id="L250">    suspend fun setVerification(</span>
+        actor: UserProfile,
+        movementId: String,
+        status: MovementStatus,
+    ): Movement {
+<span class="nc" id="L255">        actor.require(Capability.VERIFICAR)</span>
+<span class="nc bnc" id="L256" title="All 6 branches missed.">        require(status == MovementStatus.EN_VERIFICACION || status == MovementStatus.CONFIRMADO ||</span>
+<span class="nc bnc" id="L257" title="All 4 branches missed.">            status == MovementStatus.NO_CONFIRMADO || status == MovementStatus.DECLARADO) {</span>
+<span class="nc" id="L258">            &quot;Estado de verificación inválido&quot;</span>
+        }
+<span class="nc bnc" id="L260" title="All 2 branches missed.">        val movement = movements.movement(movementId) ?: error(&quot;Movimiento inexistente&quot;)</span>
+<span class="nc bnc" id="L261" title="All 2 branches missed.">        require(movement.canTransitionTo(status)) {</span>
+<span class="nc" id="L262">            &quot;Transición inválida: ${movement.status.label} → ${status.label}&quot;</span>
+        }
+
+        // Detección de comprobante duplicado (spec §14): si se confirma un
+        // movimiento cuya evidencia ya confirmó otro movimiento → incidencia.
+<span class="nc bnc" id="L267" title="All 2 branches missed.">        if (status == MovementStatus.CONFIRMADO) {</span>
+<span class="nc" id="L268">            val evList = evidences.evidencesForMovement(movementId)</span>
+<span class="nc" id="L269">            val usedElsewhere = evList.any { ev -&gt;</span>
+<span class="nc" id="L270">                evidences.confirmedMovementIdsUsingSha256(ev.sha256)</span>
+<span class="nc bnc" id="L271" title="All 2 branches missed.">                    .any { it != movementId }</span>
+            }
+<span class="nc bnc" id="L273" title="All 2 branches missed.">            if (usedElsewhere) {</span>
+<span class="nc" id="L274">                val inc = Incidence(</span>
+<span class="nc" id="L275">                    id = Ids.newId(&quot;inc&quot;), type = IncidenceType.COMPROBANTE_DUPLICADO,</span>
+<span class="nc" id="L276">                    entityType = &quot;Movement&quot;, entityId = movementId,</span>
+<span class="nc" id="L277">                    description = &quot;La evidencia adjunta ya fue utilizada para confirmar otro movimiento&quot;,</span>
+<span class="nc" id="L278">                    status = IncidenceStatus.ABIERTA, resolution = null,</span>
+<span class="nc" id="L279">                    createdBy = actor.id, createdAt = System.currentTimeMillis(),</span>
+<span class="nc" id="L280">                    resolvedBy = null, resolvedAt = null,</span>
+                )
+<span class="nc" id="L282">                incidences.upsertIncidence(inc)</span>
+<span class="nc" id="L283">                audit.audit(&quot;Movement&quot;, movementId, &quot;INCIDENCE_RAISED&quot;, actor,</span>
+<span class="nc" id="L284">                    &quot;type=${inc.type.name} inc=${inc.id}&quot;)</span>
+<span class="nc" id="L285">                notifications.notify(&quot;Comprobante duplicado&quot;,</span>
+<span class="nc" id="L286">                    &quot;${movementId}: la evidencia ya confirmó otro movimiento&quot;, &quot;Movement&quot;, movementId)</span>
+            }
+        }
+
+<span class="nc" id="L290">        val now = System.currentTimeMillis()</span>
+<span class="nc" id="L291">        val updated = movement.copy(</span>
+<span class="nc" id="L292">            status = status,</span>
+<span class="nc bnc" id="L293" title="All 2 branches missed.">            verifiedAt = if (status == MovementStatus.CONFIRMADO) now else movement.verifiedAt,</span>
+<span class="nc bnc" id="L294" title="All 2 branches missed.">            verifiedBy = if (status == MovementStatus.CONFIRMADO) actor.id else movement.verifiedBy,</span>
+        )
+<span class="nc" id="L296">        txRunner {</span>
+<span class="nc" id="L297">            movements.upsertMovement(updated)</span>
+            // DECLARADO no tiene transición remota: transitionMovement
+            // devuelve null y no se encola comando (ADR-017).
+<span class="nc" id="L300">            SyncPayloads.transitionMovement(updated, status)</span>
+<span class="nc bnc" id="L301" title="All 4 branches missed.">                ?.let { outbox?.record(actor, it) }</span>
+<span class="nc" id="L302">        }</span>
+<span class="nc" id="L303">        audit.audit(&quot;Movement&quot;, movementId, &quot;MOVEMENT_${status.name}&quot;, actor, &quot;prev=${movement.status.name}&quot;)</span>
+
+<span class="nc bnc" id="L305" title="All 2 branches missed.">        if (status == MovementStatus.CONFIRMADO) {</span>
+<span class="nc" id="L306">            notifications.notify(&quot;Movimiento confirmado&quot;,</span>
+<span class="nc" id="L307">                &quot;${movement.amount.toPlainString()} ${movement.amount.currencyCode} verificado&quot;, &quot;Movement&quot;, movementId)</span>
+<span class="nc" id="L308">            operationUseCases.onSourceMovementConfirmed(updated)</span>
+        }
+<span class="nc" id="L310">        return updated</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

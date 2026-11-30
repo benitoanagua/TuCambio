@@ -1,0 +1,441 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SyncCommands.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.application</a> &gt; <span class="el_source">SyncCommands.kt</span></div><h1>SyncCommands.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.application
+
+import com.tucambio.app.domain.model.*
+import com.tucambio.app.domain.repository.OrganizationRepository
+import com.tucambio.app.domain.repository.OutboxRepository
+import com.tucambio.app.domain.repository.PayloadEditResult
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+
+/**
+ * Comandos de sincronización con paridad real en el backend (PR-31):
+ * create-currency, create-currency-pair, create-currency-rate,
+ * create-operation, create-movement, associate-movement,
+ * transition-movement. El payload replica los DTO de
+ * `backend/.../FinancialCommands.kt` y el contrato queda fijado por
+ * `docs/migration/vectors/sync-contract.json` (ver SyncContractTest).
+ *
+ * Los enums se traducen de forma explícita (nunca `enum.name`): el
+ * servidor acepta `movement_role ∈ {ORIGIN, DESTINATION}` y
+ * `target_status ∈ {IN_VERIFICATION, CONFIRMED, NOT_CONFIRMED}`
+ * (supabase/migrations/20261109000700 y 20261109000900). El estado local
+ * DECLARADO no tiene transición remota: es el estado inicial que crea
+ * `create-movement`, por lo que `transitionMovement` devuelve null y no
+ * se encola comando (ADR-017).
+ *
+ * Los ids que el servidor exige como UUID se resuelven en el dispatcher
+ * a partir de `remote_id_map` (ADR-017): aquí se persiste el id LOCAL en
+ * el payload y las dependencias se declaran como `dependsOnKeys`.
+ */
+<span class="nc" id="L31">data class SyncCommand(</span>
+<span class="nc" id="L32">    val commandType: String,</span>
+<span class="nc" id="L33">    val endpoint: String,</span>
+<span class="nc" id="L34">    val payloadJson: String,</span>
+<span class="nc" id="L35">    val idempotencyKey: String,</span>
+    /** idempotencyKey de comandos padre que deben estar SENT antes de enviar (ADR-017). */
+<span class="nc" id="L37">    val dependsOnKeys: List&lt;String&gt; = emptyList(),</span>
+    /** Tipo de recurso local que un create-* materializa (ver SyncEntityTypes). */
+<span class="nc" id="L39">    val resourceEntityType: String? = null,</span>
+    /** Id local de ese recurso; con el `resourceId` remoto forma el mapeo. */
+<span class="nc" id="L41">    val resourceLocalId: String? = null,</span>
+<span class="nc" id="L42">)</span>
+
+/** Tipos de recurso registrados en `remote_id_map` (ADR-017). */
+object SyncEntityTypes {
+    const val CURRENCY = &quot;CURRENCY&quot;
+    const val PAIR = &quot;PAIR&quot;
+    const val RATE = &quot;RATE&quot;
+    const val OPERATION = &quot;OPERATION&quot;
+    const val MOVEMENT = &quot;MOVEMENT&quot;
+    const val EVIDENCE = &quot;EVIDENCE&quot;
+}
+
+object SyncPayloads {
+
+    /** Rol de asociación local → valor del contrato remoto. */
+<span class="nc bnc" id="L57" title="All 2 branches missed.">    fun remoteMovementRole(role: MovementOperationRole): String = when (role) {</span>
+<span class="nc" id="L58">        MovementOperationRole.ORIGEN -&gt; &quot;ORIGIN&quot;</span>
+<span class="nc" id="L59">        MovementOperationRole.DESTINO -&gt; &quot;DESTINATION&quot;</span>
+<span class="nc" id="L60">    }</span>
+
+    /**
+     * Estado local → target_status remoto. DECLARADO no es un target
+     * válido (es el estado inicial creado por create-movement): devuelve
+     * null y el llamador no debe encolar comando.
+     */
+<span class="nc bnc" id="L67" title="All 4 branches missed.">    fun remoteTargetStatus(status: MovementStatus): String? = when (status) {</span>
+<span class="nc" id="L68">        MovementStatus.EN_VERIFICACION -&gt; &quot;IN_VERIFICATION&quot;</span>
+<span class="nc" id="L69">        MovementStatus.CONFIRMADO -&gt; &quot;CONFIRMED&quot;</span>
+<span class="nc" id="L70">        MovementStatus.NO_CONFIRMADO -&gt; &quot;NOT_CONFIRMED&quot;</span>
+<span class="nc" id="L71">        MovementStatus.DECLARADO -&gt; null</span>
+<span class="nc" id="L72">    }</span>
+
+<span class="nc" id="L74">    fun createCurrency(c: Currency) = SyncCommand(</span>
+<span class="nc" id="L75">        &quot;create-currency&quot;, &quot;currencies&quot;,</span>
+<span class="nc" id="L76">        buildJsonObject {</span>
+<span class="nc" id="L77">            put(&quot;code&quot;, c.code); put(&quot;name&quot;, c.name); put(&quot;decimalPlaces&quot;, c.decimalPlaces)</span>
+<span class="nc" id="L78">        }.toString(),</span>
+<span class="nc" id="L79">        &quot;sync-currency-${c.code}&quot;,</span>
+<span class="nc" id="L80">        resourceEntityType = SyncEntityTypes.CURRENCY,</span>
+<span class="nc" id="L81">        resourceLocalId = c.code,</span>
+<span class="nc" id="L82">    )</span>
+
+<span class="nc" id="L84">    fun createCurrencyPair(pair: CurrencyPair) = SyncCommand(</span>
+<span class="nc" id="L85">        &quot;create-currency-pair&quot;, &quot;currency-pairs&quot;,</span>
+<span class="nc" id="L86">        buildJsonObject {</span>
+<span class="nc" id="L87">            put(&quot;baseCurrencyCode&quot;, pair.baseCurrencyCode)</span>
+<span class="nc" id="L88">            put(&quot;quoteCurrencyCode&quot;, pair.quoteCurrencyCode)</span>
+<span class="nc" id="L89">        }.toString(),</span>
+<span class="nc" id="L90">        &quot;sync-pair-${pair.id}&quot;,</span>
+<span class="nc" id="L91">        dependsOnKeys = listOf(</span>
+<span class="nc" id="L92">            &quot;sync-currency-${pair.baseCurrencyCode}&quot;,</span>
+<span class="nc" id="L93">            &quot;sync-currency-${pair.quoteCurrencyCode}&quot;,</span>
+        ),
+<span class="nc" id="L95">        resourceEntityType = SyncEntityTypes.PAIR,</span>
+<span class="nc" id="L96">        resourceLocalId = pair.id,</span>
+<span class="nc" id="L97">    )</span>
+
+<span class="nc" id="L99">    fun createCurrencyRate(rate: ExchangeRate) = SyncCommand(</span>
+<span class="nc" id="L100">        &quot;create-currency-rate&quot;, &quot;currency-rates&quot;,</span>
+<span class="nc" id="L101">        buildJsonObject {</span>
+<span class="nc" id="L102">            put(&quot;pairId&quot;, rate.pairId)</span>
+<span class="nc" id="L103">            put(&quot;buyRate&quot;, rate.buy.toPlainString())</span>
+<span class="nc" id="L104">            put(&quot;sellRate&quot;, rate.sell.toPlainString())</span>
+<span class="nc" id="L105">            put(&quot;validFrom&quot;, java.time.Instant.ofEpochMilli(rate.validFrom).toString())</span>
+<span class="nc bnc" id="L106" title="All 2 branches missed.">            rate.validUntil?.let { put(&quot;validUntil&quot;, java.time.Instant.ofEpochMilli(it).toString()) }</span>
+<span class="nc" id="L107">        }.toString(),</span>
+<span class="nc" id="L108">        &quot;sync-rate-${rate.id}&quot;,</span>
+<span class="nc" id="L109">        dependsOnKeys = listOf(&quot;sync-pair-${rate.pairId}&quot;),</span>
+<span class="nc" id="L110">        resourceEntityType = SyncEntityTypes.RATE,</span>
+<span class="nc" id="L111">        resourceLocalId = rate.id,</span>
+<span class="nc" id="L112">    )</span>
+
+<span class="nc" id="L114">    fun createOperation(op: Operation) = SyncCommand(</span>
+<span class="nc" id="L115">        &quot;create-operation&quot;, &quot;operations&quot;,</span>
+<span class="nc" id="L116">        buildJsonObject {</span>
+<span class="nc" id="L117">            put(&quot;pairId&quot;, op.pairId)</span>
+<span class="nc" id="L118">            put(&quot;sourceCurrencyCode&quot;, op.sourceCurrencyCode)</span>
+<span class="nc" id="L119">            put(&quot;targetCurrencyCode&quot;, op.targetCurrencyCode)</span>
+<span class="nc" id="L120">            put(&quot;requestedAmount&quot;, op.requestedAmount.amount.toPlainString())</span>
+<span class="nc" id="L121">        }.toString(),</span>
+<span class="nc" id="L122">        &quot;sync-op-${op.id}&quot;,</span>
+<span class="nc" id="L123">        dependsOnKeys = listOf(&quot;sync-pair-${op.pairId}&quot;),</span>
+<span class="nc" id="L124">        resourceEntityType = SyncEntityTypes.OPERATION,</span>
+<span class="nc" id="L125">        resourceLocalId = op.id,</span>
+<span class="nc" id="L126">    )</span>
+
+<span class="nc" id="L128">    fun createMovement(m: Movement) = SyncCommand(</span>
+<span class="nc" id="L129">        &quot;create-movement&quot;, &quot;movements&quot;,</span>
+<span class="nc" id="L130">        buildJsonObject {</span>
+<span class="nc" id="L131">            put(&quot;currencyCode&quot;, m.currencyCode)</span>
+<span class="nc" id="L132">            put(&quot;amount&quot;, m.amount.amount.toPlainString())</span>
+<span class="nc" id="L133">            put(&quot;effectiveAt&quot;, java.time.Instant.ofEpochMilli(m.effectiveAt).toString())</span>
+<span class="nc bnc" id="L134" title="All 2 branches missed.">            m.reference?.let { put(&quot;externalReference&quot;, it) }</span>
+<span class="nc bnc" id="L135" title="All 2 branches missed.">            m.notes?.let { put(&quot;description&quot;, it) }</span>
+<span class="nc" id="L136">        }.toString(),</span>
+<span class="nc" id="L137">        &quot;sync-mov-${m.id}&quot;,</span>
+<span class="nc" id="L138">        resourceEntityType = SyncEntityTypes.MOVEMENT,</span>
+<span class="nc" id="L139">        resourceLocalId = m.id,</span>
+<span class="nc" id="L140">    )</span>
+
+<span class="nc" id="L142">    fun associateMovement(m: Movement, role: MovementOperationRole) = SyncCommand(</span>
+<span class="nc" id="L143">        &quot;associate-movement&quot;, &quot;movement-associations&quot;,</span>
+<span class="nc" id="L144">        buildJsonObject {</span>
+<span class="nc" id="L145">            put(&quot;operationId&quot;, m.operationId!!)</span>
+<span class="nc" id="L146">            put(&quot;movementId&quot;, m.id)</span>
+<span class="nc" id="L147">            put(&quot;movementRole&quot;, remoteMovementRole(role))</span>
+<span class="nc" id="L148">        }.toString(),</span>
+<span class="nc" id="L149">        &quot;sync-assoc-${m.id}-${m.operationId}-${remoteMovementRole(role)}&quot;,</span>
+<span class="nc" id="L150">        dependsOnKeys = listOf(&quot;sync-op-${m.operationId}&quot;, &quot;sync-mov-${m.id}&quot;),</span>
+<span class="nc" id="L151">    )</span>
+
+    /**
+     * Transición de estado remoto. Devuelve null cuando el estado local no
+     * tiene equivalente remoto (DECLARADO): en ese caso no se encola nada.
+     * La clave es determinista por movimiento+estado: el payload solo
+     * contiene `targetStatus`, así que una segunda transición al mismo
+     * estado remoto es un replay idempotente, no un comando distinto.
+     */
+    fun transitionMovement(m: Movement, targetStatus: MovementStatus): SyncCommand? {
+<span class="nc bnc" id="L161" title="All 2 branches missed.">        val remote = remoteTargetStatus(targetStatus) ?: return null</span>
+<span class="nc" id="L162">        return SyncCommand(</span>
+<span class="nc" id="L163">            &quot;transition-movement&quot;, &quot;movements/${m.id}/transitions&quot;,</span>
+<span class="nc" id="L164">            buildJsonObject { put(&quot;targetStatus&quot;, remote) }.toString(),</span>
+<span class="nc" id="L165">            &quot;sync-trans-${m.id}-$remote&quot;,</span>
+<span class="nc" id="L166">            dependsOnKeys = listOf(&quot;sync-mov-${m.id}&quot;),</span>
+        )
+    }
+
+    /**
+     * Pago de destino (ADR-023): registra el PayoutRecord remoto. El
+     * movimiento de destino ya viaja por create-movement +
+     * associate-movement; este comando exige que ambos estén SENT.
+     * El servidor valida importe/moneda contra ese movimiento declarado.
+     */
+<span class="nc" id="L176">    fun paySettlement(payout: PayoutRecord, movement: Movement): SyncCommand = SyncCommand(</span>
+<span class="nc" id="L177">        &quot;pay-settlement&quot;, &quot;settlement-payments&quot;,</span>
+<span class="nc" id="L178">        buildJsonObject {</span>
+<span class="nc" id="L179">            put(&quot;operationId&quot;, payout.operationId)</span>
+<span class="nc" id="L180">            put(&quot;amount&quot;, payout.amount.amount.toPlainString())</span>
+<span class="nc" id="L181">            put(&quot;paidAt&quot;, java.time.Instant.ofEpochMilli(payout.paidAt).toString())</span>
+<span class="nc bnc" id="L182" title="All 2 branches missed.">            payout.reference?.let { put(&quot;reference&quot;, it) }</span>
+<span class="nc bnc" id="L183" title="All 2 branches missed.">            payout.institution?.let { put(&quot;institution&quot;, it) }</span>
+<span class="nc" id="L184">        }.toString(),</span>
+<span class="nc" id="L185">        &quot;sync-pay-${payout.id}&quot;,</span>
+<span class="nc" id="L186">        dependsOnKeys = listOf(</span>
+<span class="nc" id="L187">            &quot;sync-op-${payout.operationId}&quot;,</span>
+<span class="nc" id="L188">            &quot;sync-mov-${movement.id}&quot;,</span>
+<span class="nc" id="L189">            &quot;sync-assoc-${movement.id}-${payout.operationId}-DESTINATION&quot;,</span>
+        ),
+<span class="nc" id="L191">    )</span>
+
+    /**
+     * Finalización de la operación (ADR-023): el servidor exige el pago
+     * registrado y el movimiento de destino CONFIRMED con importe y
+     * moneda coincidentes. Depende del pago y de la transición CONFIRMED
+     * del movimiento de destino.
+     */
+    fun finalizeSettlement(
+        op: Operation,
+        payout: PayoutRecord,
+        destinationMovement: Movement,
+    ): SyncCommand {
+        // En un lote el pago remoto es pay-settlement-batch (ADR-024): la
+        // finalización depende del comando de lote, no de un pay-settlement
+        // por ítem (que no existe para payouts con batchId).
+<span class="nc bnc" id="L207" title="All 4 branches missed.">        val paymentKey = payout.batchId?.let { &quot;sync-bpay-$it&quot; }</span>
+<span class="nc" id="L208">            ?: &quot;sync-pay-${payout.id}&quot;</span>
+<span class="nc" id="L209">        return SyncCommand(</span>
+<span class="nc" id="L210">            &quot;finalize-settlement&quot;, &quot;settlement-finalizations&quot;,</span>
+<span class="nc" id="L211">            buildJsonObject { put(&quot;operationId&quot;, op.id) }.toString(),</span>
+<span class="nc" id="L212">            &quot;sync-fin-${op.id}&quot;,</span>
+<span class="nc" id="L213">            dependsOnKeys = listOf(</span>
+<span class="nc" id="L214">                paymentKey,</span>
+<span class="nc" id="L215">                &quot;sync-trans-${destinationMovement.id}-CONFIRMED&quot;,</span>
+            ),
+        )
+    }
+
+    /**
+     * Pago externo único de un lote (ADR-024): un solo hecho bancario por
+     * `Σ` de los pagos por operación. El servidor reparte creando una
+     * fila `settlement_payments` por operación pendiente con `batch_id`;
+     * nunca pagos sintéticos. `payouts`/`operations` deben contener solo
+     * los ítems efectivamente liquidados en local (los que tienen su
+     * movimiento de destino); los ítems con error local no viajan en el
+     * comando y quedan como divergencia visible, no como pago remoto.
+     * Devuelve null si no hay nada que enviar o las monedas difieren.
+     */
+    fun paySettlementBatch(
+        batch: SettlementBatch,
+        payouts: List&lt;PayoutRecord&gt;,
+        operations: List&lt;Operation&gt;,
+    ): SyncCommand? {
+<span class="nc bnc" id="L235" title="All 2 branches missed.">        if (payouts.isEmpty()) return null</span>
+<span class="nc" id="L236">        val currency = payouts.first().amount.currencyCode</span>
+<span class="nc bnc" id="L237" title="All 4 branches missed.">        if (payouts.any { it.amount.currencyCode != currency }) return null</span>
+<span class="nc" id="L238">        val opsById = operations.associateBy { it.id }</span>
+<span class="nc" id="L239">        val deps = mutableListOf&lt;String&gt;()</span>
+<span class="nc bnc" id="L240" title="All 2 branches missed.">        for (p in payouts) {</span>
+<span class="nc bnc" id="L241" title="All 2 branches missed.">            val op = opsById[p.operationId] ?: return null</span>
+<span class="nc bnc" id="L242" title="All 2 branches missed.">            val movId = op.destinationMovementId ?: return null</span>
+<span class="nc" id="L243">            deps += &quot;sync-op-${op.id}&quot;</span>
+<span class="nc" id="L244">            deps += &quot;sync-mov-$movId&quot;</span>
+<span class="nc" id="L245">            deps += &quot;sync-assoc-$movId-${op.id}-DESTINATION&quot;</span>
+        }
+<span class="nc" id="L247">        val total = payouts.map { it.amount }.reduce { a, b -&gt; a + b }</span>
+<span class="nc" id="L248">        return SyncCommand(</span>
+<span class="nc" id="L249">            &quot;pay-settlement-batch&quot;, &quot;settlement-batch-payments&quot;,</span>
+<span class="nc" id="L250">            buildJsonObject {</span>
+<span class="nc" id="L251">                putJsonArray(&quot;operationIds&quot;) {</span>
+<span class="nc" id="L252">                    payouts.forEach { add(kotlinx.serialization.json.JsonPrimitive(it.operationId)) }</span>
+<span class="nc" id="L253">                }</span>
+<span class="nc" id="L254">                put(&quot;amount&quot;, total.amount.toPlainString())</span>
+<span class="nc" id="L255">                put(&quot;currencyCode&quot;, currency)</span>
+<span class="nc" id="L256">                put(&quot;paidAt&quot;,</span>
+<span class="nc" id="L257">                    java.time.Instant.ofEpochMilli(payouts.first().paidAt).toString())</span>
+<span class="nc bnc" id="L258" title="All 2 branches missed.">                payouts.first().reference?.let { put(&quot;reference&quot;, it) }</span>
+<span class="nc bnc" id="L259" title="All 2 branches missed.">                payouts.first().institution?.let { put(&quot;institution&quot;, it) }</span>
+<span class="nc" id="L260">            }.toString(),</span>
+<span class="nc" id="L261">            &quot;sync-bpay-${batch.id}&quot;,</span>
+<span class="nc" id="L262">            dependsOnKeys = deps,</span>
+        )
+    }
+
+    /**
+     * Desasociación remota (ADR-027): espejo de `unassociate` local. Solo
+     * se encola cuando el movimiento tenía asociación local (el servidor
+     * rechaza desasociar un movimiento no asociado). Depende del
+     * create-movement y del associate-movement que la originó: si la
+     * asociación nunca llegó al servidor, el servidor es la autoridad y
+     * el comando falla de forma visible, nunca en silencio.
+     */
+    fun unassociateMovement(m: Movement): SyncCommand? {
+<span class="nc bnc" id="L275" title="All 2 branches missed.">        val opId = m.operationId ?: return null</span>
+<span class="nc bnc" id="L276" title="All 2 branches missed.">        val role = m.operationRole ?: return null</span>
+<span class="nc" id="L277">        return SyncCommand(</span>
+<span class="nc" id="L278">            &quot;unassociate-movement&quot;, &quot;movement-unassociations&quot;,</span>
+<span class="nc" id="L279">            buildJsonObject { put(&quot;movementId&quot;, m.id) }.toString(),</span>
+<span class="nc" id="L280">            &quot;sync-unassoc-${m.id}-$opId-${remoteMovementRole(role)}&quot;,</span>
+<span class="nc" id="L281">            dependsOnKeys = listOf(</span>
+<span class="nc" id="L282">                &quot;sync-mov-${m.id}&quot;,</span>
+<span class="nc" id="L283">                &quot;sync-assoc-${m.id}-$opId-${remoteMovementRole(role)}&quot;,</span>
+            ),
+        )
+    }
+
+    /**
+     * Edición de borrador remoto (ADR-027): solo se encola cuando el
+     * create-operation ya está SENT pero la operación local sigue en
+     * BORRADOR. `expectedVersion` es la versión remota esperada
+     * (1 + ediciones de borrador vivas previas) y `seq` desambigua la
+     * clave de idempotencia por edición. Si el servidor ya hizo avanzar
+     * la operación (movimientos, tasa, liquidación), el comando es
+     * rechazado con conflicto y queda FAILED visible — nunca
+     * last-write-wins.
+     */
+    fun updateOperationDraft(
+        op: Operation,
+        seq: Int,
+        expectedVersion: Int,
+        previousKey: String?,
+<span class="nc" id="L303">    ): SyncCommand = SyncCommand(</span>
+<span class="nc" id="L304">        &quot;update-operation-draft&quot;, &quot;operation-draft-updates&quot;,</span>
+<span class="nc" id="L305">        buildJsonObject {</span>
+<span class="nc" id="L306">            put(&quot;operationId&quot;, op.id)</span>
+<span class="nc" id="L307">            put(&quot;requestedAmount&quot;, op.requestedAmount.amount.toPlainString())</span>
+<span class="nc" id="L308">            put(&quot;expectedVersion&quot;, expectedVersion)</span>
+<span class="nc" id="L309">        }.toString(),</span>
+<span class="nc" id="L310">        &quot;sync-draft-${op.id}-$seq&quot;,</span>
+<span class="nc" id="L311">        dependsOnKeys = listOfNotNull(&quot;sync-op-${op.id}&quot;, previousKey),</span>
+<span class="nc" id="L312">    )</span>
+
+    /**
+     * Subida de evidencia (ADR-025): NO es un comando JSON — el gateway
+     * ejecuta el flujo de tres pasos del backend (POST /evidence → PUT a
+     * la URL firmada → POST /evidence/{id}/complete) y solo marca SENT si
+     * el servidor dejó el objeto `available`. El payload es la
+     * declaración que consume `CreateEvidenceRequest`; los bytes se leen
+     * localmente por `resourceLocalId` en el momento del envío, nunca se
+     * transportan en el outbox. Un fallo de subida deja la entrada en
+     * FAILED/reintento, nunca SENT.
+     */
+<span class="nc" id="L324">    fun uploadEvidence(evidence: Evidence): SyncCommand = SyncCommand(</span>
+<span class="nc" id="L325">        &quot;upload-evidence&quot;, &quot;evidence-upload&quot;,</span>
+<span class="nc" id="L326">        buildJsonObject {</span>
+<span class="nc" id="L327">            put(&quot;mimeType&quot;, evidence.mimeType)</span>
+<span class="nc" id="L328">            put(&quot;sizeBytes&quot;, evidence.sizeBytes)</span>
+<span class="nc" id="L329">        }.toString(),</span>
+<span class="nc" id="L330">        &quot;sync-evidence-${evidence.id}&quot;,</span>
+<span class="nc" id="L331">        resourceEntityType = SyncEntityTypes.EVIDENCE,</span>
+<span class="nc" id="L332">        resourceLocalId = evidence.id,</span>
+<span class="nc" id="L333">    )</span>
+
+    /**
+     * Vínculo evidencia→hecho financiero (ADR-025): comando JSON normal
+     * hacia `evidence-links` (`command_link_financial_evidence`,append-only
+     * en servidor). Exige la evidencia `available` remota, así que depende
+     * de `sync-evidence-{id}`; el `evidenceId`/`targetId` locales se
+     * resuelven a remotos en el dispatcher. La app permite evidencia con
+     * operación Y movimiento: se encola un vínculo por destino.
+     */
+    fun linkEvidence(
+        evidence: Evidence,
+        targetType: String,
+        targetId: String,
+<span class="nc" id="L347">    ): SyncCommand = SyncCommand(</span>
+<span class="nc" id="L348">        &quot;link-evidence&quot;, &quot;evidence-links&quot;,</span>
+<span class="nc" id="L349">        buildJsonObject {</span>
+<span class="nc" id="L350">            put(&quot;evidenceId&quot;, evidence.id)</span>
+<span class="nc" id="L351">            put(&quot;targetType&quot;, targetType)</span>
+<span class="nc" id="L352">            put(&quot;targetId&quot;, targetId)</span>
+<span class="nc" id="L353">        }.toString(),</span>
+<span class="nc" id="L354">        &quot;sync-evlink-${evidence.id}-$targetType-$targetId&quot;,</span>
+<span class="nc" id="L355">        dependsOnKeys = listOf(&quot;sync-evidence-${evidence.id}&quot;),</span>
+<span class="nc" id="L356">    )</span>
+}
+
+/**
+ * Encola comandos en el outbox dentro de la transacción del cambio local.
+ * La `organizationId` se resuelve de la organización activa del actor en
+ * el momento del encolado; null = quedará pendiente hasta que exista
+ * contexto (el dispatcher solo envía entradas de la org verificada).
+ */
+<span class="nc" id="L365">class OutboxRecorder(</span>
+<span class="nc" id="L366">    private val outbox: OutboxRepository,</span>
+<span class="nc" id="L367">    private val organizations: OrganizationRepository,</span>
+) {
+<span class="nc" id="L369">    suspend fun record(actor: UserProfile, command: SyncCommand) {</span>
+        // Idempotente por clave: si el comando ya fue encolado (p.ej. la
+        // edición posterior de un movimiento ya sincronizado), no se
+        // duplica ni se lanza — el servidor conserva su versión.
+<span class="nc bnc" id="L373" title="All 2 branches missed.">        if (outbox.findByIdempotencyKey(command.idempotencyKey) != null) return</span>
+<span class="nc" id="L374">        val orgId = organizations.activeOrganizationId(actor.id)</span>
+<span class="nc" id="L375">        val now = System.currentTimeMillis()</span>
+<span class="nc" id="L376">        outbox.enqueue(</span>
+<span class="nc" id="L377">            OutboxEntry(</span>
+<span class="nc" id="L378">                id = Ids.newId(&quot;obx&quot;),</span>
+<span class="nc" id="L379">                commandType = command.commandType,</span>
+<span class="nc" id="L380">                endpoint = command.endpoint,</span>
+<span class="nc" id="L381">                payloadJson = command.payloadJson,</span>
+<span class="nc" id="L382">                idempotencyKey = command.idempotencyKey,</span>
+<span class="nc" id="L383">                organizationId = orgId,</span>
+<span class="nc" id="L384">                status = OutboxStatus.PENDING,</span>
+<span class="nc" id="L385">                attempts = 0,</span>
+<span class="nc" id="L386">                lastError = null,</span>
+<span class="nc" id="L387">                createdAt = now,</span>
+<span class="nc" id="L388">                updatedAt = now,</span>
+<span class="nc" id="L389">                dependsOnKeys = command.dependsOnKeys,</span>
+<span class="nc" id="L390">                resourceEntityType = command.resourceEntityType,</span>
+<span class="nc" id="L391">                resourceLocalId = command.resourceLocalId,</span>
+<span class="nc" id="L392">                actorProfileId = actor.id,</span>
+            )
+        )
+<span class="nc" id="L395">    }</span>
+
+    /**
+     * ADR-022: si ya existe una entrada para la clave del comando, intenta
+     * reemplazar su payload solo cuando nunca pudo llegar al servidor.
+     * Devuelve el resultado para que el caso de uso decida si la edición
+     * local procede o se rechaza.
+     */
+    suspend fun replacePayloadIfUnsent(command: SyncCommand): PayloadEditResult =
+<span class="nc" id="L404">        outbox.editPayloadIfUnsent(command.idempotencyKey, command.payloadJson)</span>
+
+    /** Estado actual de una entrada del outbox por su clave de idempotencia. */
+    suspend fun entryStatus(idempotencyKey: String): OutboxStatus? =
+<span class="nc bnc" id="L408" title="All 2 branches missed.">        outbox.findByIdempotencyKey(idempotencyKey)?.status</span>
+
+    /**
+     * ADR-027: contexto para encolar `update-operation-draft`.
+     * - `seq`: total de comandos de borrador jamás encolados + 1 (único
+     *   aunque los descartados reutilicen numeración).
+     * - `expectedVersion`: 1 + comandos vivos (no DISCARDED); si uno
+     *   queda FAILED, las ediciones siguientes fallan por versión en el
+     *   servidor de forma visible — nunca se reescribe en silencio.
+     * - `previousKey`: clave del último comando de borrador vivo, para
+     *   encadenar el orden de envío.
+     */
+<span class="nc" id="L420">    suspend fun draftEditContext(operationId: String): DraftEditContext {</span>
+<span class="nc" id="L421">        val prefix = &quot;sync-draft-$operationId-&quot;</span>
+<span class="nc" id="L422">        val entries = outbox.all().filter {</span>
+<span class="nc bnc" id="L423" title="All 2 branches missed.">            it.commandType == &quot;update-operation-draft&quot; &amp;&amp;</span>
+<span class="nc bnc" id="L424" title="All 2 branches missed.">                it.idempotencyKey.startsWith(prefix)</span>
+        }
+<span class="nc bnc" id="L426" title="All 2 branches missed.">        val live = entries.filter { it.status != OutboxStatus.DISCARDED }</span>
+<span class="nc" id="L427">        val lastLive = live.maxByOrNull { it.createdAt }</span>
+<span class="nc" id="L428">        return DraftEditContext(</span>
+<span class="nc" id="L429">            seq = entries.size + 1,</span>
+<span class="nc" id="L430">            expectedVersion = live.size + 1,</span>
+<span class="nc bnc" id="L431" title="All 2 branches missed.">            previousKey = lastLive?.idempotencyKey,</span>
+        )
+    }
+}
+
+<span class="nc" id="L436">data class DraftEditContext(</span>
+<span class="nc" id="L437">    val seq: Int,</span>
+<span class="nc" id="L438">    val expectedVersion: Int,</span>
+<span class="nc" id="L439">    val previousKey: String?,</span>
+)
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

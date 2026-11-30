@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SystemNotifier.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.notify</a> &gt; <span class="el_source">SystemNotifier.kt</span></div><h1>SystemNotifier.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.notify
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import androidx.core.content.ContextCompat
+import com.tucambio.app.MainActivity
+import com.tucambio.app.domain.model.NotificationEntry
+
+/**
+ * Publicación de notificaciones del sistema (G-AUX-01). Las notificaciones
+ * también persisten en la bandeja Room; esta capa solo refleja al sistema
+ * operativo con un `PendingIntent` que abre el recurso vía deep link.
+ *
+ * Sin permiso `POST_NOTIFICATIONS` (Android 13+) no se publica nada: la
+ * bandeja local sigue funcionando.
+ */
+object SystemNotifier {
+
+    const val CHANNEL_ID = &quot;tucambio-operaciones&quot;
+    const val CHANNEL_NAME = &quot;Operaciones TuCambio&quot;
+
+    fun ensureChannel(context: Context) {
+<span class="nc" id="L29">        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE)</span>
+            as NotificationManager
+<span class="nc bnc" id="L31" title="All 2 branches missed.">        if (manager.getNotificationChannel(CHANNEL_ID) == null) {</span>
+<span class="nc" id="L32">            manager.createNotificationChannel(</span>
+<span class="nc" id="L33">                NotificationChannel(</span>
+<span class="nc" id="L34">                    CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_DEFAULT,</span>
+<span class="nc" id="L35">                ).apply { description = &quot;Avisos de operaciones, liquidaciones y caja&quot; }</span>
+            )
+        }
+<span class="nc" id="L38">    }</span>
+
+    fun hasPermission(context: Context): Boolean =
+<span class="nc bnc" id="L41" title="All 2 branches missed.">        Build.VERSION.SDK_INT &lt; Build.VERSION_CODES.TIRAMISU ||</span>
+<span class="nc bnc" id="L42" title="All 2 branches missed.">            ContextCompat.checkSelfPermission(</span>
+<span class="nc" id="L43">                context, android.Manifest.permission.POST_NOTIFICATIONS,</span>
+<span class="nc" id="L44">            ) == android.content.pm.PackageManager.PERMISSION_GRANTED</span>
+
+    /** Deep link `tucambio://operation/{id}` cuando la notificación apunta a una operación. */
+    fun deepLinkFor(entry: NotificationEntry): Uri? =
+<span class="nc bnc" id="L48" title="All 8 branches missed.">        if (entry.entityType == &quot;Operation&quot; &amp;&amp; !entry.entityId.isNullOrBlank()) {</span>
+<span class="nc" id="L49">            Uri.parse(&quot;tucambio://operation/${entry.entityId}&quot;)</span>
+        } else {
+<span class="nc" id="L51">            null</span>
+<span class="nc" id="L52">        }</span>
+
+    fun post(context: Context, entry: NotificationEntry) {
+<span class="nc bnc" id="L55" title="All 2 branches missed.">        if (!hasPermission(context)) return</span>
+<span class="nc" id="L56">        ensureChannel(context)</span>
+<span class="nc" id="L57">        val intent = Intent(context, MainActivity::class.java).apply {</span>
+<span class="nc bnc" id="L58" title="All 2 branches missed.">            deepLinkFor(entry)?.let { data = it }</span>
+<span class="nc" id="L59">            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)</span>
+<span class="nc" id="L60">        }</span>
+<span class="nc" id="L61">        val pending = PendingIntent.getActivity(</span>
+<span class="nc" id="L62">            context, entry.id.hashCode(), intent,</span>
+<span class="nc" id="L63">            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,</span>
+        )
+<span class="nc" id="L65">        val notification = Notification.Builder(context, CHANNEL_ID)</span>
+<span class="nc" id="L66">            .setSmallIcon(android.R.drawable.ic_dialog_info)</span>
+<span class="nc" id="L67">            .setContentTitle(entry.title)</span>
+<span class="nc" id="L68">            .setContentText(entry.body)</span>
+<span class="nc" id="L69">            .setContentIntent(pending)</span>
+<span class="nc" id="L70">            .setAutoCancel(true)</span>
+<span class="nc" id="L71">            .build()</span>
+<span class="nc" id="L72">        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE)</span>
+            as NotificationManager
+<span class="nc" id="L74">        manager.notify(entry.id.hashCode(), notification)</span>
+<span class="nc" id="L75">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

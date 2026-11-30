@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AvailabilityEvaluator.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.domain.service</a> &gt; <span class="el_source">AvailabilityEvaluator.kt</span></div><h1>AvailabilityEvaluator.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.domain.service
+
+import com.tucambio.app.domain.model.*
+
+/**
+ * Evaluador de disponibilidad por dimensión (spec §28, G-MON-04/PR-10).
+ *
+ * No bloquea la creación: devuelve las razones por las que una operación
+ * podría no poder tasarse o liquidarse. La política de bloqueo/aviso sigue
+ * pendiente de decisión de negocio (D05/P19/P20); por defecto se avisa.
+ */
+object AvailabilityEvaluator {
+
+<span class="pc" id="L14">    enum class Dimension(val label: String) {</span>
+<span class="fc" id="L15">        MONEDA(&quot;Moneda&quot;),</span>
+<span class="fc" id="L16">        PAR(&quot;Par&quot;),</span>
+<span class="fc" id="L17">        DIRECCION(&quot;Dirección&quot;),</span>
+<span class="fc" id="L18">        MONTO(&quot;Monto&quot;),</span>
+<span class="fc" id="L19">        TASA_VIGENTE(&quot;Tasa vigente&quot;),</span>
+<span class="fc" id="L20">        DESTINO(&quot;Destino de pago&quot;),</span>
+<span class="fc" id="L21">        VENTANA_DEPOSITO(&quot;Ventana de depósito&quot;),</span>
+    }
+
+<span class="pc" id="L24">    data class Issue(val dimension: Dimension, val reason: String)</span>
+
+<span class="fc" id="L26">    data class Input(</span>
+<span class="fc" id="L27">        val type: CommercialType,</span>
+<span class="fc" id="L28">        val sourceCurrency: Currency?,</span>
+<span class="fc" id="L29">        val targetCurrency: Currency?,</span>
+<span class="fc" id="L30">        val pair: CurrencyPair?,</span>
+<span class="fc" id="L31">        val pairConfiguration: PairConfiguration?,</span>
+<span class="fc" id="L32">        val rate: ExchangeRate?,</span>
+<span class="fc" id="L33">        val hasCompatibleDestination: Boolean,</span>
+<span class="fc" id="L34">        val requestedAmount: Money?,</span>
+<span class="fc" id="L35">        val now: Long,</span>
+    )
+
+    /** Problemas encontrados; lista vacía = disponible en todas las dimensiones. */
+    fun evaluate(input: Input): List&lt;Issue&gt; {
+<span class="fc" id="L40">        val issues = mutableListOf&lt;Issue&gt;()</span>
+
+<span class="pc bpc" id="L42" title="1 of 4 branches missed.">        if (input.sourceCurrency == null || !input.sourceCurrency.enabled) {</span>
+<span class="fc" id="L43">            issues += Issue(Dimension.MONEDA, &quot;La moneda origen no existe o está deshabilitada&quot;)</span>
+        }
+<span class="pc bpc" id="L45" title="2 of 4 branches missed.">        if (input.targetCurrency == null || !input.targetCurrency.enabled) {</span>
+<span class="nc" id="L46">            issues += Issue(Dimension.MONEDA, &quot;La moneda destino no existe o está deshabilitada&quot;)</span>
+        }
+
+<span class="fc" id="L49">        val pair = input.pair</span>
+<span class="pc bpc" id="L50" title="1 of 2 branches missed.">        if (pair == null) {</span>
+<span class="nc" id="L51">            issues += Issue(Dimension.PAR, &quot;El par no existe&quot;)</span>
+        } else {
+<span class="fc bfc" id="L53" title="All 2 branches covered.">            if (!pair.enabled) issues += Issue(Dimension.PAR, &quot;El par está deshabilitado&quot;)</span>
+<span class="fc" id="L54">            val cfg = input.pairConfiguration</span>
+<span class="pc bpc" id="L55" title="2 of 4 branches missed.">            if (cfg != null &amp;&amp; !cfg.enabled) {</span>
+<span class="nc" id="L56">                issues += Issue(Dimension.PAR, &quot;La configuración del par está deshabilitada&quot;)</span>
+            }
+<span class="fc bfc" id="L58" title="All 2 branches covered.">            val directionEnabled = when (input.type) {</span>
+<span class="pc bpc" id="L59" title="1 of 2 branches missed.">                CommercialType.COMPRA -&gt; (cfg?.buyEnabled ?: pair.buyEnabled)</span>
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">                CommercialType.VENTA -&gt; (cfg?.sellEnabled ?: pair.sellEnabled)</span>
+            }
+<span class="fc bfc" id="L62" title="All 2 branches covered.">            if (!directionEnabled) {</span>
+<span class="fc" id="L63">                issues += Issue(Dimension.DIRECCION, &quot;La dirección ${input.type.label} está deshabilitada&quot;)</span>
+            }
+        }
+
+<span class="pc bpc" id="L67" title="1 of 2 branches missed.">        input.requestedAmount?.let { amount -&gt;</span>
+<span class="fc" id="L68">            val cfg = input.pairConfiguration</span>
+<span class="pc bpc" id="L69" title="1 of 4 branches missed.">            cfg?.minOperationAmount?.let {</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">                if (amount &lt; it) issues += Issue(Dimension.MONTO,</span>
+<span class="fc" id="L71">                    &quot;Por debajo del mínimo ${it.toPlainString()} ${it.currencyCode}&quot;)</span>
+<span class="fc" id="L72">            }</span>
+<span class="pc bpc" id="L73" title="1 of 4 branches missed.">            cfg?.maxOperationAmount?.let {</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">                if (amount &gt; it) issues += Issue(Dimension.MONTO,</span>
+<span class="fc" id="L75">                    &quot;Por encima del máximo ${it.toPlainString()} ${it.currencyCode}&quot;)</span>
+<span class="fc" id="L76">            }</span>
+        }
+
+<span class="fc bfc" id="L79" title="All 2 branches covered.">        if (input.rate == null) {</span>
+<span class="fc" id="L80">            issues += Issue(Dimension.TASA_VIGENTE, &quot;No hay tasa vigente para el par&quot;)</span>
+        }
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        if (!input.hasCompatibleDestination) {</span>
+<span class="fc" id="L83">            issues += Issue(Dimension.DESTINO,</span>
+<span class="fc" id="L84">                &quot;No hay un destino de pago activo compatible con la moneda destino&quot;)</span>
+        }
+<span class="pc bpc" id="L86" title="1 of 2 branches missed.">        input.pairConfiguration?.let { cfg -&gt;</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">            if (!cfg.isWithinDepositWindow(input.now)) {</span>
+<span class="fc" id="L88">                issues += Issue(Dimension.VENTANA_DEPOSITO, &quot;Fuera de la ventana de depósitos configurada&quot;)</span>
+            }
+<span class="fc" id="L90">        }</span>
+
+<span class="fc" id="L92">        return issues</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

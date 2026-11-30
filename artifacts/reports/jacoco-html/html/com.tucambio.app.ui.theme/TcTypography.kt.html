@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TcTypography.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.ui.theme</a> &gt; <span class="el_source">TcTypography.kt</span></div><h1>TcTypography.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.ui.theme
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+
+<span class="pc" id="L11">var FontDisplay: FontFamily = FontFamily.SansSerif</span>
+<span class="nc" id="L12">    internal set</span>
+<span class="fc" id="L13">var FontBody: FontFamily = FontFamily.SansSerif</span>
+<span class="nc" id="L14">    internal set</span>
+<span class="pc" id="L15">var FontMono: FontFamily = FontFamily.Monospace</span>
+<span class="nc" id="L16">    internal set</span>
+
+/** Material slots retained for compatibility; values follow the productive type scale. */
+<span class="fc" id="L19">fun createTypography(</span>
+<span class="fc" id="L20">    displayFont: FontFamily = FontDisplay,</span>
+<span class="fc" id="L21">    bodyFont: FontFamily = FontBody,</span>
+<span class="fc" id="L22">    monoFont: FontFamily = FontMono,</span>
+<span class="fc" id="L23">): Typography = Typography(</span>
+<span class="fc" id="L24">    displayLarge = TextStyle(fontFamily = displayFont, fontWeight = FontWeight.Light, fontSize = 42.sp, lineHeight = 50.sp, letterSpacing = 0.sp),</span>
+<span class="fc" id="L25">    displayMedium = TextStyle(fontFamily = displayFont, fontWeight = FontWeight.Light, fontSize = 32.sp, lineHeight = 40.sp, letterSpacing = 0.sp),</span>
+<span class="fc" id="L26">    displaySmall = TextStyle(fontFamily = displayFont, fontWeight = FontWeight.Light, fontSize = 28.sp, lineHeight = 36.sp, letterSpacing = 0.sp),</span>
+<span class="fc" id="L27">    headlineLarge = TextStyle(fontFamily = bodyFont, fontWeight = FontWeight.Light, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = 0.sp),</span>
+<span class="fc" id="L28">    headlineMedium = TextStyle(fontFamily = bodyFont, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = 0.sp),</span>
+<span class="fc" id="L29">    headlineSmall = TextStyle(fontFamily = bodyFont, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 24.sp, letterSpacing = 0.sp),</span>
+<span class="fc" id="L30">    titleLarge = TextStyle(fontFamily = bodyFont, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 24.sp, letterSpacing = 0.sp),</span>
+<span class="fc" id="L31">    titleMedium = TextStyle(fontFamily = bodyFont, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = 0.sp),</span>
+<span class="fc" id="L32">    titleSmall = TextStyle(fontFamily = bodyFont, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 18.sp, letterSpacing = 0.16.sp),</span>
+<span class="fc" id="L33">    bodyLarge = TextStyle(fontFamily = bodyFont, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.sp),</span>
+<span class="fc" id="L34">    bodyMedium = TextStyle(fontFamily = bodyFont, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.16.sp),</span>
+<span class="fc" id="L35">    bodySmall = TextStyle(fontFamily = bodyFont, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.32.sp),</span>
+<span class="fc" id="L36">    labelLarge = TextStyle(fontFamily = bodyFont, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 18.sp, letterSpacing = 0.16.sp),</span>
+<span class="fc" id="L37">    labelMedium = TextStyle(fontFamily = bodyFont, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.32.sp),</span>
+<span class="fc" id="L38">    labelSmall = TextStyle(fontFamily = bodyFont, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.32.sp),</span>
+<span class="fc" id="L39">)</span>
+
+<span class="pc" id="L41">var tcTypography: Typography = createTypography()</span>
+<span class="nc" id="L42">    internal set</span>
+
+object TcTypography {
+<span class="nc" id="L45">    val Material: Typography get() = tcTypography</span>
+<span class="nc" id="L46">    val DisplayLarge get() = tcTypography.displayLarge</span>
+<span class="nc" id="L47">    val DisplayMedium get() = tcTypography.displayMedium</span>
+<span class="nc" id="L48">    val DisplaySmall get() = tcTypography.displaySmall</span>
+<span class="nc" id="L49">    val HeadlineLarge get() = tcTypography.headlineLarge</span>
+<span class="nc" id="L50">    val HeadlineMedium get() = tcTypography.headlineMedium</span>
+<span class="nc" id="L51">    val HeadlineSmall get() = tcTypography.headlineSmall</span>
+<span class="nc" id="L52">    val TitleLarge get() = tcTypography.titleLarge</span>
+<span class="nc" id="L53">    val TitleMedium get() = tcTypography.titleMedium</span>
+<span class="nc" id="L54">    val TitleSmall get() = tcTypography.titleSmall</span>
+<span class="nc" id="L55">    val BodyLarge get() = tcTypography.bodyLarge</span>
+<span class="nc" id="L56">    val BodyMedium get() = tcTypography.bodyMedium</span>
+<span class="nc" id="L57">    val BodySmall get() = tcTypography.bodySmall</span>
+<span class="nc" id="L58">    val LabelLarge get() = tcTypography.labelLarge</span>
+<span class="nc" id="L59">    val LabelMedium get() = tcTypography.labelMedium</span>
+<span class="nc" id="L60">    val LabelSmall get() = tcTypography.labelSmall</span>
+
+<span class="nc" id="L62">    val MoneyDisplay get() = TcType.Heading05.copy(fontFamily = FontMono, fontFeatureSettings = &quot;tnum&quot;)</span>
+<span class="nc" id="L63">    val MoneyLarge get() = TcType.Heading03.copy(fontFamily = FontMono, fontFeatureSettings = &quot;tnum&quot;)</span>
+<span class="nc" id="L64">    val MoneyMedium get() = TcType.Body02.copy(fontFamily = FontMono, fontFeatureSettings = &quot;tnum&quot;)</span>
+<span class="nc" id="L65">    val MoneySmall get() = TcType.Body01.copy(fontFamily = FontMono, fontFeatureSettings = &quot;tnum&quot;)</span>
+<span class="nc" id="L66">    val MoneyCaption get() = TcType.Label01.copy(fontFamily = FontMono, fontFeatureSettings = &quot;tnum&quot;)</span>
+<span class="nc" id="L67">    val Rate get() = TcType.Label02.copy(fontFamily = FontMono, fontFeatureSettings = &quot;tnum&quot;)</span>
+<span class="nc" id="L68">    val MoneyInline get() = TcType.Label02.copy(fontFamily = FontMono, fontFeatureSettings = &quot;tnum&quot;)</span>
+<span class="nc bnc" id="L69" title="All 4 branches missed.">    val Small: TextStyle @Composable get() = MaterialTheme.typography.labelSmall</span>
+<span class="nc bnc" id="L70" title="All 4 branches missed.">    val ButtonLabel: TextStyle @Composable get() = MaterialTheme.typography.labelLarge</span>
+<span class="nc" id="L71">    val Metadata get() = TcType.Label01</span>
+}
+
+/** Productive roles used by operational screens. Keep screen code role-based. */
+object TcType {
+<span class="nc" id="L76">    val Label01 get() = TextStyle(fontFamily = FontBody, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.32.sp)</span>
+<span class="nc" id="L77">    val Label02 get() = TextStyle(fontFamily = FontBody, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 18.sp, letterSpacing = 0.16.sp)</span>
+<span class="nc" id="L78">    val HelperText01 get() = Label01</span>
+<span class="nc" id="L79">    val HelperText02 get() = Label02</span>
+<span class="nc" id="L80">    val BodyCompact01 get() = TextStyle(fontFamily = FontBody, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 18.sp, letterSpacing = 0.16.sp)</span>
+<span class="nc" id="L81">    val BodyCompact02 get() = TextStyle(fontFamily = FontBody, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 20.sp, letterSpacing = 0.sp)</span>
+<span class="fc" id="L82">    val Body01 get() = TextStyle(fontFamily = FontBody, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.16.sp)</span>
+<span class="fc" id="L83">    val Body02 get() = TextStyle(fontFamily = FontBody, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.sp)</span>
+<span class="nc" id="L84">    val HeadingCompact01 get() = TextStyle(fontFamily = FontBody, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = 0.sp)</span>
+<span class="nc" id="L85">    val HeadingCompact02 get() = TextStyle(fontFamily = FontBody, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 24.sp, letterSpacing = 0.sp)</span>
+<span class="nc" id="L86">    val Heading01 get() = TextStyle(fontFamily = FontBody, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp, letterSpacing = 0.16.sp)</span>
+<span class="nc" id="L87">    val Heading02 get() = TextStyle(fontFamily = FontBody, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = 0.sp)</span>
+<span class="fc" id="L88">    val Heading03 get() = TextStyle(fontFamily = FontBody, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 24.sp, letterSpacing = 0.sp)</span>
+<span class="nc" id="L89">    val Heading04 get() = TextStyle(fontFamily = FontBody, fontWeight = FontWeight.Light, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = 0.sp)</span>
+<span class="fc" id="L90">    val Heading05 get() = TextStyle(fontFamily = FontBody, fontWeight = FontWeight.Light, fontSize = 32.sp, lineHeight = 40.sp, letterSpacing = 0.sp)</span>
+<span class="fc" id="L91">    val Heading06 get() = TextStyle(fontFamily = FontBody, fontWeight = FontWeight.Light, fontSize = 42.sp, lineHeight = 50.sp, letterSpacing = 0.sp)</span>
+<span class="nc" id="L92">    val Code01 get() = TextStyle(fontFamily = FontMono, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.32.sp)</span>
+<span class="nc" id="L93">    val Code02 get() = TextStyle(fontFamily = FontMono, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.16.sp)</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

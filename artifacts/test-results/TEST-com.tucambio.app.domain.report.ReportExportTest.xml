@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.tucambio.app.domain.report.ReportExportTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-11-30T20:17:58.410Z" hostname="NB113-0191" time="0.018">
+  <properties/>
+  <testcase name="todas las entidades exportan sin excepcion con listas vacias" classname="com.tucambio.app.domain.report.ReportExportTest" time="0.009"/>
+  <testcase name="confirmedNetByCurrency suma solo confirmados con signo por direccion" classname="com.tucambio.app.domain.report.ReportExportTest" time="0.001"/>
+  <testcase name="closingsCsv incluye saldos y reabiertos" classname="com.tucambio.app.domain.report.ReportExportTest" time="0.002"/>
+  <testcase name="arqueoCsv lista saldos por moneda y movimientos no asociados" classname="com.tucambio.app.domain.report.ReportExportTest" time="0.004"/>
+  <testcase name="operationsCsv incluye cabecera, campos y conteo de estados" classname="com.tucambio.app.domain.report.ReportExportTest" time="0.001"/>
+  <testcase name="movementsCsv escapa comillas y separadores" classname="com.tucambio.app.domain.report.ReportExportTest" time="0.0"/>
+  <testcase name="payoutsCsv agrupa totales por moneda" classname="com.tucambio.app.domain.report.ReportExportTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

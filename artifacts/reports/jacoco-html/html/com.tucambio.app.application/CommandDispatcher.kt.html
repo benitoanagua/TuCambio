@@ -1,0 +1,324 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CommandDispatcher.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.application</a> &gt; <span class="el_source">CommandDispatcher.kt</span></div><h1>CommandDispatcher.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.application
+
+import com.tucambio.app.domain.model.OutboxEntry
+import com.tucambio.app.domain.model.OutboxStatus
+import com.tucambio.app.domain.model.RemoteIdMapping
+import com.tucambio.app.domain.model.UserProfile
+import com.tucambio.app.domain.repository.AuditRepository
+import com.tucambio.app.domain.repository.OutboxRepository
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/** Resultado de entregar un comando al servidor. */
+sealed interface SendOutcome {
+    /**
+     * 2xx: el servidor aceptó el comando (autoridad sobre el hecho
+     * compartido). `resourceId` es el id remoto del recurso creado cuando
+     * el comando es un create-* (también en respuestas `replayed`).
+     */
+<span class="nc" id="L25">    data class Accepted(val resourceId: String? = null) : SendOutcome</span>
+    /** 4xx u otro rechazo definitivo: no reintentar; requiere revisión. */
+<span class="nc" id="L27">    data class Permanent(val detail: String) : SendOutcome</span>
+    /** Red, timeout o 5xx: reintentar con backoff del worker. */
+<span class="nc" id="L29">    data class Transient(val detail: String) : SendOutcome</span>
+}
+
+fun interface RemoteCommandSender {
+    suspend fun send(entry: OutboxEntry, organizationId: String, accessToken: String): SendOutcome
+}
+
+<span class="nc" id="L36">data class DispatchReport(</span>
+<span class="nc" id="L37">    val dispatched: Int,</span>
+<span class="nc" id="L38">    val failed: Int,</span>
+<span class="nc" id="L39">    val retried: Int,</span>
+<span class="nc" id="L40">    val blocked: Int = 0,</span>
+<span class="nc" id="L41">    val skippedReason: String?,</span>
+<span class="nc" id="L42">) {</span>
+<span class="nc bnc" id="L43" title="All 2 branches missed.">    val attempted: Boolean get() = skippedReason == null</span>
+}
+
+/**
+ * Dispatcher del outbox (PR-31/ADR-004, dependencias e ids en ADR-017).
+ * Fail-closed en cada nivel:
+ *
+ * 1. Sin configuración remota (`enabled() == false`) no hace nada.
+ * 2. Sin perfil local o sin entradas evaluables, no hace nada.
+ * 3. `requireSharedContext` exige identidad remota vinculada + membresía
+ *    ACTIVE en caché + confirmación del `RemoteMembershipVerifier`
+ *    (servidor). Si falla, TODO el lote queda pendiente — nunca se marca
+ *    enviado sin confirmación.
+ * 4. Sin access token de sesión, no se envía nada.
+ * 5. Solo se envían entradas cuya `organizationId` coincide con la org
+ *    verificada; el resto permanece pendiente.
+ * 6. Dependencias (`dependsOnKeys`, ADR-017): si un comando padre no está
+ *    SENT — PENDING, BLOCKED o FAILED — la entrada queda BLOCKED con
+ *    `lastError = &quot;dependencia pendiente: &lt;clave&gt;&quot;` y no se envía. Cuando
+ *    el padre se marca SENT (incluso tras reintento), el hijo se desbloquea
+ *    en el siguiente despacho.
+ * 7. Referencias: los ids locales de `pairId`, `operationId`, `movementId`
+ *    y el segmento del endpoint de transitions se reemplazan por los ids
+ *    remotos de `remote_id_map`. Si falta el mapeo del padre, la entrada
+ *    queda BLOCKED (nunca se envía un id local al servidor).
+ * 8. 2xx → SENT + mapeo local→remoto en la misma transacción cuando el
+ *    comando materializa un recurso y la respuesta trae `resourceId`
+ *    (también con `replayed=true`); 4xx → FAILED; red/5xx → PENDING con
+ *    `attempts+1` y `lastError` (el backoff lo aplica WorkManager).
+ *
+ * No hay last-write-wins: el servidor decide el estado de los hechos
+ * compartidos; el outbox solo registra entrega.
+ */
+<span class="nc" id="L76">class CommandDispatcher(</span>
+<span class="nc" id="L77">    private val outbox: OutboxRepository,</span>
+<span class="nc" id="L78">    private val organizationUseCases: OrganizationUseCases,</span>
+<span class="nc" id="L79">    private val sender: RemoteCommandSender,</span>
+<span class="nc" id="L80">    private val accessToken: suspend () -&gt; String?,</span>
+<span class="nc" id="L81">    private val enabled: () -&gt; Boolean,</span>
+    /** Auditoría de la adopción de entradas sin organización (ADR-020). */
+<span class="nc" id="L83">    private val audit: AuditRepository? = null,</span>
+    /**
+     * Hook tras verificar la organización (ADR-019): el contenedor decide
+     * si ejecuta el backfill inicial (una vez por org, marca en
+     * SyncStatusStore) antes del despacho.
+     */
+<span class="nc" id="L89">    private val beforeDispatch: (suspend (organizationId: String, profile: UserProfile) -&gt; Unit)? = null,</span>
+<span class="nc" id="L90">) {</span>
+<span class="nc" id="L91">    suspend fun dispatchPending(): DispatchReport {</span>
+<span class="nc bnc" id="L92" title="All 2 branches missed.">        if (!enabled()) return DispatchReport(0, 0, 0, skippedReason = &quot;sync_not_configured&quot;)</span>
+<span class="nc bnc" id="L93" title="All 2 branches missed.">        val profile = organizationUseCases.currentProfile()</span>
+<span class="nc" id="L94">            ?: return DispatchReport(0, 0, 0, skippedReason = &quot;no_local_profile&quot;)</span>
+
+<span class="nc" id="L96">        val org = try {</span>
+<span class="nc" id="L97">            organizationUseCases.requireSharedContext(profile)</span>
+<span class="nc" id="L98">        } catch (e: RemoteAuthorizationUnavailableException) {</span>
+<span class="nc" id="L99">            return DispatchReport(0, 0, 0, skippedReason = &quot;remote_authorization_unavailable&quot;)</span>
+        }
+<span class="nc bnc" id="L101" title="All 2 branches missed.">        val token = accessToken()</span>
+<span class="nc" id="L102">            ?: return DispatchReport(0, 0, 0, skippedReason = &quot;no_remote_session&quot;)</span>
+
+        // ADR-020: las entradas encoladas sin organización se adoptan para
+        // la organización verificada de su perfil (o del perfil legado);
+        // nunca se reasignan entradas con otra organización.
+<span class="nc" id="L107">        val adopted = outbox.adoptUnassigned(profile.id, org.id)</span>
+<span class="nc bnc" id="L108" title="All 2 branches missed.">        if (adopted &gt; 0) {</span>
+<span class="nc bnc" id="L109" title="All 2 branches missed.">            audit?.audit(&quot;Outbox&quot;, org.id, &quot;OUTBOX_ADOPT&quot;, profile,</span>
+<span class="nc" id="L110">                &quot;entradas adoptadas=$adopted&quot;)</span>
+        }
+
+        // ADR-019: backfill inicial una sola vez por organización verificada.
+<span class="nc bnc" id="L114" title="All 2 branches missed.">        beforeDispatch?.invoke(org.id, profile)</span>
+
+        // ADR-017/orden: pases múltiples acotados — un hijo evaluado antes
+        // que su padre en el mismo pase se reevalúa en el siguiente.
+        // El chequeo de vacío va aquí: el backfill (ADR-019) puede haber
+        // encolado entradas aunque el outbox empezara vacío.
+<span class="nc" id="L120">        val candidates = outbox.pending().filter { it.organizationId == org.id }</span>
+<span class="nc bnc" id="L121" title="All 2 branches missed.">        if (candidates.isEmpty()) {</span>
+<span class="nc" id="L122">            return DispatchReport(0, 0, 0, skippedReason = &quot;outbox_empty&quot;)</span>
+        }
+<span class="nc" id="L124">        val attempted = mutableSetOf&lt;String&gt;()</span>
+<span class="nc" id="L125">        val blockedIds = mutableSetOf&lt;String&gt;()</span>
+<span class="nc" id="L126">        var sent = 0</span>
+<span class="nc" id="L127">        var failed = 0</span>
+<span class="nc" id="L128">        var retried = 0</span>
+<span class="nc bnc" id="L129" title="All 2 branches missed.">        passes@ for (pass in 0 until MAX_DISPATCH_PASSES) {</span>
+<span class="nc" id="L130">            var progress = false</span>
+<span class="nc bnc" id="L131" title="All 2 branches missed.">            for (entry in candidates) {</span>
+<span class="nc bnc" id="L132" title="All 2 branches missed.">                if (entry.id in attempted) continue</span>
+
+                // 1) Dependencias declaradas al encolar (ADR-017).
+                //    Un padre DISCARDED es dependencia irresoluble (ADR-021):
+                //    el hijo no se envía; la cascada de descarte lo retira.
+<span class="nc bnc" id="L137" title="All 4 branches missed.">                val unmet = entry.dependsOnKeys.firstNotNullOfOrNull { key -&gt;</span>
+<span class="nc" id="L138">                    outbox.findByIdempotencyKey(key)</span>
+<span class="nc bnc" id="L139" title="All 6 branches missed.">                        ?.takeIf { it.status != OutboxStatus.SENT }</span>
+<span class="nc bnc" id="L140" title="All 2 branches missed.">                        ?.let { key }</span>
+                }
+<span class="nc bnc" id="L142" title="All 2 branches missed.">                if (unmet != null) {</span>
+<span class="nc" id="L143">                    val parent = outbox.findByIdempotencyKey(unmet)</span>
+<span class="nc bnc" id="L144" title="All 4 branches missed.">                    val reason = if (parent?.status == OutboxStatus.DISCARDED) {</span>
+<span class="nc" id="L145">                        &quot;dependencia descartada: $unmet&quot;</span>
+                    } else {
+<span class="nc" id="L147">                        &quot;dependencia pendiente: $unmet&quot;</span>
+                    }
+<span class="nc" id="L149">                    markBlockedOnce(entry.id, reason)</span>
+<span class="nc" id="L150">                    blockedIds += entry.id</span>
+<span class="nc" id="L151">                    continue</span>
+                }
+
+                // 2) Resolución de referencias locales → remotas.
+<span class="nc" id="L155">                val resolved = resolveReferences(entry, org.id)</span>
+<span class="nc bnc" id="L156" title="All 2 branches missed.">                if (resolved == null) {</span>
+<span class="nc" id="L157">                    markBlockedOnce(entry.id, &quot;dependencia pendiente: referencia sin id remoto&quot;)</span>
+<span class="nc" id="L158">                    blockedIds += entry.id</span>
+<span class="nc" id="L159">                    continue</span>
+                }
+
+                // 3) Entrega.
+<span class="nc" id="L163">                when (val outcome = sender.send(resolved, org.id, token)) {</span>
+<span class="nc bnc" id="L164" title="All 2 branches missed.">                    is SendOutcome.Accepted -&gt; {</span>
+<span class="nc bnc" id="L165" title="All 2 branches missed.">                        val mapping = outcome.resourceId?.let { remote -&gt;</span>
+<span class="nc" id="L166">                            val type = entry.resourceEntityType</span>
+<span class="nc" id="L167">                            val local = entry.resourceLocalId</span>
+<span class="nc bnc" id="L168" title="All 6 branches missed.">                            if (type != null &amp;&amp; local != null &amp;&amp; entry.organizationId != null) {</span>
+<span class="nc" id="L169">                                RemoteIdMapping(type, local, entry.organizationId, remote)</span>
+<span class="nc" id="L170">                            } else null</span>
+                        }
+<span class="nc" id="L172">                        outbox.markSent(entry.id, mapping)</span>
+<span class="nc" id="L173">                        attempted += entry.id</span>
+<span class="nc" id="L174">                        blockedIds -= entry.id</span>
+<span class="nc" id="L175">                        sent++</span>
+<span class="nc" id="L176">                        progress = true</span>
+                    }
+<span class="nc bnc" id="L178" title="All 2 branches missed.">                    is SendOutcome.Permanent -&gt; {</span>
+<span class="nc" id="L179">                        outbox.markFailed(entry.id, outcome.detail)</span>
+<span class="nc" id="L180">                        attempted += entry.id</span>
+<span class="nc" id="L181">                        blockedIds -= entry.id</span>
+<span class="nc" id="L182">                        failed++</span>
+<span class="nc" id="L183">                        progress = true</span>
+                    }
+<span class="nc" id="L185">                    is SendOutcome.Transient -&gt; {</span>
+<span class="nc" id="L186">                        outbox.markRetry(entry.id, entry.attempts + 1, outcome.detail)</span>
+<span class="nc" id="L187">                        attempted += entry.id</span>
+<span class="nc" id="L188">                        blockedIds -= entry.id</span>
+<span class="nc" id="L189">                        retried++</span>
+<span class="nc" id="L190">                        progress = true</span>
+                    }
+                }
+            }
+            // Sin envíos/fallos/reintentos en el pase no hay progreso
+            // posible: las entradas BLOCKED restantes esperan al padre.
+<span class="nc bnc" id="L196" title="All 2 branches missed.">            if (!progress) break@passes</span>
+        }
+<span class="nc" id="L198">        return DispatchReport(sent, failed, retried, blockedIds.size, null)</span>
+    }
+
+<span class="nc" id="L201">    private suspend fun markBlockedOnce(id: String, reason: String) {</span>
+<span class="nc" id="L202">        val current = outbox.all().firstOrNull { it.id == id }</span>
+<span class="nc bnc" id="L203" title="All 6 branches missed.">        if (current?.status != OutboxStatus.BLOCKED || current.lastError != reason) {</span>
+<span class="nc" id="L204">            outbox.markBlocked(id, reason)</span>
+        }
+<span class="nc" id="L206">    }</span>
+
+    /**
+     * Sustituye los ids locales del payload/endpoint por los remotos de
+     * `remote_id_map`. Devuelve null cuando falta algún mapeo: la entrada
+     * queda BLOCKED y nunca se envía un id local al servidor.
+     */
+    private suspend fun resolveReferences(entry: OutboxEntry, organizationId: String): OutboxEntry? {
+        suspend fun remote(type: String, localId: String): String? =
+<span class="nc" id="L215">            outbox.remoteId(type, localId, organizationId)</span>
+
+<span class="nc bnc" id="L217" title="All 8 branches missed.">        return when (entry.commandType) {</span>
+            &quot;create-currency-rate&quot;, &quot;create-operation&quot; -&gt; {
+<span class="nc bnc" id="L219" title="All 2 branches missed.">                val obj = runCatching {</span>
+<span class="nc" id="L220">                    Json.parseToJsonElement(entry.payloadJson).jsonObject</span>
+<span class="nc bnc" id="L221" title="All 2 branches missed.">                }.getOrNull() ?: return null</span>
+<span class="nc bnc" id="L222" title="All 6 branches missed.">                val localPair = obj[&quot;pairId&quot;]?.jsonPrimitive?.content ?: return null</span>
+<span class="nc bnc" id="L223" title="All 2 branches missed.">                val remotePair = remote(SyncEntityTypes.PAIR, localPair) ?: return null</span>
+<span class="nc" id="L224">                entry.copy(payloadJson = JsonObject(</span>
+<span class="nc" id="L225">                    obj.toMutableMap().apply { put(&quot;pairId&quot;, JsonPrimitive(remotePair)) }</span>
+<span class="nc" id="L226">                ).toString())</span>
+            }
+            &quot;associate-movement&quot; -&gt; {
+<span class="nc bnc" id="L229" title="All 2 branches missed.">                val obj = runCatching {</span>
+<span class="nc" id="L230">                    Json.parseToJsonElement(entry.payloadJson).jsonObject</span>
+<span class="nc bnc" id="L231" title="All 2 branches missed.">                }.getOrNull() ?: return null</span>
+<span class="nc bnc" id="L232" title="All 6 branches missed.">                val localOp = obj[&quot;operationId&quot;]?.jsonPrimitive?.content ?: return null</span>
+<span class="nc bnc" id="L233" title="All 6 branches missed.">                val localMov = obj[&quot;movementId&quot;]?.jsonPrimitive?.content ?: return null</span>
+<span class="nc bnc" id="L234" title="All 2 branches missed.">                val remoteOp = remote(SyncEntityTypes.OPERATION, localOp) ?: return null</span>
+<span class="nc bnc" id="L235" title="All 2 branches missed.">                val remoteMov = remote(SyncEntityTypes.MOVEMENT, localMov) ?: return null</span>
+<span class="nc" id="L236">                entry.copy(payloadJson = JsonObject(</span>
+<span class="nc" id="L237">                    obj.toMutableMap().apply {</span>
+<span class="nc" id="L238">                        put(&quot;operationId&quot;, JsonPrimitive(remoteOp))</span>
+<span class="nc" id="L239">                        put(&quot;movementId&quot;, JsonPrimitive(remoteMov))</span>
+<span class="nc" id="L240">                    }</span>
+<span class="nc" id="L241">                ).toString())</span>
+            }
+            &quot;pay-settlement&quot;, &quot;finalize-settlement&quot;, &quot;update-operation-draft&quot; -&gt; {
+                // Referencian la operación por `operationId` local.
+<span class="nc bnc" id="L245" title="All 2 branches missed.">                val obj = runCatching {</span>
+<span class="nc" id="L246">                    Json.parseToJsonElement(entry.payloadJson).jsonObject</span>
+<span class="nc bnc" id="L247" title="All 2 branches missed.">                }.getOrNull() ?: return null</span>
+<span class="nc bnc" id="L248" title="All 6 branches missed.">                val localOp = obj[&quot;operationId&quot;]?.jsonPrimitive?.content ?: return null</span>
+<span class="nc bnc" id="L249" title="All 2 branches missed.">                val remoteOp = remote(SyncEntityTypes.OPERATION, localOp) ?: return null</span>
+<span class="nc" id="L250">                entry.copy(payloadJson = JsonObject(</span>
+<span class="nc" id="L251">                    obj.toMutableMap().apply { put(&quot;operationId&quot;, JsonPrimitive(remoteOp)) }</span>
+<span class="nc" id="L252">                ).toString())</span>
+            }
+            &quot;pay-settlement-batch&quot; -&gt; {
+                // `operationIds` es un array de ids locales de operación.
+<span class="nc bnc" id="L256" title="All 2 branches missed.">                val obj = runCatching {</span>
+<span class="nc" id="L257">                    Json.parseToJsonElement(entry.payloadJson).jsonObject</span>
+<span class="nc bnc" id="L258" title="All 2 branches missed.">                }.getOrNull() ?: return null</span>
+<span class="nc bnc" id="L259" title="All 4 branches missed.">                val ids = obj[&quot;operationIds&quot;]?.jsonArray ?: return null</span>
+<span class="nc" id="L260">                val resolved = mutableListOf&lt;JsonElement&gt;()</span>
+<span class="nc bnc" id="L261" title="All 2 branches missed.">                for (el in ids) {</span>
+<span class="nc" id="L262">                    val local = el.jsonPrimitive.content</span>
+<span class="nc bnc" id="L263" title="All 2 branches missed.">                    val remoteOp = remote(SyncEntityTypes.OPERATION, local) ?: return null</span>
+<span class="nc" id="L264">                    resolved += JsonPrimitive(remoteOp)</span>
+                }
+<span class="nc" id="L266">                entry.copy(payloadJson = JsonObject(</span>
+<span class="nc" id="L267">                    obj.toMutableMap().apply {</span>
+<span class="nc" id="L268">                        put(&quot;operationIds&quot;, JsonArray(resolved))</span>
+<span class="nc" id="L269">                    }</span>
+<span class="nc" id="L270">                ).toString())</span>
+            }
+            &quot;link-evidence&quot; -&gt; {
+                // evidenceId y targetId viajan como ids locales; el tipo
+                // de destino decide qué mapeo remoto aplicar.
+<span class="nc bnc" id="L275" title="All 2 branches missed.">                val obj = runCatching {</span>
+<span class="nc" id="L276">                    Json.parseToJsonElement(entry.payloadJson).jsonObject</span>
+<span class="nc bnc" id="L277" title="All 2 branches missed.">                }.getOrNull() ?: return null</span>
+<span class="nc bnc" id="L278" title="All 6 branches missed.">                val localEvidence = obj[&quot;evidenceId&quot;]?.jsonPrimitive?.content ?: return null</span>
+<span class="nc bnc" id="L279" title="All 2 branches missed.">                val remoteEvidence = remote(SyncEntityTypes.EVIDENCE, localEvidence) ?: return null</span>
+<span class="nc bnc" id="L280" title="All 6 branches missed.">                val localTarget = obj[&quot;targetId&quot;]?.jsonPrimitive?.content ?: return null</span>
+<span class="nc bnc" id="L281" title="All 6 branches missed.">                val targetType = obj[&quot;targetType&quot;]?.jsonPrimitive?.content ?: return null</span>
+<span class="nc" id="L282">                val targetEntity = when (targetType) {</span>
+<span class="nc bnc" id="L283" title="All 2 branches missed.">                    &quot;OPERATION&quot; -&gt; SyncEntityTypes.OPERATION</span>
+<span class="nc bnc" id="L284" title="All 2 branches missed.">                    &quot;MOVEMENT&quot; -&gt; SyncEntityTypes.MOVEMENT</span>
+<span class="nc" id="L285">                    else -&gt; return null</span>
+                }
+<span class="nc bnc" id="L287" title="All 2 branches missed.">                val remoteTarget = remote(targetEntity, localTarget) ?: return null</span>
+<span class="nc" id="L288">                entry.copy(payloadJson = JsonObject(</span>
+<span class="nc" id="L289">                    obj.toMutableMap().apply {</span>
+<span class="nc" id="L290">                        put(&quot;evidenceId&quot;, JsonPrimitive(remoteEvidence))</span>
+<span class="nc" id="L291">                        put(&quot;targetId&quot;, JsonPrimitive(remoteTarget))</span>
+<span class="nc" id="L292">                    }</span>
+<span class="nc" id="L293">                ).toString())</span>
+            }
+            &quot;unassociate-movement&quot; -&gt; {
+                // Referencia el movimiento por `movementId` local (ADR-027).
+<span class="nc bnc" id="L297" title="All 2 branches missed.">                val obj = runCatching {</span>
+<span class="nc" id="L298">                    Json.parseToJsonElement(entry.payloadJson).jsonObject</span>
+<span class="nc bnc" id="L299" title="All 2 branches missed.">                }.getOrNull() ?: return null</span>
+<span class="nc bnc" id="L300" title="All 6 branches missed.">                val localMov = obj[&quot;movementId&quot;]?.jsonPrimitive?.content ?: return null</span>
+<span class="nc bnc" id="L301" title="All 2 branches missed.">                val remoteMov = remote(SyncEntityTypes.MOVEMENT, localMov) ?: return null</span>
+<span class="nc" id="L302">                entry.copy(payloadJson = JsonObject(</span>
+<span class="nc" id="L303">                    obj.toMutableMap().apply { put(&quot;movementId&quot;, JsonPrimitive(remoteMov)) }</span>
+<span class="nc" id="L304">                ).toString())</span>
+            }
+            &quot;transition-movement&quot; -&gt; {
+                // Endpoint &quot;movements/{movementId}/transitions&quot;.
+<span class="nc" id="L308">                val segments = entry.endpoint.split(&quot;/&quot;)</span>
+<span class="nc bnc" id="L309" title="All 6 branches missed.">                if (segments.size != 3 || segments[0] != &quot;movements&quot; || segments[2] != &quot;transitions&quot;) {</span>
+<span class="nc" id="L310">                    return null</span>
+                }
+<span class="nc bnc" id="L312" title="All 2 branches missed.">                val remoteMov = remote(SyncEntityTypes.MOVEMENT, segments[1]) ?: return null</span>
+<span class="nc" id="L313">                entry.copy(endpoint = &quot;movements/$remoteMov/transitions&quot;)</span>
+            }
+<span class="nc" id="L315">            else -&gt; entry</span>
+        }
+    }
+
+    companion object {
+        /** Pases máximos de despacho por ciclo (cadena de dependencias). */
+        const val MAX_DISPATCH_PASSES = 16
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

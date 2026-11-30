@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TcChips.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.ui.components</a> &gt; <span class="el_source">TcChips.kt</span></div><h1>TcChips.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
+import com.tucambio.app.ui.theme.*
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.ui.res.stringResource
+import com.tucambio.app.R
+
+// TcStatusChip recibe un color crudo (Warning, Error, TextTertiary, etc.) y
+// lo usaba como texto sobre un tinte al 10-15% de sí mismo. Medido: eso
+// falla AA en la mayoría de los estados reales (Warning 1.7:1, Error 3.8:1,
+// TextTertiary 4.36:1, Success 4.09:1 — solo Info pasaba), y en el caso del
+// parámetro &quot;color&quot; (usado en SolicitudDetalleResumen) el texto quedaba
+// literalmente invisible (mismo color como fondo y como texto, 1:1). Ahora
+// se autocorrige con TcColor.readableOn en vez de pedirle a cada pantalla
+// que adivine un tono de texto seguro.
+@Composable
+<span class="nc bnc" id="L39" title="All 8 branches missed.">fun TcStatusChip(</span>
+    label: String,
+<span class="nc bnc" id="L41" title="All 2 branches missed.">    modifier: Modifier = Modifier,</span>
+<span class="nc bnc" id="L42" title="All 2 branches missed.">    containerColor: Color = TcColor.PrimaryActionContainer,</span>
+<span class="nc bnc" id="L43" title="All 2 branches missed.">    contentColor: Color = TcColor.OnPrimaryContainer,</span>
+<span class="nc bnc" id="L44" title="All 2 branches missed.">    leadingIcon: ImageVector? = null,</span>
+<span class="nc bnc" id="L45" title="All 2 branches missed.">    color: Color? = null,</span>
+<span class="nc bnc" id="L46" title="All 2 branches missed.">    onDismiss: (() -&gt; Unit)? = null,</span>
+<span class="nc" id="L47">    textStyle: TextStyle = TcTypography.LabelMedium,</span>
+<span class="nc bnc" id="L48" title="All 56 branches missed.">) {</span>
+<span class="nc bnc" id="L49" title="All 2 branches missed.">    val resolvedContainerColor = color?.copy(alpha = 0.12f) ?: containerColor</span>
+<span class="nc bnc" id="L50" title="All 2 branches missed.">    val resolvedContentColor = (color ?: contentColor).readableOn(resolvedContainerColor)</span>
+<span class="nc bnc" id="L51" title="All 2 branches missed.">    Surface(</span>
+<span class="nc" id="L52">        modifier = modifier.heightIn(min = TcComponentTokens.StatusChip.MinHeight),</span>
+<span class="nc" id="L53">        shape = TcShapes.Tag,</span>
+<span class="nc" id="L54">        color = resolvedContainerColor,</span>
+<span class="nc" id="L55">        contentColor = resolvedContentColor,</span>
+<span class="nc" id="L56">        tonalElevation = TcElevation.Tonal0,</span>
+<span class="nc" id="L57">        border = BorderStroke(TcBorders.BorderHairline, Color.Transparent),</span>
+<span class="nc" id="L58">    ) {</span>
+<span class="nc" id="L59">        Row(</span>
+<span class="nc" id="L60">            modifier = Modifier.padding(</span>
+<span class="nc" id="L61">                start = TcComponentTokens.StatusChip.HorizontalPadding,</span>
+<span class="nc bnc" id="L62" title="All 2 branches missed.">                end = if (onDismiss != null) TcSpacing.XXS else TcComponentTokens.StatusChip.HorizontalPadding,</span>
+<span class="nc" id="L63">                top = TcComponentTokens.StatusChip.VerticalPadding,</span>
+<span class="nc" id="L64">                bottom = TcComponentTokens.StatusChip.VerticalPadding,</span>
+            ),
+<span class="nc" id="L66">            horizontalArrangement = Arrangement.spacedBy(TcSpacing.XXS),</span>
+<span class="nc" id="L67">            verticalAlignment = Alignment.CenterVertically,</span>
+        ) {
+<span class="nc bnc" id="L69" title="All 2 branches missed.">            if (leadingIcon != null) {</span>
+<span class="nc" id="L70">                Icon(</span>
+<span class="nc" id="L71">                    leadingIcon,</span>
+<span class="nc" id="L72">                    contentDescription = null,</span>
+<span class="nc" id="L73">                    modifier = Modifier.size(TcComponentTokens.StatusChip.IconSize),</span>
+                )
+            }
+<span class="nc" id="L76">            Text(label, style = textStyle)</span>
+<span class="nc bnc" id="L77" title="All 2 branches missed.">            if (onDismiss != null) {</span>
+<span class="nc" id="L78">                IconButton(</span>
+<span class="nc" id="L79">                    onClick = onDismiss,</span>
+<span class="nc" id="L80">                    modifier = Modifier.size(TcSpacing.TouchTarget),</span>
+<span class="nc" id="L81">                ) {</span>
+<span class="nc bnc" id="L82" title="All 2 branches missed.">                    Icon(</span>
+<span class="nc" id="L83">                        Icons.Filled.Close,</span>
+<span class="nc" id="L84">                        contentDescription = stringResource(R.string.cerrar),</span>
+<span class="nc" id="L85">                        modifier = Modifier.size(TcComponentTokens.StatusChip.IconSize),</span>
+                    )
+<span class="nc" id="L87">                }</span>
+            }
+<span class="nc" id="L89">        }</span>
+<span class="nc" id="L90">    }</span>
+<span class="nc bnc" id="L91" title="All 2 branches missed.">}</span>
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+<span class="nc bnc" id="L95" title="All 6 branches missed.">fun TcAssistChip(</span>
+    onClick: () -&gt; Unit,
+    label: String,
+<span class="nc bnc" id="L98" title="All 2 branches missed.">    modifier: Modifier = Modifier,</span>
+<span class="nc bnc" id="L99" title="All 2 branches missed.">    enabled: Boolean = true,</span>
+<span class="nc bnc" id="L100" title="All 2 branches missed.">    leadingIcon: ImageVector? = null,</span>
+<span class="nc bnc" id="L101" title="All 2 branches missed.">    trailingIcon: ImageVector? = null,</span>
+<span class="nc bnc" id="L102" title="All 2 branches missed.">    containerColor: Color = TcColor.SuperficiePrimaria,</span>
+<span class="nc" id="L103">    contentColor: Color = TcColor.TextSecondary,</span>
+<span class="nc bnc" id="L104" title="All 54 branches missed.">) {</span>
+<span class="nc bnc" id="L105" title="All 2 branches missed.">    AssistChip(</span>
+<span class="nc" id="L106">        onClick = onClick,</span>
+<span class="nc bnc" id="L107" title="All 2 branches missed.">        label = { Text(label, style = TcTypography.LabelMedium) },</span>
+<span class="nc" id="L108">        modifier = modifier.heightIn(min = TcComponentTokens.StatusChip.MinHeight),</span>
+<span class="nc" id="L109">        enabled = enabled,</span>
+<span class="nc bnc" id="L110" title="All 2 branches missed.">        leadingIcon = leadingIcon?.let {</span>
+<span class="nc bnc" id="L111" title="All 2 branches missed.">            { Icon(it, contentDescription = null, modifier = Modifier.size(TcIcons.Sm)) }</span>
+        },
+<span class="nc bnc" id="L113" title="All 2 branches missed.">        trailingIcon = trailingIcon?.let {</span>
+<span class="nc bnc" id="L114" title="All 2 branches missed.">            { Icon(it, contentDescription = null, modifier = Modifier.size(TcIcons.Sm)) }</span>
+        },
+<span class="nc" id="L116">        colors = AssistChipDefaults.assistChipColors(</span>
+<span class="nc" id="L117">            containerColor = containerColor,</span>
+<span class="nc" id="L118">            labelColor = contentColor,</span>
+        ),
+<span class="nc" id="L120">        shape = TcShapes.Tag,</span>
+<span class="nc" id="L121">        border = AssistChipDefaults.assistChipBorder(enabled = enabled),</span>
+    )
+<span class="nc bnc" id="L123" title="All 2 branches missed.">}</span>
+
+@Composable
+<span class="nc bnc" id="L126" title="All 6 branches missed.">fun TcFilterChip(</span>
+    onClick: () -&gt; Unit,
+    label: String,
+<span class="nc bnc" id="L129" title="All 2 branches missed.">    modifier: Modifier = Modifier,</span>
+<span class="nc bnc" id="L130" title="All 2 branches missed.">    enabled: Boolean = true,</span>
+<span class="nc bnc" id="L131" title="All 2 branches missed.">    selected: Boolean = false,</span>
+<span class="nc bnc" id="L132" title="All 4 branches missed.">    containerColor: Color = if (selected) TcColor.PrimaryActionContainer else TcColor.SuperficiePrimaria,</span>
+<span class="nc bnc" id="L133" title="All 2 branches missed.">    contentColor: Color = if (selected) TcColor.OnPrimaryContainer else TcColor.TextSecondary,</span>
+<span class="nc bnc" id="L134" title="All 48 branches missed.">) {</span>
+<span class="nc bnc" id="L135" title="All 2 branches missed.">    FilterChip(</span>
+<span class="nc" id="L136">        onClick = onClick,</span>
+<span class="nc bnc" id="L137" title="All 2 branches missed.">        label = { Text(label, style = TcTypography.LabelMedium) },</span>
+<span class="nc" id="L138">        modifier = modifier.heightIn(min = TcComponentTokens.StatusChip.MinHeight),</span>
+<span class="nc" id="L139">        enabled = enabled,</span>
+<span class="nc" id="L140">        selected = selected,</span>
+<span class="nc" id="L141">        colors = FilterChipDefaults.filterChipColors(</span>
+<span class="nc" id="L142">            containerColor = containerColor,</span>
+<span class="nc" id="L143">            labelColor = contentColor,</span>
+<span class="nc" id="L144">            selectedContainerColor = TcColor.PrimaryActionContainer,</span>
+<span class="nc" id="L145">            selectedLabelColor = TcColor.OnPrimaryContainer,</span>
+        ),
+<span class="nc" id="L147">        shape = TcShapes.Tag,</span>
+<span class="nc" id="L148">        border = FilterChipDefaults.filterChipBorder(</span>
+<span class="nc" id="L149">            enabled = enabled,</span>
+<span class="nc" id="L150">            selected = selected,</span>
+<span class="nc" id="L151">            borderColor = TcColor.BorderMedium,</span>
+<span class="nc" id="L152">            selectedBorderColor = TcColor.PrimaryAction,</span>
+        ),
+    )
+<span class="nc bnc" id="L155" title="All 2 branches missed.">}</span>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

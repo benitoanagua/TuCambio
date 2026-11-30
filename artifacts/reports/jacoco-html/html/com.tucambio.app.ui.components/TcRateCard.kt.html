@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TcRateCard.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.ui.components</a> &gt; <span class="el_source">TcRateCard.kt</span></div><h1>TcRateCard.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.ui.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import com.tucambio.app.domain.model.ExchangeRate
+import com.tucambio.app.ui.formatInstant
+import com.tucambio.app.ui.theme.TcColor
+import com.tucambio.app.ui.theme.TcSpacing
+import com.tucambio.app.ui.theme.TcType
+import com.tucambio.app.ui.theme.TcTypography
+import androidx.compose.ui.res.stringResource
+import com.tucambio.app.R
+
+/**
+ * Tarjeta de tasa histórica de un par (COMPONENTS.md §2, Fase 5):
+ * compra/venta con `TcTypography.Rate` (Mono tabular), ventana de
+ * vigencia `[validFrom, validUntil)` y chip &quot;Vigente&quot; cuando aplica.
+ * La publicación solo se ofrece para pares habilitados (RatesScreen).
+ */
+@Composable
+<span class="nc" id="L27">fun TcRateCard(</span>
+    rate: ExchangeRate,
+    pairLabel: String,
+    vigente: Boolean,
+<span class="nc bnc" id="L31" title="All 2 branches missed.">    modifier: Modifier = Modifier,</span>
+<span class="nc bnc" id="L32" title="All 24 branches missed.">) {</span>
+<span class="nc bnc" id="L33" title="All 2 branches missed.">    TcCard(modifier = modifier.fillMaxWidth()) {</span>
+<span class="nc" id="L34">        Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {</span>
+<span class="nc" id="L35">            Row(</span>
+<span class="nc" id="L36">                Modifier.fillMaxWidth(),</span>
+<span class="nc" id="L37">                horizontalArrangement = Arrangement.SpaceBetween,</span>
+<span class="nc" id="L38">                verticalAlignment = Alignment.CenterVertically,</span>
+            ) {
+<span class="nc" id="L40">                Text(pairLabel, style = TcType.Heading01, color = TcColor.TextPrimary)</span>
+<span class="nc bnc" id="L41" title="All 2 branches missed.">                if (vigente) {</span>
+<span class="nc" id="L42">                    TcStatusChip(label = stringResource(R.string.vigente), color = TcColor.Success)</span>
+                }
+<span class="nc" id="L44">            }</span>
+<span class="nc" id="L45">            Row(</span>
+<span class="nc" id="L46">                Modifier.fillMaxWidth(),</span>
+<span class="nc" id="L47">                horizontalArrangement = Arrangement.SpaceBetween,</span>
+            ) {
+<span class="nc" id="L49">                Text(stringResource(R.string.compra), style = TcType.Body01, color = TcColor.TextSecondary)</span>
+<span class="nc" id="L50">                Text(rate.buy.toPlainString(), style = TcTypography.Rate, color = TcColor.TextPrimary)</span>
+<span class="nc" id="L51">            }</span>
+<span class="nc" id="L52">            Row(</span>
+<span class="nc" id="L53">                Modifier.fillMaxWidth(),</span>
+<span class="nc" id="L54">                horizontalArrangement = Arrangement.SpaceBetween,</span>
+            ) {
+<span class="nc" id="L56">                Text(stringResource(R.string.venta), style = TcType.Body01, color = TcColor.TextSecondary)</span>
+<span class="nc" id="L57">                Text(rate.sell.toPlainString(), style = TcTypography.Rate, color = TcColor.TextPrimary)</span>
+<span class="nc" id="L58">            }</span>
+<span class="nc" id="L59">            Text(</span>
+<span class="nc bnc" id="L60" title="All 4 branches missed.">                &quot;${formatInstant(rate.validFrom)} → ${rate.validUntil?.let { formatInstant(it) } ?: &quot;abierta&quot;}&quot;,</span>
+<span class="nc" id="L61">                style = TcType.Label01,</span>
+<span class="nc" id="L62">                color = TcColor.TextSecondary,</span>
+            )
+<span class="nc" id="L64">        }</span>
+<span class="nc" id="L65">    }</span>
+<span class="nc bnc" id="L66" title="All 2 branches missed.">}</span>
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

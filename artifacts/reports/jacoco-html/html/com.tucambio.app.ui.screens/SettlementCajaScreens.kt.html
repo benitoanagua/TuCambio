@@ -1,0 +1,1056 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SettlementCajaScreens.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.ui.screens</a> &gt; <span class="el_source">SettlementCajaScreens.kt</span></div><h1>SettlementCajaScreens.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.ui.screens
+
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tucambio.app.domain.model.*
+import com.tucambio.app.ui.*
+import com.tucambio.app.ui.components.*
+import com.tucambio.app.ui.layout.*
+import com.tucambio.app.ui.theme.*
+import com.tucambio.app.ui.reports.ReportExport
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.launch
+import java.io.File
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.text.SimpleDateFormat
+import java.util.*
+import androidx.compose.ui.res.stringResource
+import com.tucambio.app.R
+
+// ── Liquidaciones ────────────────────────────────────────────────────
+
+@Composable
+<span class="nc bnc" id="L43" title="All 10 branches missed.">fun LiquidationsScreen(vm: AppViewModel) {</span>
+<span class="nc" id="L44">    val batches by vm.batches.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L45">    val operations by vm.operations.collectAsStateWithLifecycle()</span>
+<span class="nc bnc" id="L46" title="All 3 branches missed.">    val payouts by produceState(initialValue = emptyList&lt;PayoutRecord&gt;()) {</span>
+<span class="nc bnc" id="L47" title="All 2 branches missed.">        value = vm.payouts()</span>
+<span class="nc" id="L48">    }</span>
+<span class="nc" id="L49">    val profile by vm.profile.collectAsStateWithLifecycle()</span>
+<span class="nc bnc" id="L50" title="All 4 branches missed.">    val me = profile ?: return</span>
+
+<span class="nc" id="L52">    var showBatchCreate by remember { mutableStateOf(false) }</span>
+<span class="nc" id="L53">    var selectedOps by remember { mutableStateOf(setOf&lt;String&gt;()) }</span>
+<span class="nc" id="L54">    var payoutOp by remember { mutableStateOf&lt;Operation?&gt;(null) }</span>
+<span class="nc" id="L55">    var payoutAmount by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L56">    var payoutRef by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L57">    var payoutInstitution by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L58">    var batchPaying by remember { mutableStateOf&lt;SettlementBatch?&gt;(null) }</span>
+<span class="nc" id="L59">    var batchPayAmount by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L60">    var batchPayRef by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L61">    var batchPayInstitution by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L62">    var batchPayKey by remember { mutableStateOf(&quot;&quot;) }</span>
+
+<span class="nc bnc" id="L64" title="All 2 branches missed.">    val eligibleForBatch = operations.filter { it.status == OperationStatus.EN_LIQUIDACION }</span>
+<span class="nc bnc" id="L65" title="All 2 branches missed.">    val eligibleForPayout = operations.filter { it.status == OperationStatus.EN_LIQUIDACION }</span>
+
+<span class="nc" id="L67">    LazyColumn(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()), verticalArrangement = Arrangement.spacedBy(TcSpacing.Space04)) {</span>
+<span class="nc bnc" id="L68" title="All 2 branches missed.">        item { Text(stringResource(R.string.liquidaciones), style = TcType.HeadingCompact02) }</span>
+
+<span class="nc" id="L70">        item {</span>
+<span class="nc bnc" id="L71" title="All 2 branches missed.">            TcSection(title = &quot;Pagos de destino (${payouts.size})&quot;) {</span>
+<span class="nc bnc" id="L72" title="All 2 branches missed.">                TcCard {</span>
+
+<span class="nc" id="L74">                payouts.take(20).forEach { p -&gt;</span>
+<span class="nc" id="L75">                    Row(Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space01),</span>
+<span class="nc" id="L76">                        horizontalArrangement = Arrangement.SpaceBetween) {</span>
+<span class="nc" id="L77">                        Column {</span>
+<span class="nc" id="L78">                            Text(formatMoneyShort(p.amount), style = TcType.Body01,</span>
+<span class="nc" id="L79">                                fontWeight = FontWeight.Medium)</span>
+<span class="nc" id="L80">                            Text(&quot;${p.operationId.take(13)} · ${formatInstant(p.paidAt)}&quot;,</span>
+<span class="nc" id="L81">                                style = TcType.Label01,</span>
+<span class="nc" id="L82">                                color = TcColor.TextSecondary)</span>
+<span class="nc" id="L83">                        }</span>
+<span class="nc bnc" id="L84" title="All 4 branches missed.">                        Text(p.batchId?.let { stringResource(R.string.lote) } ?: stringResource(R.string.individual),</span>
+<span class="nc" id="L85">                            style = TcType.Label01)</span>
+<span class="nc" id="L86">                    }</span>
+<span class="nc" id="L87">                }</span>
+<span class="nc bnc" id="L88" title="All 4 branches missed.">                if (payouts.isEmpty()) Text(stringResource(R.string.sin_pagos_registrados), style = TcType.Label01)</span>
+            
+<span class="nc" id="L90">                }</span>
+<span class="nc" id="L91">            }</span>
+<span class="nc" id="L92">        }</span>
+
+<span class="nc" id="L94">        item {</span>
+<span class="nc bnc" id="L95" title="All 2 branches missed.">            TcSection(title = &quot;Operaciones en liquidación (${eligibleForPayout.size})&quot;) {</span>
+<span class="nc bnc" id="L96" title="All 2 branches missed.">                TcCard {</span>
+
+<span class="nc" id="L98">                eligibleForPayout.forEach { op -&gt;</span>
+<span class="nc" id="L99">                    Row(Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space02),</span>
+<span class="nc" id="L100">                        horizontalArrangement = Arrangement.SpaceBetween,</span>
+<span class="nc" id="L101">                        verticalAlignment = Alignment.CenterVertically) {</span>
+<span class="nc" id="L102">                        Column(Modifier.weight(1f)) {</span>
+<span class="nc" id="L103">                            Text(op.id.take(13), style = TcType.Label01)</span>
+<span class="nc bnc" id="L104" title="All 2 branches missed.">                            op.finalTargetAmount?.let { Text(formatMoneyShort(it), style = TcType.Body01) }</span>
+<span class="nc" id="L105">                        }</span>
+<span class="nc bnc" id="L106" title="All 2 branches missed.">                        if (me.can(Capability.LIQUIDAR)) {</span>
+<span class="nc" id="L107">                            TcTextButton(onClick = {</span>
+<span class="nc" id="L108">                                payoutOp = op</span>
+<span class="nc bnc" id="L109" title="All 4 branches missed.">                                payoutAmount = op.finalTargetAmount?.toPlainString() ?: &quot;&quot;</span>
+<span class="nc bnc" id="L110" title="All 2 branches missed.">                            }) { Text(stringResource(R.string.pagar)) }</span>
+                        }
+<span class="nc" id="L112">                    }</span>
+<span class="nc" id="L113">                }</span>
+<span class="nc bnc" id="L114" title="All 4 branches missed.">                if (eligibleForPayout.isEmpty()) Text(stringResource(R.string.ninguna_operacion_en_liquidacion), style = TcType.Label01)</span>
+            
+<span class="nc" id="L116">                }</span>
+<span class="nc" id="L117">            }</span>
+<span class="nc" id="L118">        }</span>
+
+<span class="nc" id="L120">        item {</span>
+<span class="nc bnc" id="L121" title="All 2 branches missed.">            TcSection(title = &quot;Lotes (${batches.size})&quot;) {</span>
+<span class="nc bnc" id="L122" title="All 2 branches missed.">                TcCard {</span>
+
+<span class="nc" id="L124">                batches.forEach { b -&gt;</span>
+<span class="nc" id="L125">                    Row(Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space02),</span>
+<span class="nc" id="L126">                        horizontalArrangement = Arrangement.SpaceBetween,</span>
+<span class="nc" id="L127">                        verticalAlignment = Alignment.CenterVertically) {</span>
+<span class="nc" id="L128">                        Column {</span>
+<span class="nc" id="L129">                            Text(b.id.take(13), style = TcType.Label01)</span>
+<span class="nc" id="L130">                            Text(&quot;${b.operationIds.size} operaciones · ${b.status.label}&quot;,</span>
+<span class="nc" id="L131">                                style = TcType.Label01)</span>
+<span class="nc" id="L132">                        }</span>
+<span class="nc bnc" id="L133" title="All 2 branches missed.">                        if (me.can(Capability.LIQUIDAR) &amp;&amp;</span>
+<span class="nc bnc" id="L134" title="All 4 branches missed.">                            (b.status == SettlementBatchStatus.CREADO || b.status == SettlementBatchStatus.COMPLETADO_CON_ERRORES)) {</span>
+<span class="nc" id="L135">                            TcTextButton(onClick = {</span>
+<span class="nc" id="L136">                                batchPaying = b</span>
+<span class="nc" id="L137">                                val opsInBatch = operations.filter { it.id in b.operationIds }</span>
+<span class="nc" id="L138">                                val total = opsInBatch.mapNotNull { it.finalTargetAmount }</span>
+<span class="nc" id="L139">                                    .reduceOrNull { acc, m -&gt; acc + m }</span>
+<span class="nc bnc" id="L140" title="All 4 branches missed.">                                batchPayAmount = total?.toPlainString() ?: &quot;&quot;</span>
+<span class="nc" id="L141">                                batchPayRef = &quot;&quot;</span>
+<span class="nc" id="L142">                                batchPayInstitution = &quot;&quot;</span>
+                                // Una clave por apertura del diálogo: los reintentos
+                                // del mismo envío reutilizan los pagos ya registrados.
+<span class="nc" id="L145">                                batchPayKey = &quot;batchpay-${b.id}-${System.currentTimeMillis()}&quot;</span>
+<span class="nc bnc" id="L146" title="All 2 branches missed.">                            }) { Text(stringResource(R.string.registrar_pago_unico)) }</span>
+                        }
+<span class="nc" id="L148">                    }</span>
+<span class="nc" id="L149">                }</span>
+<span class="nc bnc" id="L150" title="All 4 branches missed.">                if (me.can(Capability.LIQUIDAR)) {</span>
+<span class="nc" id="L151">                    TcSecondaryButton(onClick = { showBatchCreate = true }, modifier = Modifier.padding(top = TcSpacing.Space02)) {</span>
+<span class="nc bnc" id="L152" title="All 2 branches missed.">                        Text(stringResource(R.string.crear_lote_con_seleccionadas))</span>
+<span class="nc" id="L153">                    }</span>
+                }
+            
+<span class="nc" id="L156">                }</span>
+<span class="nc" id="L157">            }</span>
+<span class="nc" id="L158">        }</span>
+<span class="nc" id="L159">    }</span>
+
+    // Selector de lote
+<span class="nc bnc" id="L162" title="All 2 branches missed.">    if (showBatchCreate) {</span>
+<span class="nc" id="L163">        AlertDialog(</span>
+<span class="nc" id="L164">            onDismissRequest = { showBatchCreate = false },</span>
+<span class="nc" id="L165">            containerColor = TcColor.SuperficiePrimaria,</span>
+<span class="nc bnc" id="L166" title="All 2 branches missed.">            title = { Text(stringResource(R.string.crear_lote)) },</span>
+<span class="nc" id="L167">            text = {</span>
+<span class="nc" id="L168">                Column {</span>
+<span class="nc bnc" id="L169" title="All 2 branches missed.">                    operations.filter { it.status == OperationStatus.EN_LIQUIDACION }</span>
+<span class="nc" id="L170">                        .forEach { op -&gt;</span>
+<span class="nc" id="L171">                            Row(verticalAlignment = Alignment.CenterVertically) {</span>
+<span class="nc" id="L172">                                Checkbox(</span>
+<span class="nc" id="L173">                                    checked = op.id in selectedOps,</span>
+<span class="nc" id="L174">                                    onCheckedChange = {</span>
+<span class="nc bnc" id="L175" title="All 2 branches missed.">                                        selectedOps = if (it) selectedOps + op.id else selectedOps - op.id</span>
+<span class="nc" id="L176">                                    },</span>
+                                )
+<span class="nc" id="L178">                                Text(&quot;${op.id.take(13)} — ${op.status.label}&quot;)</span>
+<span class="nc" id="L179">                            }</span>
+<span class="nc" id="L180">                        }</span>
+<span class="nc" id="L181">                }</span>
+<span class="nc" id="L182">            },</span>
+<span class="nc" id="L183">            confirmButton = {</span>
+<span class="nc bnc" id="L184" title="All 2 branches missed.">                TcTextButton(</span>
+<span class="nc bnc" id="L185" title="All 2 branches missed.">                    enabled = selectedOps.isNotEmpty(),</span>
+<span class="nc" id="L186">                    onClick = {</span>
+<span class="nc bnc" id="L187" title="All 5 branches missed.">                        vm.run { settleUC.createBatch(me, selectedOps.toList(), null) }</span>
+<span class="nc" id="L188">                        selectedOps = emptySet()</span>
+<span class="nc" id="L189">                        showBatchCreate = false</span>
+<span class="nc" id="L190">                    },</span>
+<span class="nc bnc" id="L191" title="All 2 branches missed.">                ) { Text(stringResource(R.string.crear)) }</span>
+<span class="nc" id="L192">            },</span>
+<span class="nc bnc" id="L193" title="All 4 branches missed.">            dismissButton = { TcTextButton(onClick = { showBatchCreate = false }) { Text(stringResource(R.string.cancelar)) } },</span>
+        )
+    }
+
+    // Registrar pago individual
+<span class="nc bnc" id="L198" title="All 2 branches missed.">    payoutOp?.let { op -&gt;</span>
+<span class="nc" id="L199">        AlertDialog(</span>
+<span class="nc" id="L200">            onDismissRequest = { payoutOp = null },</span>
+<span class="nc" id="L201">            containerColor = TcColor.SuperficiePrimaria,</span>
+<span class="nc bnc" id="L202" title="All 2 branches missed.">            title = { Text(&quot;Registrar pago — ${op.id.take(13)}&quot;) },</span>
+<span class="nc" id="L203">            text = {</span>
+<span class="nc" id="L204">                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc bnc" id="L205" title="All 4 branches missed.">                    Text(&quot;Monto final esperado: ${op.finalTargetAmount?.let { formatMoneyShort(it) } ?: &quot;—&quot;}&quot;,</span>
+<span class="nc" id="L206">                        style = TcType.Label01)</span>
+<span class="nc" id="L207">                    TcTextField(payoutAmount, { payoutAmount = it }, label = stringResource(R.string.monto), singleLine = true)</span>
+<span class="nc" id="L208">                    TcTextField(payoutRef, { payoutRef = it }, label = stringResource(R.string.referencia), singleLine = true)</span>
+<span class="nc" id="L209">                    TcTextField(payoutInstitution, { payoutInstitution = it }, label = stringResource(R.string.institucion), singleLine = true)</span>
+<span class="nc" id="L210">                }</span>
+<span class="nc" id="L211">            },</span>
+<span class="nc" id="L212">            confirmButton = {</span>
+<span class="nc bnc" id="L213" title="All 2 branches missed.">                TcTextButton(</span>
+<span class="nc bnc" id="L214" title="All 2 branches missed.">                    enabled = Money.parseOrNull(op.targetCurrencyCode, payoutAmount) != null &amp;&amp;</span>
+<span class="nc bnc" id="L215" title="All 8 branches missed.">                        payoutRef.isNotBlank() &amp;&amp; payoutInstitution.isNotBlank(),</span>
+<span class="nc" id="L216">                    onClick = {</span>
+<span class="nc bnc" id="L217" title="All 2 branches missed.">                        val amount = Money.parseOrNull(op.targetCurrencyCode, payoutAmount) ?: return@TcTextButton</span>
+<span class="nc bnc" id="L218" title="All 3 branches missed.">                        vm.run {</span>
+<span class="nc bnc" id="L219" title="All 2 branches missed.">                            settleUC.registerPayout(</span>
+<span class="nc" id="L220">                                actor = me, operationId = op.id, amount = amount,</span>
+<span class="nc" id="L221">                                paidAt = System.currentTimeMillis(),</span>
+<span class="nc" id="L222">                                reference = payoutRef, institution = payoutInstitution,</span>
+<span class="nc" id="L223">                                idempotencyKey = &quot;pay-${op.id}-${System.currentTimeMillis()}&quot;,</span>
+                            )
+<span class="nc" id="L225">                        }</span>
+<span class="nc" id="L226">                        payoutOp = null</span>
+<span class="nc" id="L227">                    },</span>
+<span class="nc bnc" id="L228" title="All 2 branches missed.">                ) { Text(stringResource(R.string.registrar_pago)) }</span>
+<span class="nc" id="L229">            },</span>
+<span class="nc bnc" id="L230" title="All 4 branches missed.">            dismissButton = { TcTextButton(onClick = { payoutOp = null }) { Text(stringResource(R.string.cancelar)) } },</span>
+        )
+<span class="nc" id="L232">    }</span>
+
+    // Pago externo único del lote (PR-08)
+<span class="nc bnc" id="L235" title="All 4 branches missed.">    batchPaying?.let { batch -&gt;</span>
+<span class="nc" id="L236">        val batchOps = operations.filter { it.id in batch.operationIds }</span>
+<span class="nc bnc" id="L237" title="All 4 branches missed.">        val batchCurrency = batchOps.firstOrNull()?.targetCurrencyCode ?: &quot;&quot;</span>
+<span class="nc" id="L238">        val expectedTotal = batchOps.mapNotNull { it.finalTargetAmount }</span>
+<span class="nc" id="L239">            .reduceOrNull { acc, m -&gt; acc + m }</span>
+<span class="nc" id="L240">        AlertDialog(</span>
+<span class="nc" id="L241">            onDismissRequest = { batchPaying = null },</span>
+<span class="nc" id="L242">            containerColor = TcColor.SuperficiePrimaria,</span>
+<span class="nc bnc" id="L243" title="All 2 branches missed.">            title = { Text(stringResource(R.string.pago_externo_del_lote)) },</span>
+<span class="nc" id="L244">            text = {</span>
+<span class="nc" id="L245">                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc bnc" id="L246" title="All 4 branches missed.">                    Text(&quot;Total esperado: ${expectedTotal?.let { formatMoneyShort(it) } ?: &quot;—&quot;}&quot;,</span>
+<span class="nc" id="L247">                        style = TcType.Label01)</span>
+<span class="nc" id="L248">                    Text(stringResource(R.string.el_importe_debe_ser_exactamente_la_suma_de_las_o),</span>
+<span class="nc" id="L249">                        style = TcType.Label01,</span>
+<span class="nc" id="L250">                        color = TcColor.TextSecondary)</span>
+<span class="nc" id="L251">                    TcTextField(batchPayAmount, { batchPayAmount = it },</span>
+<span class="nc" id="L252">                        label = &quot;Importe total ($batchCurrency)&quot;, singleLine = true)</span>
+<span class="nc" id="L253">                    TcTextField(batchPayRef, { batchPayRef = it },</span>
+<span class="nc" id="L254">                        label = stringResource(R.string.referencia_del_pago), singleLine = true)</span>
+<span class="nc" id="L255">                    TcTextField(batchPayInstitution, { batchPayInstitution = it },</span>
+<span class="nc" id="L256">                        label = stringResource(R.string.institucion), singleLine = true)</span>
+<span class="nc" id="L257">                }</span>
+<span class="nc" id="L258">            },</span>
+<span class="nc" id="L259">            confirmButton = {</span>
+<span class="nc bnc" id="L260" title="All 2 branches missed.">                TcTextButton(</span>
+<span class="nc bnc" id="L261" title="All 2 branches missed.">                    enabled = Money.parseOrNull(batchCurrency, batchPayAmount) != null &amp;&amp;</span>
+<span class="nc bnc" id="L262" title="All 8 branches missed.">                        batchPayRef.isNotBlank() &amp;&amp; batchPayInstitution.isNotBlank(),</span>
+<span class="nc" id="L263">                    onClick = {</span>
+<span class="nc bnc" id="L264" title="All 2 branches missed.">                        val amount = Money.parseOrNull(batchCurrency, batchPayAmount) ?: return@TcTextButton</span>
+<span class="nc bnc" id="L265" title="All 3 branches missed.">                        vm.run {</span>
+<span class="nc bnc" id="L266" title="All 2 branches missed.">                            settleUC.processBatch(</span>
+<span class="nc" id="L267">                                me, batch.id,</span>
+<span class="nc" id="L268">                                BatchPayment(</span>
+<span class="nc" id="L269">                                    amount = amount,</span>
+<span class="nc" id="L270">                                    paidAt = System.currentTimeMillis(),</span>
+<span class="nc" id="L271">                                    reference = batchPayRef.trim(),</span>
+<span class="nc" id="L272">                                    institution = batchPayInstitution.trim(),</span>
+<span class="nc" id="L273">                                    idempotencyKey = batchPayKey,</span>
+                                ),
+                            )
+<span class="nc" id="L276">                        }</span>
+<span class="nc" id="L277">                        batchPaying = null</span>
+<span class="nc" id="L278">                    },</span>
+<span class="nc bnc" id="L279" title="All 2 branches missed.">                ) { Text(stringResource(R.string.registrar_pago_del_lote)) }</span>
+<span class="nc" id="L280">            },</span>
+<span class="nc bnc" id="L281" title="All 4 branches missed.">            dismissButton = { TcTextButton(onClick = { batchPaying = null }) { Text(stringResource(R.string.cancelar)) } },</span>
+        )
+<span class="nc" id="L283">    }</span>
+<span class="nc bnc" id="L284" title="All 4 branches missed.">}</span>
+
+// ── Caja ─────────────────────────────────────────────────────────────
+
+@Composable
+<span class="nc bnc" id="L289" title="All 10 branches missed.">fun CajaScreen(vm: AppViewModel) {</span>
+<span class="nc" id="L290">    val movements by vm.movements.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L291">    val closings by vm.closings.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L292">    val profile by vm.profile.collectAsStateWithLifecycle()</span>
+<span class="nc bnc" id="L293" title="All 4 branches missed.">    val me = profile ?: return</span>
+<span class="nc" id="L294">    var balances by remember { mutableStateOf&lt;Map&lt;String, BigDecimal&gt;&gt;(emptyMap()) }</span>
+<span class="nc" id="L295">    var cpSummary by remember {</span>
+<span class="nc" id="L296">        mutableStateOf&lt;List&lt;com.tucambio.app.domain.model.CounterpartySummary&gt;&gt;(emptyList())</span>
+    }
+<span class="nc" id="L298">    LaunchedEffect(movements.size) {</span>
+<span class="nc" id="L299">        balances = vm.balances()</span>
+<span class="nc" id="L300">        cpSummary = vm.cajaUC.counterpartySummary()</span>
+<span class="nc" id="L301">    }</span>
+
+<span class="nc" id="L303">    var showAdjustment by remember { mutableStateOf(false) }</span>
+<span class="nc" id="L304">    var showClose by remember { mutableStateOf(false) }</span>
+<span class="nc" id="L305">    var reopenTarget by remember { mutableStateOf&lt;String?&gt;(null) }</span>
+<span class="nc" id="L306">    var reverseTarget by remember { mutableStateOf&lt;String?&gt;(null) }</span>
+<span class="nc" id="L307">    var adjCurrency by remember { mutableStateOf(&quot;USD&quot;) }</span>
+<span class="nc" id="L308">    var adjAmount by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L309">    var adjDirection by remember { mutableStateOf(MovementDirection.INGRESO) }</span>
+<span class="nc" id="L310">    var adjReason by remember { mutableStateOf(&quot;&quot;) }</span>
+
+<span class="nc" id="L312">    val currencies by vm.currencies.collectAsStateWithLifecycle()</span>
+
+<span class="nc" id="L314">    LazyColumn(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()), verticalArrangement = Arrangement.spacedBy(TcSpacing.Space04)) {</span>
+<span class="nc bnc" id="L315" title="All 2 branches missed.">        item { Text(stringResource(R.string.caja), style = TcType.HeadingCompact02) }</span>
+<span class="nc" id="L316">        item {</span>
+<span class="nc bnc" id="L317" title="All 2 branches missed.">            TcSection(title = stringResource(R.string.saldos_por_moneda_confirmados)) {</span>
+<span class="nc bnc" id="L318" title="All 2 branches missed.">                TcCard {</span>
+
+<span class="nc bnc" id="L320" title="All 2 branches missed.">                if (balances.isEmpty()) Text(stringResource(R.string.sin_movimientos_confirmados), style = TcType.Label01)</span>
+<span class="nc" id="L321">                balances.forEach { (code, v) -&gt;</span>
+<span class="nc" id="L322">                    TcKvRow(code, v.setScale(8, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString())</span>
+<span class="nc" id="L323">                }</span>
+            
+<span class="nc" id="L325">                }</span>
+<span class="nc" id="L326">            }</span>
+<span class="nc" id="L327">        }</span>
+<span class="nc" id="L328">        item {</span>
+            // G-CAJ-01/04, PR-19/20: saldos informativos por contraparte y
+            // moneda, derivados de movimientos — nunca editables.
+<span class="nc bnc" id="L331" title="All 2 branches missed.">            TcSection(title = stringResource(R.string.saldos_por_contraparte)) {</span>
+<span class="nc bnc" id="L332" title="All 2 branches missed.">                TcCard {</span>
+
+<span class="nc bnc" id="L334" title="All 2 branches missed.">                if (cpSummary.isEmpty()) {</span>
+<span class="nc" id="L335">                    Text(stringResource(R.string.sin_movimientos_clasificados_por_contraparte),</span>
+<span class="nc" id="L336">                        style = TcType.Label01)</span>
+                }
+<span class="nc" id="L338">                cpSummary.forEach { s -&gt;</span>
+<span class="nc bnc" id="L339" title="All 2 branches missed.">                    val sign = if (s.balance.signum() &gt;= 0) &quot;a favor&quot; else &quot;en contra&quot;</span>
+<span class="nc" id="L340">                    Column(Modifier.padding(vertical = TcSpacing.Space01)) {</span>
+<span class="nc" id="L341">                        Text(&quot;${s.counterparty.name} · ${s.currencyCode}&quot;,</span>
+<span class="nc" id="L342">                            style = TcType.Body01)</span>
+<span class="nc" id="L343">                        Text(</span>
+<span class="nc" id="L344">                            &quot;Saldo $sign: ${s.balance.setScale(2, RoundingMode.HALF_EVEN)}&quot; +</span>
+<span class="nc" id="L345">                                &quot; · pendiente ${s.pendingIn.subtract(s.pendingOut).setScale(2, RoundingMode.HALF_EVEN)}&quot;,</span>
+<span class="nc" id="L346">                            style = TcType.Label01,</span>
+<span class="nc" id="L347">                            color = TcColor.TextSecondary,</span>
+                        )
+<span class="nc" id="L349">                    }</span>
+<span class="nc" id="L350">                }</span>
+            
+<span class="nc" id="L352">                }</span>
+<span class="nc" id="L353">            }</span>
+<span class="nc" id="L354">        }</span>
+<span class="nc" id="L355">        item {</span>
+<span class="nc bnc" id="L356" title="All 2 branches missed.">            TcSection(title = stringResource(R.string.acciones)) {</span>
+<span class="nc bnc" id="L357" title="All 2 branches missed.">                TcCard {</span>
+
+<span class="nc bnc" id="L359" title="All 2 branches missed.">                if (me.can(Capability.ADMINISTRAR)) {</span>
+<span class="nc bnc" id="L360" title="All 2 branches missed.">                    TcPrimaryButton(onClick = { showAdjustment = true }) { Text(stringResource(R.string.registrar_ajuste)) }</span>
+<span class="nc bnc" id="L361" title="All 2 branches missed.">                    TcSecondaryButton(onClick = { showClose = true }) { Text(stringResource(R.string.cerrar_caja_snapshot)) }</span>
+<span class="nc bnc" id="L362" title="All 2 branches missed.">                } else {</span>
+<span class="nc" id="L363">                    Text(stringResource(R.string.solo_administradores_pueden_ajustar_o_cerrar_caj), style = TcType.Label01)</span>
+                }
+            
+<span class="nc" id="L366">                }</span>
+<span class="nc" id="L367">            }</span>
+<span class="nc" id="L368">        }</span>
+<span class="nc" id="L369">        item {</span>
+<span class="nc" id="L370">            val unassociated by vm.unassociatedMovementsFlow.collectAsStateWithLifecycle()</span>
+<span class="nc bnc" id="L371" title="All 2 branches missed.">            TcSection(title = &quot;Movimientos sin operación (${unassociated.size})&quot;) {</span>
+<span class="nc bnc" id="L372" title="All 2 branches missed.">                TcCard {</span>
+
+<span class="nc bnc" id="L374" title="All 2 branches missed.">                if (unassociated.isEmpty()) {</span>
+<span class="nc" id="L375">                    Text(stringResource(R.string.todos_los_movimientos_estan_asociados), style = TcType.Label01)</span>
+                }
+<span class="nc" id="L377">                unassociated.take(20).forEach { m -&gt;</span>
+<span class="nc" id="L378">                    Row(Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space01),</span>
+<span class="nc" id="L379">                        horizontalArrangement = Arrangement.SpaceBetween) {</span>
+<span class="nc" id="L380">                        Text(&quot;${formatMoneyShort(m.amount)} · ${m.direction.label} · ${m.kind.label}&quot;,</span>
+<span class="nc" id="L381">                            style = TcType.Label01)</span>
+<span class="nc" id="L382">                        Text(m.status.label, style = TcType.Label01)</span>
+<span class="nc" id="L383">                    }</span>
+<span class="nc" id="L384">                }</span>
+            
+<span class="nc" id="L386">                }</span>
+<span class="nc" id="L387">            }</span>
+<span class="nc" id="L388">        }</span>
+<span class="nc" id="L389">        item {</span>
+<span class="nc bnc" id="L390" title="All 2 branches missed.">            TcSection(title = &quot;Movimientos recientes (${movements.size})&quot;) {</span>
+<span class="nc bnc" id="L391" title="All 2 branches missed.">                TcCard {</span>
+
+<span class="nc" id="L393">                movements.take(30).forEach { m -&gt;</span>
+<span class="nc" id="L394">                    Row(Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space01),</span>
+<span class="nc" id="L395">                        horizontalArrangement = Arrangement.SpaceBetween,</span>
+<span class="nc" id="L396">                        verticalAlignment = Alignment.CenterVertically) {</span>
+<span class="nc" id="L397">                        Text(&quot;${formatMoneyShort(m.amount)} · ${m.direction.label} · ${m.kind.label}&quot;,</span>
+<span class="nc" id="L398">                            style = TcType.Label01)</span>
+<span class="nc" id="L399">                        Row(verticalAlignment = Alignment.CenterVertically) {</span>
+<span class="nc" id="L400">                            Text(m.status.label, style = TcType.Label01)</span>
+<span class="nc bnc" id="L401" title="All 2 branches missed.">                            if (me.can(Capability.ADMINISTRAR) &amp;&amp;</span>
+<span class="nc bnc" id="L402" title="All 2 branches missed.">                                m.kind == MovementKind.AJUSTE &amp;&amp;</span>
+<span class="nc bnc" id="L403" title="All 2 branches missed.">                                m.status == MovementStatus.CONFIRMADO &amp;&amp;</span>
+<span class="nc bnc" id="L404" title="All 2 branches missed.">                                m.reference == null) {</span>
+<span class="nc bnc" id="L405" title="All 2 branches missed.">                                TcTextButton(onClick = { reverseTarget = m.id }) { Text(stringResource(R.string.revertir)) }</span>
+                            }
+<span class="nc" id="L407">                        }</span>
+<span class="nc" id="L408">                    }</span>
+<span class="nc" id="L409">                }</span>
+            
+<span class="nc" id="L411">                }</span>
+<span class="nc" id="L412">            }</span>
+<span class="nc" id="L413">        }</span>
+<span class="nc" id="L414">        item {</span>
+<span class="nc bnc" id="L415" title="All 2 branches missed.">            TcSection(title = &quot;Cierres (${closings.size})&quot;) {</span>
+<span class="nc bnc" id="L416" title="All 2 branches missed.">                TcCard {</span>
+
+<span class="nc" id="L418">                closings.forEach { c -&gt;</span>
+<span class="nc" id="L419">                    Column(Modifier.padding(vertical = TcSpacing.Space01)) {</span>
+<span class="nc" id="L420">                        Text(&quot;${formatInstant(c.closedAt)} — ${c.closedBy}: ${c.balancesSnapshot}&quot;,</span>
+<span class="nc" id="L421">                            style = TcType.Label01,</span>
+<span class="nc" id="L422">                            color = TcColor.TextSecondary)</span>
+<span class="nc bnc" id="L423" title="All 2 branches missed.">                        c.totalsSnapshot?.let {</span>
+<span class="nc" id="L424">                            Text(&quot;Período: $it&quot;, style = TcType.Label01,</span>
+<span class="nc" id="L425">                                color = TcColor.TextSecondary)</span>
+<span class="nc" id="L426">                        }</span>
+<span class="nc bnc" id="L427" title="All 2 branches missed.">                        if (c.isReopened) {</span>
+<span class="nc" id="L428">                            Text(&quot;REABIERTO ${formatInstant(c.reopenedAt!!)} por ${c.reopenedBy}: ${c.reopenReason}&quot;,</span>
+<span class="nc" id="L429">                                style = TcType.Label01,</span>
+<span class="nc" id="L430">                                color = TcColor.Error)</span>
+<span class="nc bnc" id="L431" title="All 2 branches missed.">                        } else if (me.can(Capability.ADMINISTRAR)) {</span>
+<span class="nc bnc" id="L432" title="All 2 branches missed.">                            TcTextButton(onClick = { reopenTarget = c.id }) { Text(stringResource(R.string.reabrir)) }</span>
+                        }
+<span class="nc" id="L434">                    }</span>
+<span class="nc" id="L435">                }</span>
+<span class="nc bnc" id="L436" title="All 4 branches missed.">                if (closings.isEmpty()) Text(stringResource(R.string.sin_cierres), style = TcType.Label01)</span>
+            
+<span class="nc" id="L438">                }</span>
+<span class="nc" id="L439">            }</span>
+<span class="nc" id="L440">        }</span>
+<span class="nc" id="L441">    }</span>
+
+<span class="nc bnc" id="L443" title="All 2 branches missed.">    if (showClose) {</span>
+<span class="nc" id="L444">        var note by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L445">        var forceReason by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L446">        AlertDialog(</span>
+<span class="nc" id="L447">            onDismissRequest = { showClose = false },</span>
+<span class="nc" id="L448">            containerColor = TcColor.SuperficiePrimaria,</span>
+<span class="nc bnc" id="L449" title="All 2 branches missed.">            title = { Text(stringResource(R.string.cerrar_caja)) },</span>
+<span class="nc" id="L450">            text = {</span>
+<span class="nc" id="L451">                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc" id="L452">                    TcTextField(note, { note = it },</span>
+<span class="nc" id="L453">                        label = stringResource(R.string.nota_opcional), modifier = Modifier.fillMaxWidth())</span>
+<span class="nc" id="L454">                    TcTextField(forceReason, { forceReason = it },</span>
+<span class="nc" id="L455">                        label = stringResource(R.string.motivo_para_forzar_con_pendientes_opcional),</span>
+<span class="nc" id="L456">                        modifier = Modifier.fillMaxWidth())</span>
+<span class="nc" id="L457">                }</span>
+<span class="nc" id="L458">            },</span>
+<span class="nc" id="L459">            confirmButton = {</span>
+                // ADR-011: el cierre forzado con pendientes es destructivo
+                // y exige motivo; se presenta como acción de peligro.
+<span class="nc" id="L462">                val close = {</span>
+<span class="nc bnc" id="L463" title="All 7 branches missed.">                    vm.run { cajaUC.closeCaja(me, note.ifBlank { null },</span>
+<span class="nc bnc" id="L464" title="All 2 branches missed.">                        forceReason.ifBlank { null }) }</span>
+<span class="nc" id="L465">                    showClose = false</span>
+<span class="nc" id="L466">                }</span>
+<span class="nc bnc" id="L467" title="All 4 branches missed.">                if (forceReason.isNotBlank()) {</span>
+<span class="nc bnc" id="L468" title="All 2 branches missed.">                    TcDangerButton(onClick = close) { Text(stringResource(R.string.cerrar_forzado)) }</span>
+<span class="nc bnc" id="L469" title="All 2 branches missed.">                } else {</span>
+<span class="nc bnc" id="L470" title="All 2 branches missed.">                    TcPrimaryButton(onClick = close) { Text(stringResource(R.string.cerrar)) }</span>
+                }
+<span class="nc" id="L472">            },</span>
+<span class="nc bnc" id="L473" title="All 4 branches missed.">            dismissButton = { TcTextButton(onClick = { showClose = false }) { Text(stringResource(R.string.cancelar)) } },</span>
+        )
+    }
+
+<span class="nc bnc" id="L477" title="All 2 branches missed.">    reverseTarget?.let { id -&gt;</span>
+<span class="nc" id="L478">        var reason by remember(id) { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L479">        AlertDialog(</span>
+<span class="nc" id="L480">            onDismissRequest = { reverseTarget = null },</span>
+<span class="nc" id="L481">            containerColor = TcColor.SuperficiePrimaria,</span>
+<span class="nc bnc" id="L482" title="All 2 branches missed.">            title = { Text(stringResource(R.string.revertir_ajuste)) },</span>
+<span class="nc" id="L483">            text = {</span>
+<span class="nc bnc" id="L484" title="All 2 branches missed.">                TcTextField(reason, { reason = it },</span>
+<span class="nc" id="L485">                    label = stringResource(R.string.motivo_de_la_reversion), modifier = Modifier.fillMaxWidth())</span>
+<span class="nc" id="L486">            },</span>
+<span class="nc" id="L487">            confirmButton = {</span>
+<span class="nc bnc" id="L488" title="All 4 branches missed.">                TcTextButton(enabled = reason.isNotBlank(), onClick = {</span>
+<span class="nc bnc" id="L489" title="All 5 branches missed.">                    vm.run { cajaUC.reverseAdjustment(me, id, reason) }</span>
+<span class="nc" id="L490">                    reverseTarget = null</span>
+<span class="nc bnc" id="L491" title="All 2 branches missed.">                }) { Text(stringResource(R.string.revertir)) }</span>
+<span class="nc" id="L492">            },</span>
+<span class="nc bnc" id="L493" title="All 4 branches missed.">            dismissButton = { TcTextButton(onClick = { reverseTarget = null }) { Text(stringResource(R.string.cancelar)) } },</span>
+        )
+<span class="nc" id="L495">    }</span>
+
+<span class="nc bnc" id="L497" title="All 2 branches missed.">    reopenTarget?.let { id -&gt;</span>
+<span class="nc" id="L498">        var reason by remember(id) { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L499">        AlertDialog(</span>
+<span class="nc" id="L500">            onDismissRequest = { reopenTarget = null },</span>
+<span class="nc" id="L501">            containerColor = TcColor.SuperficiePrimaria,</span>
+<span class="nc bnc" id="L502" title="All 2 branches missed.">            title = { Text(stringResource(R.string.reabrir_cierre)) },</span>
+<span class="nc" id="L503">            text = {</span>
+<span class="nc bnc" id="L504" title="All 2 branches missed.">                TcTextField(reason, { reason = it },</span>
+<span class="nc" id="L505">                    label = stringResource(R.string.motivo_de_la_reapertura), modifier = Modifier.fillMaxWidth())</span>
+<span class="nc" id="L506">            },</span>
+<span class="nc" id="L507">            confirmButton = {</span>
+<span class="nc bnc" id="L508" title="All 4 branches missed.">                TcTextButton(enabled = reason.isNotBlank(), onClick = {</span>
+<span class="nc bnc" id="L509" title="All 5 branches missed.">                    vm.run { cajaUC.reopenCaja(me, id, reason) }</span>
+<span class="nc" id="L510">                    reopenTarget = null</span>
+<span class="nc bnc" id="L511" title="All 2 branches missed.">                }) { Text(stringResource(R.string.reabrir)) }</span>
+<span class="nc" id="L512">            },</span>
+<span class="nc bnc" id="L513" title="All 4 branches missed.">            dismissButton = { TcTextButton(onClick = { reopenTarget = null }) { Text(stringResource(R.string.cancelar)) } },</span>
+        )
+<span class="nc" id="L515">    }</span>
+
+<span class="nc bnc" id="L517" title="All 2 branches missed.">    if (showAdjustment) {</span>
+<span class="nc bnc" id="L518" title="All 2 branches missed.">        AlertDialog(</span>
+<span class="nc" id="L519">            onDismissRequest = { showAdjustment = false },</span>
+<span class="nc" id="L520">            containerColor = TcColor.SuperficiePrimaria,</span>
+<span class="nc bnc" id="L521" title="All 2 branches missed.">            title = { Text(stringResource(R.string.ajuste_contable)) },</span>
+<span class="nc" id="L522">            text = {</span>
+<span class="nc" id="L523">                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc" id="L524">                    currencies.filter { it.enabled }.forEach { c -&gt;</span>
+<span class="nc" id="L525">                        Row(verticalAlignment = Alignment.CenterVertically) {</span>
+<span class="nc" id="L526">                            RadioButton(selected = adjCurrency == c.code, onClick = { adjCurrency = c.code })</span>
+<span class="nc" id="L527">                            Text(c.code)</span>
+<span class="nc" id="L528">                        }</span>
+<span class="nc" id="L529">                    }</span>
+<span class="nc" id="L530">                    TcTextField(adjAmount, { adjAmount = it }, label = stringResource(R.string.monto), singleLine = true)</span>
+<span class="nc" id="L531">                    Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc bnc" id="L532" title="All 2 branches missed.">                        TcFilterChip(selected = adjDirection == MovementDirection.INGRESO,</span>
+<span class="nc" id="L533">                            onClick = { adjDirection = MovementDirection.INGRESO }, label = stringResource(R.string.ingreso))</span>
+<span class="nc bnc" id="L534" title="All 2 branches missed.">                        TcFilterChip(selected = adjDirection == MovementDirection.EGRESO,</span>
+<span class="nc" id="L535">                            onClick = { adjDirection = MovementDirection.EGRESO }, label = stringResource(R.string.egreso))</span>
+<span class="nc" id="L536">                    }</span>
+<span class="nc" id="L537">                    TcTextField(adjReason, { adjReason = it }, label = stringResource(R.string.motivo_obligatorio))</span>
+<span class="nc" id="L538">                }</span>
+<span class="nc" id="L539">            },</span>
+<span class="nc" id="L540">            confirmButton = {</span>
+<span class="nc bnc" id="L541" title="All 2 branches missed.">                TcTextButton(</span>
+<span class="nc bnc" id="L542" title="All 6 branches missed.">                    enabled = Money.parseOrNull(adjCurrency, adjAmount) != null &amp;&amp; adjReason.isNotBlank(),</span>
+<span class="nc" id="L543">                    onClick = {</span>
+<span class="nc bnc" id="L544" title="All 2 branches missed.">                        val m = Money.parseOrNull(adjCurrency, adjAmount) ?: return@TcTextButton</span>
+<span class="nc bnc" id="L545" title="All 4 branches missed.">                        vm.run {</span>
+<span class="nc bnc" id="L546" title="All 2 branches missed.">                            cajaUC.registerAdjustment(</span>
+<span class="nc" id="L547">                                me, adjCurrency, m, adjDirection, adjReason,</span>
+<span class="nc" id="L548">                                &quot;adj-${System.currentTimeMillis()}&quot;,</span>
+                            )
+<span class="nc bnc" id="L550" title="All 2 branches missed.">                            balances = vm.balances()</span>
+<span class="nc" id="L551">                        }</span>
+<span class="nc" id="L552">                        showAdjustment = false</span>
+<span class="nc" id="L553">                    },</span>
+<span class="nc bnc" id="L554" title="All 2 branches missed.">                ) { Text(stringResource(R.string.registrar)) }</span>
+<span class="nc" id="L555">            },</span>
+<span class="nc bnc" id="L556" title="All 4 branches missed.">            dismissButton = { TcTextButton(onClick = { showAdjustment = false }) { Text(stringResource(R.string.cancelar)) } },</span>
+        )
+    }
+<span class="nc bnc" id="L559" title="All 4 branches missed.">}</span>
+
+// ── Incidencias ──────────────────────────────────────────────────────
+
+@Composable
+<span class="nc bnc" id="L564" title="All 10 branches missed.">fun IncidencesScreen(vm: AppViewModel) {</span>
+<span class="nc" id="L565">    val incidences by vm.incidences.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L566">    val profile by vm.profile.collectAsStateWithLifecycle()</span>
+<span class="nc bnc" id="L567" title="All 4 branches missed.">    val me = profile ?: return</span>
+
+<span class="nc bnc" id="L569" title="All 2 branches missed.">    LazyColumn(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()), verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc bnc" id="L570" title="All 2 branches missed.">        item { Text(stringResource(R.string.incidencias), style = TcType.HeadingCompact02) }</span>
+<span class="nc" id="L571">        items(incidences, key = { it.id }) { inc -&gt;</span>
+<span class="nc" id="L572">            TcCard(Modifier.fillMaxWidth()) {</span>
+<span class="nc" id="L573">                Column(Modifier) {</span>
+<span class="nc" id="L574">                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {</span>
+<span class="nc" id="L575">                        Text(inc.type.label, style = TcType.Heading01, fontWeight = FontWeight.SemiBold)</span>
+<span class="nc" id="L576">                        TcStatusChip(label = inc.status.label, color = tcStatusTone(inc.status.name))</span>
+<span class="nc" id="L577">                    }</span>
+<span class="nc" id="L578">                    Text(inc.description, style = TcType.Label01)</span>
+<span class="nc" id="L579">                    Text(&quot;${inc.entityType}:${inc.entityId.take(13)} · ${formatInstant(inc.createdAt)}&quot;,</span>
+<span class="nc" id="L580">                        style = TcType.Label01,</span>
+<span class="nc" id="L581">                        color = TcColor.TextSecondary)</span>
+<span class="nc bnc" id="L582" title="All 2 branches missed.">                    inc.resolution?.let { Text(&quot;Resolución: $it&quot;, style = TcType.Label01) }</span>
+<span class="nc bnc" id="L583" title="All 4 branches missed.">                    if (inc.status == IncidenceStatus.ABIERTA || inc.status == IncidenceStatus.EN_REVISION) {</span>
+<span class="nc" id="L584">                        Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc" id="L585">                            TcTextButton(onClick = {</span>
+<span class="nc bnc" id="L586" title="All 5 branches missed.">                                vm.run { incUC.transition(me, inc.id, IncidenceStatus.EN_REVISION, null) }</span>
+<span class="nc bnc" id="L587" title="All 2 branches missed.">                            }) { Text(stringResource(R.string.revisar)) }</span>
+<span class="nc" id="L588">                            TcTextButton(onClick = {</span>
+<span class="nc bnc" id="L589" title="All 5 branches missed.">                                vm.run { incUC.transition(me, inc.id, IncidenceStatus.RESUELTA, &quot;Resuelta manualmente&quot;) }</span>
+<span class="nc bnc" id="L590" title="All 2 branches missed.">                            }) { Text(stringResource(R.string.resolver)) }</span>
+<span class="nc" id="L591">                            TcTextButton(onClick = {</span>
+<span class="nc bnc" id="L592" title="All 5 branches missed.">                                vm.run { incUC.transition(me, inc.id, IncidenceStatus.DESCARTADA, &quot;Sin acción&quot;) }</span>
+<span class="nc bnc" id="L593" title="All 2 branches missed.">                            }) { Text(stringResource(R.string.descartar)) }</span>
+<span class="nc" id="L594">                        }</span>
+                    }
+<span class="nc" id="L596">                }</span>
+<span class="nc" id="L597">            }</span>
+        }
+<span class="nc" id="L599">    }</span>
+<span class="nc bnc" id="L600" title="All 4 branches missed.">}</span>
+
+// ── Reportes e historial ─────────────────────────────────────────────
+
+@Composable
+<span class="nc bnc" id="L605" title="All 10 branches missed.">fun ReportsScreen(vm: AppViewModel) {</span>
+<span class="nc" id="L606">    val operations by vm.operations.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L607">    val movements by vm.movements.collectAsStateWithLifecycle()</span>
+<span class="nc bnc" id="L608" title="All 3 branches missed.">    val payouts by produceState(initialValue = emptyList&lt;PayoutRecord&gt;()) {</span>
+<span class="nc bnc" id="L609" title="All 2 branches missed.">        value = vm.payouts()</span>
+<span class="nc" id="L610">    }</span>
+<span class="nc" id="L611">    val incidences by vm.incidences.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L612">    val closings by vm.closings.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L613">    val unassociated by vm.unassociatedMovementsFlow.collectAsStateWithLifecycle()</span>
+<span class="nc bnc" id="L614" title="All 3 branches missed.">    val balances by produceState(initialValue = emptyMap&lt;String, BigDecimal&gt;()) {</span>
+<span class="nc bnc" id="L615" title="All 2 branches missed.">        value = vm.balances()</span>
+<span class="nc" id="L616">    }</span>
+<span class="nc" id="L617">    var tab by remember { mutableStateOf(0) }</span>
+<span class="nc" id="L618">    var currencyFilter by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L619">    var query by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L620">    var fromRaw by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L621">    var toRaw by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L622">    var csvToExport by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L623">    val context = LocalContext.current</span>
+
+<span class="nc" id="L625">    val exportLauncher = rememberLauncherForActivityResult(</span>
+<span class="nc" id="L626">        ActivityResultContracts.CreateDocument(&quot;text/csv&quot;)</span>
+<span class="nc" id="L627">    ) { uri -&gt;</span>
+<span class="nc bnc" id="L628" title="All 2 branches missed.">        if (uri != null) {</span>
+<span class="nc" id="L629">            runCatching {</span>
+<span class="nc bnc" id="L630" title="All 4 branches missed.">                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {</span>
+<span class="nc" id="L631">                    it.write(csvToExport)</span>
+<span class="nc" id="L632">                } ?: error(&quot;No se pudo abrir el archivo de destino&quot;)</span>
+<span class="nc bnc" id="L633" title="All 2 branches missed.">            }.onSuccess { vm.notify(&quot;CSV exportado&quot;) }</span>
+<span class="nc bnc" id="L634" title="All 2 branches missed.">                .onFailure { vm.notify(&quot;No se pudo exportar: ${it.message}&quot;) }</span>
+        }
+<span class="nc" id="L636">    }</span>
+
+<span class="nc" id="L638">    val from = fromRaw.toLongOrNull()</span>
+<span class="nc" id="L639">    val to = toRaw.toLongOrNull()</span>
+<span class="nc bnc" id="L640" title="All 8 branches missed.">    fun inRange(timestamp: Long) = (from == null || timestamp &gt;= from) &amp;&amp; (to == null || timestamp &lt;= to)</span>
+<span class="nc bnc" id="L641" title="All 2 branches missed.">    val currency = currencyFilter.trim().uppercase().ifBlank { null }</span>
+<span class="nc" id="L642">    val q = query.trim().lowercase()</span>
+    fun matchesQuery(vararg fields: String?) =
+<span class="nc bnc" id="L644" title="All 12 branches missed.">        q.isEmpty() || fields.any { it?.lowercase()?.contains(q) == true }</span>
+<span class="nc" id="L645">    val filteredOperations = operations.filter {</span>
+<span class="nc bnc" id="L646" title="All 8 branches missed.">        inRange(it.createdAt) &amp;&amp; (currency == null || currency == it.sourceCurrencyCode || currency == it.targetCurrencyCode) &amp;&amp;</span>
+<span class="nc bnc" id="L647" title="All 2 branches missed.">            matchesQuery(it.id, it.type.name, it.status.name, it.ownerId)</span>
+    }
+<span class="nc" id="L649">    val filteredMovements = movements.filter {</span>
+<span class="nc bnc" id="L650" title="All 6 branches missed.">        inRange(it.effectiveAt) &amp;&amp; (currency == null || currency == it.currencyCode) &amp;&amp;</span>
+<span class="nc bnc" id="L651" title="All 2 branches missed.">            matchesQuery(it.id, it.reference, it.counterpartyName, it.operationId, it.status.name)</span>
+    }
+<span class="nc" id="L653">    val filteredPayouts = payouts.filter {</span>
+<span class="nc bnc" id="L654" title="All 6 branches missed.">        inRange(it.paidAt) &amp;&amp; (currency == null || currency == it.amount.currencyCode) &amp;&amp;</span>
+<span class="nc bnc" id="L655" title="All 2 branches missed.">            matchesQuery(it.id, it.operationId, it.reference, it.batchId)</span>
+    }
+<span class="nc" id="L657">    val filteredIncidences = incidences.filter {</span>
+<span class="nc bnc" id="L658" title="All 2 branches missed.">        inRange(it.createdAt) &amp;&amp;</span>
+<span class="nc bnc" id="L659" title="All 2 branches missed.">            matchesQuery(it.id, it.type.name, it.status.name, it.entityId, it.description)</span>
+    }
+<span class="nc" id="L661">    val filteredClosings = closings.filter {</span>
+<span class="nc bnc" id="L662" title="All 4 branches missed.">        inRange(it.closedAt) &amp;&amp; matchesQuery(it.id, it.closedBy, it.note)</span>
+    }
+<span class="nc" id="L664">    val filteredUnassociated = unassociated.filter {</span>
+<span class="nc bnc" id="L665" title="All 6 branches missed.">        inRange(it.effectiveAt) &amp;&amp; (currency == null || currency == it.currencyCode) &amp;&amp;</span>
+<span class="nc bnc" id="L666" title="All 2 branches missed.">            matchesQuery(it.id, it.reference, it.counterpartyName)</span>
+    }
+
+    fun exportCurrent() {
+<span class="nc bnc" id="L670" title="All 6 branches missed.">        csvToExport = when (tab) {</span>
+<span class="nc" id="L671">            0 -&gt; ReportExport.operationsCsv(filteredOperations)</span>
+<span class="nc" id="L672">            1 -&gt; ReportExport.movementsCsv(filteredMovements)</span>
+<span class="nc" id="L673">            2 -&gt; ReportExport.payoutsCsv(filteredPayouts)</span>
+<span class="nc" id="L674">            3 -&gt; ReportExport.incidencesCsv(filteredIncidences)</span>
+<span class="nc" id="L675">            4 -&gt; ReportExport.closingsCsv(filteredClosings)</span>
+<span class="nc" id="L676">            else -&gt; ReportExport.arqueoCsv(balances, filteredUnassociated)</span>
+        }
+<span class="nc" id="L678">        val fileName = listOf(&quot;operaciones&quot;, &quot;movimientos&quot;, &quot;pagos&quot;, &quot;incidencias&quot;,</span>
+<span class="nc" id="L679">            &quot;cierres&quot;, &quot;arqueo&quot;)[tab] + &quot;-tucambio.csv&quot;</span>
+<span class="nc" id="L680">        exportLauncher.launch(fileName)</span>
+<span class="nc" id="L681">    }</span>
+
+<span class="nc" id="L683">    Column(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin())) {</span>
+<span class="nc" id="L684">        Text(stringResource(R.string.reportes_e_historial), style = TcType.HeadingCompact02)</span>
+<span class="nc" id="L685">        Spacer(Modifier.height(TcSpacing.Space03))</span>
+<span class="nc" id="L686">        TabRow(selectedTabIndex = tab) {</span>
+<span class="nc" id="L687">            listOf(stringResource(R.string.operaciones), stringResource(R.string.movimientos),</span>
+<span class="nc" id="L688">                stringResource(R.string.pagos), stringResource(R.string.incidencias),</span>
+<span class="nc" id="L689">                stringResource(R.string.cierres), stringResource(R.string.arqueo))</span>
+<span class="nc" id="L690">                .forEachIndexed { i, title -&gt;</span>
+<span class="nc bnc" id="L691" title="All 4 branches missed.">                    Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title) })</span>
+<span class="nc" id="L692">                }</span>
+<span class="nc" id="L693">        }</span>
+<span class="nc" id="L694">        TcTextField(query, { query = it },</span>
+<span class="nc" id="L695">            label = stringResource(R.string.buscar_id_referencia_estado_ordenante),</span>
+<span class="nc" id="L696">            modifier = Modifier.fillMaxWidth(), singleLine = true)</span>
+<span class="nc" id="L697">        Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc" id="L698">            TcTextField(currencyFilter, { currencyFilter = it.take(12) },</span>
+<span class="nc" id="L699">                label = stringResource(R.string.moneda_opcional), modifier = Modifier.weight(1f), singleLine = true)</span>
+<span class="nc bnc" id="L700" title="All 2 branches missed.">            TcPrimaryButton(onClick = { exportCurrent() }) { Text(stringResource(R.string.exportar_csv)) }</span>
+<span class="nc" id="L701">        }</span>
+<span class="nc" id="L702">        Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc" id="L703">            TcTextField(fromRaw, { fromRaw = it.filter(Char::isDigit) },</span>
+<span class="nc" id="L704">                label = stringResource(R.string.desde_epoch_ms), modifier = Modifier.weight(1f), singleLine = true)</span>
+<span class="nc" id="L705">            TcTextField(toRaw, { toRaw = it.filter(Char::isDigit) },</span>
+<span class="nc" id="L706">                label = stringResource(R.string.hasta_epoch_ms), modifier = Modifier.weight(1f), singleLine = true)</span>
+<span class="nc" id="L707">        }</span>
+        // Totales derivados del dominio (mismas cifras que el CSV exportado).
+<span class="nc bnc" id="L709" title="All 5 branches missed.">        val totalsText = when (tab) {</span>
+<span class="nc" id="L710">            0 -&gt; {</span>
+<span class="nc" id="L711">                val byStatus = filteredOperations.groupingBy { it.status }.eachCount()</span>
+<span class="nc" id="L712">                    .entries.joinToString(&quot; &quot;) { &quot;${it.key.label}:${it.value}&quot; }</span>
+<span class="nc" id="L713">                &quot;Ops: ${filteredOperations.size} — $byStatus&quot;</span>
+            }
+<span class="nc" id="L715">            1 -&gt; ReportExport.confirmedNetByCurrency(filteredMovements).entries</span>
+<span class="nc" id="L716">                .joinToString(&quot; &quot;) { &quot;${it.key}=${it.value.stripTrailingZeros().toPlainString()}&quot; }</span>
+<span class="nc bnc" id="L717" title="All 2 branches missed.">                .ifBlank { &quot;Sin movimientos confirmados&quot; }</span>
+<span class="nc" id="L718">            2 -&gt; filteredPayouts.groupBy { it.amount.currencyCode }</span>
+<span class="nc" id="L719">                .mapValues { (_, l) -&gt; l.fold(BigDecimal.ZERO) { a, p -&gt; a + p.amount.amount } }</span>
+<span class="nc" id="L720">                .entries.joinToString(&quot; &quot;) { &quot;${it.key}=${it.value.stripTrailingZeros().toPlainString()}&quot; }</span>
+<span class="nc bnc" id="L721" title="All 2 branches missed.">                .ifBlank { &quot;Sin pagos&quot; }</span>
+<span class="nc" id="L722">            3 -&gt; &quot;Incidencias: ${filteredIncidences.size} — abiertas &quot; +</span>
+<span class="nc bnc" id="L723" title="All 2 branches missed.">                filteredIncidences.count { it.status == IncidenceStatus.ABIERTA ||</span>
+<span class="nc bnc" id="L724" title="All 2 branches missed.">                    it.status == IncidenceStatus.EN_REVISION }</span>
+<span class="nc" id="L725">            else -&gt; &quot;&quot;</span>
+        }
+<span class="nc bnc" id="L727" title="All 4 branches missed.">        if (totalsText.isNotEmpty()) {</span>
+<span class="nc" id="L728">            Text(totalsText, style = TcType.Label01,</span>
+<span class="nc" id="L729">                color = TcColor.PrimaryAction)</span>
+        }
+<span class="nc bnc" id="L731" title="All 6 branches missed.">        Text(stringResource(R.string.filas) + when (tab) {</span>
+<span class="nc" id="L732">            0 -&gt; filteredOperations.size</span>
+<span class="nc" id="L733">            1 -&gt; filteredMovements.size</span>
+<span class="nc" id="L734">            2 -&gt; filteredPayouts.size</span>
+<span class="nc" id="L735">            3 -&gt; filteredIncidences.size</span>
+<span class="nc" id="L736">            4 -&gt; filteredClosings.size</span>
+<span class="nc" id="L737">            else -&gt; filteredUnassociated.size</span>
+<span class="nc" id="L738">        }, style = TcType.Label01)</span>
+<span class="nc" id="L739">        LazyColumn(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc bnc" id="L740" title="All 6 branches missed.">            when (tab) {</span>
+<span class="nc" id="L741">                0 -&gt; items(filteredOperations, key = { &quot;op-${it.id}&quot; }) { op -&gt; TcOperationCard(op, {}) }</span>
+<span class="nc" id="L742">                1 -&gt; items(filteredMovements, key = { &quot;mov-${it.id}&quot; }) { m -&gt; TcMovementCard(m, {}) }</span>
+<span class="nc" id="L743">                2 -&gt; items(filteredPayouts, key = { &quot;pay-${it.id}&quot; }) { p -&gt;</span>
+<span class="nc" id="L744">                    TcCard(Modifier.fillMaxWidth()) {</span>
+<span class="nc" id="L745">                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {</span>
+<span class="nc" id="L746">                            Text(&quot;${formatMoneyShort(p.amount)} → ${p.operationId.take(13)}&quot;)</span>
+<span class="nc" id="L747">                            Text(formatInstant(p.paidAt), style = TcType.Label01)</span>
+<span class="nc" id="L748">                        }</span>
+<span class="nc" id="L749">                    }</span>
+                }
+<span class="nc" id="L751">                3 -&gt; items(filteredIncidences, key = { &quot;inc-${it.id}&quot; }) { inc -&gt;</span>
+<span class="nc" id="L752">                    TcCard(Modifier.fillMaxWidth()) {</span>
+<span class="nc" id="L753">                        Column(Modifier) {</span>
+<span class="nc" id="L754">                            Text(&quot;${inc.type.label} — ${inc.status.label}&quot;)</span>
+<span class="nc" id="L755">                            Text(inc.description, style = TcType.Label01)</span>
+<span class="nc" id="L756">                        }</span>
+<span class="nc" id="L757">                    }</span>
+                }
+<span class="nc" id="L759">                4 -&gt; items(filteredClosings, key = { &quot;caja-${it.id}&quot; }) { c -&gt;</span>
+<span class="nc" id="L760">                    TcCard(Modifier.fillMaxWidth()) {</span>
+<span class="nc" id="L761">                        Column(Modifier) {</span>
+<span class="nc" id="L762">                            Text(&quot;${formatInstant(c.closedAt)} — ${c.closedBy}&quot; +</span>
+<span class="nc bnc" id="L763" title="All 2 branches missed.">                                (if (c.isReopened) &quot; · REABIERTO&quot; else &quot;&quot;))</span>
+<span class="nc" id="L764">                            Text(&quot;Saldos: ${c.balancesSnapshot}&quot;,</span>
+<span class="nc" id="L765">                                style = TcType.Label01)</span>
+<span class="nc bnc" id="L766" title="All 2 branches missed.">                            c.totalsSnapshot?.let {</span>
+<span class="nc" id="L767">                                Text(&quot;Período: $it&quot;, style = TcType.Label01)</span>
+<span class="nc" id="L768">                            }</span>
+<span class="nc" id="L769">                        }</span>
+<span class="nc" id="L770">                    }</span>
+                }
+                else -&gt; {
+<span class="nc" id="L773">                    item {</span>
+<span class="nc bnc" id="L774" title="All 2 branches missed.">                        TcSection(title = stringResource(R.string.saldos_confirmados)) {</span>
+<span class="nc bnc" id="L775" title="All 2 branches missed.">                TcCard {</span>
+
+<span class="nc" id="L777">                            balances.forEach { (code, v) -&gt;</span>
+<span class="nc" id="L778">                                TcKvRow(code, v.stripTrailingZeros().toPlainString())</span>
+<span class="nc" id="L779">                            }</span>
+<span class="nc bnc" id="L780" title="All 4 branches missed.">                            if (balances.isEmpty()) {</span>
+<span class="nc" id="L781">                                Text(stringResource(R.string.sin_movimientos_confirmados),</span>
+<span class="nc" id="L782">                                    style = TcType.Label01)</span>
+                            }
+                        
+<span class="nc" id="L785">                }</span>
+<span class="nc" id="L786">            }</span>
+<span class="nc" id="L787">                    }</span>
+<span class="nc" id="L788">                    items(filteredUnassociated, key = { &quot;una-${it.id}&quot; }) { m -&gt;</span>
+<span class="nc" id="L789">                        TcCard(Modifier.fillMaxWidth()) {</span>
+<span class="nc" id="L790">                            Row(Modifier.fillMaxWidth(),</span>
+<span class="nc" id="L791">                                horizontalArrangement = Arrangement.SpaceBetween) {</span>
+<span class="nc" id="L792">                                Text(&quot;${formatMoneyShort(m.amount)} · ${m.direction.label} · ${m.kind.label}&quot;,</span>
+<span class="nc" id="L793">                                    style = TcType.Label01)</span>
+<span class="nc" id="L794">                                Text(m.status.label, style = TcType.Label01)</span>
+<span class="nc" id="L795">                            }</span>
+<span class="nc" id="L796">                        }</span>
+                    }
+                }
+            }
+<span class="nc" id="L800">        }</span>
+<span class="nc" id="L801">    }</span>
+<span class="nc bnc" id="L802" title="All 2 branches missed.">}</span>
+
+
+@Composable
+<span class="nc bnc" id="L806" title="All 10 branches missed.">fun EvidencesScreen(vm: AppViewModel) {</span>
+<span class="nc" id="L807">    val evidences by vm.evidences.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L808">    val evidenceFile by vm.evidenceFile.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L809">    val profile by vm.profile.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L810">    var previewEvidenceId by remember { mutableStateOf&lt;String?&gt;(null) }</span>
+<span class="nc" id="L811">    var ocrEvidenceId by remember { mutableStateOf&lt;String?&gt;(null) }</span>
+<span class="nc" id="L812">    var ocrText by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L813">    val shared by vm.sharedImage.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L814">    val context = LocalContext.current</span>
+<span class="nc" id="L815">    val scope = rememberCoroutineScope()</span>
+<span class="nc" id="L816">    var pendingCaptureFile by remember { mutableStateOf&lt;File?&gt;(null) }</span>
+<span class="nc bnc" id="L817" title="All 4 branches missed.">    val me = profile ?: return</span>
+
+<span class="nc" id="L819">    suspend fun registerEvidenceBytes(</span>
+        bytes: ByteArray, fileName: String, mimeType: String,
+<span class="nc" id="L821">        kind: EvidenceKind = EvidenceKind.COMPROBANTE_BANCARIO,</span>
+    ) {
+<span class="nc bnc" id="L823" title="All 3 branches missed.">        vm.run {</span>
+<span class="nc bnc" id="L824" title="All 2 branches missed.">            evUC.registerEvidence(</span>
+<span class="nc" id="L825">                actor = me, kind = kind, fileName = fileName,</span>
+<span class="nc" id="L826">                mimeType = mimeType, bytes = bytes,</span>
+            )
+<span class="nc" id="L828">            notify(&quot;Evidencia registrada&quot;)</span>
+<span class="nc" id="L829">        }</span>
+<span class="nc" id="L830">    }</span>
+
+    // G-EVI-02: imagen compartida (WhatsApp u otra app) → registro local.
+<span class="nc bnc" id="L833" title="All 5 branches missed.">    val sharedPreview by produceState&lt;android.graphics.Bitmap?&gt;(null, shared?.uri) {</span>
+<span class="nc bnc" id="L834" title="All 2 branches missed.">        value = shared?.let { img -&gt;</span>
+<span class="nc bnc" id="L835" title="All 4 branches missed.">            withContext(Dispatchers.IO) {</span>
+<span class="nc" id="L836">                context.contentResolver.openInputStream(img.uri)</span>
+<span class="nc bnc" id="L837" title="All 2 branches missed.">                    ?.use { EvidenceImages.decode(it.readBytes()) }</span>
+<span class="nc" id="L838">            }</span>
+        }
+<span class="nc" id="L840">    }</span>
+
+    // Adjuntar: archivo del dispositivo o captura con la cámara.
+<span class="nc" id="L843">    val pickLauncher = rememberLauncherForActivityResult(</span>
+<span class="nc" id="L844">        ActivityResultContracts.OpenDocument()</span>
+<span class="nc" id="L845">    ) { uri -&gt;</span>
+<span class="nc bnc" id="L846" title="All 2 branches missed.">        uri?.let { u -&gt;</span>
+<span class="nc" id="L847">            scope.launch {</span>
+<span class="nc" id="L848">                val bytes = context.contentResolver.openInputStream(u)</span>
+<span class="nc bnc" id="L849" title="All 2 branches missed.">                    ?.use { it.readBytes() }</span>
+<span class="nc bnc" id="L850" title="All 2 branches missed.">                val mime = context.contentResolver.getType(u) ?: &quot;application/octet-stream&quot;</span>
+<span class="nc bnc" id="L851" title="All 2 branches missed.">                val name = u.lastPathSegment ?: &quot;evidencia&quot;</span>
+<span class="nc bnc" id="L852" title="All 2 branches missed.">                if (bytes != null) registerEvidenceBytes(bytes, name, mime)</span>
+<span class="nc" id="L853">            }</span>
+<span class="nc" id="L854">        }</span>
+<span class="nc" id="L855">    }</span>
+<span class="nc" id="L856">    val cameraLauncher = rememberLauncherForActivityResult(</span>
+<span class="nc" id="L857">        ActivityResultContracts.TakePicture()</span>
+<span class="nc" id="L858">    ) { ok -&gt;</span>
+<span class="nc bnc" id="L859" title="All 4 branches missed.">        if (ok) pendingCaptureFile?.let { file -&gt;</span>
+<span class="nc" id="L860">            scope.launch {</span>
+<span class="nc" id="L861">                registerEvidenceBytes(</span>
+<span class="nc" id="L862">                    file.readBytes(), file.name, &quot;image/jpeg&quot;, EvidenceKind.CAPTURA,</span>
+                )
+<span class="nc" id="L864">            }</span>
+        }
+<span class="nc" id="L866">        pendingCaptureFile = null</span>
+<span class="nc" id="L867">    }</span>
+
+<span class="nc bnc" id="L869" title="All 2 branches missed.">    LazyColumn(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()), verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc bnc" id="L870" title="All 2 branches missed.">        item { Text(stringResource(R.string.evidencias), style = TcType.HeadingCompact02) }</span>
+
+        // Imagen compartida pendiente de registrar (G-EVI-02).
+<span class="nc bnc" id="L873" title="All 2 branches missed.">        shared?.let { img -&gt;</span>
+<span class="nc" id="L874">            item {</span>
+<span class="nc bnc" id="L875" title="All 2 branches missed.">                TcSection(title = stringResource(R.string.imagen_compartida)) {</span>
+<span class="nc bnc" id="L876" title="All 2 branches missed.">                TcCard {</span>
+
+<span class="nc" id="L878">                    Text(img.displayName, style = TcType.Label01)</span>
+<span class="nc bnc" id="L879" title="All 2 branches missed.">                    sharedPreview?.let {</span>
+<span class="nc" id="L880">                        Image(it.asImageBitmap(), contentDescription = stringResource(R.string.imagen_compartida),</span>
+<span class="nc" id="L881">                            modifier = Modifier.fillMaxWidth().heightIn(max = TcSpacing.Space13 + TcSpacing.Space10 + TcSpacing.Space09))</span>
+<span class="nc" id="L882">                    }</span>
+<span class="nc" id="L883">                    Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {</span>
+<span class="nc" id="L884">                        TcPrimaryButton(onClick = {</span>
+<span class="nc" id="L885">                            scope.launch {</span>
+<span class="nc" id="L886">                                val bytes = context.contentResolver.openInputStream(img.uri)</span>
+<span class="nc bnc" id="L887" title="All 2 branches missed.">                                    ?.use { it.readBytes() }</span>
+<span class="nc bnc" id="L888" title="All 2 branches missed.">                                if (bytes != null) {</span>
+<span class="nc" id="L889">                                    registerEvidenceBytes(bytes, img.displayName, img.mimeType)</span>
+                                }
+<span class="nc" id="L891">                                vm.clearSharedImage()</span>
+<span class="nc" id="L892">                            }</span>
+<span class="nc bnc" id="L893" title="All 2 branches missed.">                        }) { Text(stringResource(R.string.registrar)) }</span>
+<span class="nc" id="L894">                        TcSecondaryButton(onClick = {</span>
+<span class="nc" id="L895">                            scope.launch {</span>
+<span class="nc" id="L896">                                val bytes = context.contentResolver.openInputStream(img.uri)</span>
+<span class="nc bnc" id="L897" title="All 2 branches missed.">                                    ?.use { it.readBytes() }</span>
+<span class="nc bnc" id="L898" title="All 2 branches missed.">                                val cropped = bytes?.let { EvidenceImages.squareCenterCropJpeg(it) }</span>
+<span class="nc bnc" id="L899" title="All 2 branches missed.">                                if (cropped != null) {</span>
+<span class="nc" id="L900">                                    val base = img.displayName</span>
+<span class="nc" id="L901">                                        .replace(Regex(&quot;\\.[^.]+$&quot;), &quot;&quot;)</span>
+<span class="nc" id="L902">                                    registerEvidenceBytes(</span>
+<span class="nc" id="L903">                                        cropped, &quot;$base-crop.jpg&quot;, &quot;image/jpeg&quot;,</span>
+                                    )
+                                } else {
+<span class="nc" id="L906">                                    vm.notify(&quot;No se pudo recortar la imagen&quot;)</span>
+                                }
+<span class="nc" id="L908">                                vm.clearSharedImage()</span>
+<span class="nc" id="L909">                            }</span>
+<span class="nc bnc" id="L910" title="All 2 branches missed.">                        }) { Text(stringResource(R.string.recorte_1_1)) }</span>
+<span class="nc bnc" id="L911" title="All 2 branches missed.">                        TcTextButton(onClick = { vm.clearSharedImage() }) { Text(stringResource(R.string.descartar)) }</span>
+<span class="nc" id="L912">                    }</span>
+                
+<span class="nc" id="L914">                }</span>
+<span class="nc" id="L915">            }</span>
+<span class="nc" id="L916">            }</span>
+<span class="nc" id="L917">        }</span>
+
+<span class="nc" id="L919">        item {</span>
+<span class="nc bnc" id="L920" title="All 2 branches missed.">            TcSection(title = stringResource(R.string.nueva_evidencia)) {</span>
+<span class="nc bnc" id="L921" title="All 2 branches missed.">                TcCard {</span>
+
+<span class="nc" id="L923">                Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc" id="L924">                    TcSecondaryButton(onClick = {</span>
+<span class="nc" id="L925">                        pickLauncher.launch(arrayOf(&quot;image/*&quot;, &quot;application/pdf&quot;))</span>
+<span class="nc bnc" id="L926" title="All 2 branches missed.">                    }) { Text(stringResource(R.string.elegir_archivo)) }</span>
+<span class="nc" id="L927">                    TcSecondaryButton(onClick = {</span>
+<span class="nc" id="L928">                        val dir = File(context.cacheDir, &quot;share&quot;).apply { mkdirs() }</span>
+<span class="nc" id="L929">                        val file = File(dir, &quot;capture-${System.currentTimeMillis()}.jpg&quot;)</span>
+<span class="nc" id="L930">                        val uri = FileProvider.getUriForFile(</span>
+<span class="nc" id="L931">                            context, &quot;${context.packageName}.fileprovider&quot;, file,</span>
+                        )
+<span class="nc" id="L933">                        pendingCaptureFile = file</span>
+<span class="nc" id="L934">                        cameraLauncher.launch(uri)</span>
+<span class="nc bnc" id="L935" title="All 2 branches missed.">                    }) { Text(stringResource(R.string.tomar_foto)) }</span>
+<span class="nc" id="L936">                }</span>
+            
+<span class="nc" id="L938">                }</span>
+<span class="nc" id="L939">            }</span>
+<span class="nc" id="L940">        }</span>
+<span class="nc" id="L941">        items(evidences, key = { it.id }) { e -&gt;</span>
+<span class="nc" id="L942">            TcCard(Modifier.fillMaxWidth()) {</span>
+<span class="nc" id="L943">                Column(Modifier) {</span>
+<span class="nc" id="L944">                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {</span>
+<span class="nc" id="L945">                        Text(e.fileName, style = TcType.Heading01, fontWeight = FontWeight.SemiBold)</span>
+<span class="nc" id="L946">                        TcStatusChip(label = e.reviewStatus.label, color = tcStatusTone(e.reviewStatus.name))</span>
+<span class="nc" id="L947">                    }</span>
+<span class="nc" id="L948">                    Text(&quot;${e.kind.label} · ${e.mimeType} · ${e.sizeBytes / 1024} KB&quot;,</span>
+<span class="nc" id="L949">                        style = TcType.Label01)</span>
+<span class="nc bnc" id="L950" title="All 2 branches missed.">                    e.operationId?.let { Text(&quot;Op: ${it.take(13)}&quot;, style = TcType.Label01) }</span>
+<span class="nc bnc" id="L951" title="All 2 branches missed.">                    e.movementId?.let { Text(&quot;Mov: ${it.take(13)}&quot;, style = TcType.Label01) }</span>
+<span class="nc bnc" id="L952" title="All 2 branches missed.">                    e.reviewNote?.let { Text(&quot;Nota: $it&quot;, style = TcType.Label01) }</span>
+<span class="nc" id="L953">                    TcTextButton(onClick = {</span>
+<span class="nc" id="L954">                        previewEvidenceId = e.id</span>
+<span class="nc" id="L955">                        vm.loadEvidenceFile(e)</span>
+<span class="nc bnc" id="L956" title="All 2 branches missed.">                    }) { Text(stringResource(R.string.vista_previa)) }</span>
+<span class="nc bnc" id="L957" title="All 2 branches missed.">                    if (e.mimeType.startsWith(&quot;image/&quot;)) {</span>
+<span class="nc" id="L958">                        TcTextButton(onClick = {</span>
+<span class="nc" id="L959">                            ocrEvidenceId = e.id</span>
+<span class="nc" id="L960">                            ocrText = &quot;Procesando OCR...&quot;</span>
+<span class="nc bnc" id="L961" title="All 4 branches missed.">                            vm.run {</span>
+<span class="nc bnc" id="L962" title="All 2 branches missed.">                                val bytes = evUC.readFile(e)</span>
+<span class="nc bnc" id="L963" title="All 2 branches missed.">                                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)</span>
+<span class="nc" id="L964">                                    ?: error(&quot;No se pudo decodificar la imagen&quot;)</span>
+<span class="nc" id="L965">                                val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)</span>
+<span class="nc" id="L966">                                try {</span>
+<span class="nc bnc" id="L967" title="All 4 branches missed.">                                    val result = withContext(Dispatchers.IO) {</span>
+<span class="nc" id="L968">                                        Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, 0)))</span>
+                                    }
+<span class="nc" id="L970">                                    ocrText = result.text</span>
+<span class="nc" id="L971">                                    notify(&quot;OCR terminado: revisa manualmente el texto detectado&quot;)</span>
+                                } finally {
+<span class="nc" id="L973">                                    recognizer.close()</span>
+                                }
+<span class="nc" id="L975">                            }</span>
+<span class="nc bnc" id="L976" title="All 2 branches missed.">                        }) { Text(stringResource(R.string.reconocer_texto_ocr)) }</span>
+                    }
+<span class="nc bnc" id="L978" title="All 2 branches missed.">                    if (ocrEvidenceId == e.id) {</span>
+<span class="nc" id="L979">                        TcTextField(</span>
+<span class="nc" id="L980">                            value = ocrText,</span>
+<span class="nc" id="L981">                            onValueChange = { ocrText = it },</span>
+<span class="nc" id="L982">                            label = stringResource(R.string.texto_ocr_revisar_manualmente),</span>
+<span class="nc" id="L983">                            modifier = Modifier.fillMaxWidth(),</span>
+<span class="nc" id="L984">                            minLines = 3,</span>
+                        )
+<span class="nc" id="L986">                        Text(stringResource(R.string.el_ocr_solo_propone_texto_no_modifica_el_monto_l),</span>
+<span class="nc" id="L987">                            style = TcType.Label01,</span>
+<span class="nc" id="L988">                            color = TcColor.TextSecondary)</span>
+                        // D12/ADR-012: sugerencias estructuradas editables;
+                        // nunca se aplican solas al movimiento.
+<span class="nc" id="L991">                        val parsed = remember(ocrText) {</span>
+<span class="nc" id="L992">                            com.tucambio.app.domain.service.OcrSuggestions.parse(ocrText)</span>
+                        }
+<span class="nc bnc" id="L994" title="All 2 branches missed.">                        if (!parsed.isEmpty) {</span>
+<span class="nc" id="L995">                            Text(stringResource(R.string.sugerencias_detectadas_editables_no_aplicadas),</span>
+<span class="nc" id="L996">                                style = TcType.Label01)</span>
+<span class="nc" id="L997">                            var sugAmount by remember(ocrText) {</span>
+<span class="nc bnc" id="L998" title="All 4 branches missed.">                                mutableStateOf(parsed.amount?.toPlainString() ?: &quot;&quot;)</span>
+                            }
+<span class="nc" id="L1000">                            var sugDate by remember(ocrText) {</span>
+<span class="nc bnc" id="L1001" title="All 2 branches missed.">                                mutableStateOf(parsed.dateIso ?: &quot;&quot;)</span>
+                            }
+<span class="nc" id="L1003">                            var sugRef by remember(ocrText) {</span>
+<span class="nc bnc" id="L1004" title="All 2 branches missed.">                                mutableStateOf(parsed.reference ?: &quot;&quot;)</span>
+                            }
+<span class="nc" id="L1006">                            var sugInst by remember(ocrText) {</span>
+<span class="nc bnc" id="L1007" title="All 2 branches missed.">                                mutableStateOf(parsed.institution ?: &quot;&quot;)</span>
+                            }
+<span class="nc" id="L1009">                            TcTextField(sugAmount, { sugAmount = it },</span>
+<span class="nc bnc" id="L1010" title="All 4 branches missed.">                                label = stringResource(R.string.monto_sugerido) + (parsed.currencyCode?.let { &quot; ($it)&quot; } ?: &quot;&quot;),</span>
+<span class="nc" id="L1011">                                modifier = Modifier.fillMaxWidth(), singleLine = true)</span>
+<span class="nc" id="L1012">                            TcTextField(sugDate, { sugDate = it },</span>
+<span class="nc" id="L1013">                                label = stringResource(R.string.fecha_sugerida_aaaa_mm_dd),</span>
+<span class="nc" id="L1014">                                modifier = Modifier.fillMaxWidth(), singleLine = true)</span>
+<span class="nc" id="L1015">                            TcTextField(sugRef, { sugRef = it },</span>
+<span class="nc" id="L1016">                                label = stringResource(R.string.referencia_sugerida),</span>
+<span class="nc" id="L1017">                                modifier = Modifier.fillMaxWidth(), singleLine = true)</span>
+<span class="nc" id="L1018">                            TcTextField(sugInst, { sugInst = it },</span>
+<span class="nc" id="L1019">                                label = stringResource(R.string.institucion_sugerida),</span>
+<span class="nc" id="L1020">                                modifier = Modifier.fillMaxWidth(), singleLine = true)</span>
+                        }
+                    }
+<span class="nc bnc" id="L1023" title="All 2 branches missed.">                    if (previewEvidenceId == e.id) {</span>
+<span class="nc" id="L1024">                        val bitmap = remember(evidenceFile, e.id) {</span>
+<span class="nc bnc" id="L1025" title="All 2 branches missed.">                            evidenceFile?.let { bytes -&gt; BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }</span>
+                        }
+<span class="nc bnc" id="L1027" title="All 4 branches missed.">                        bitmap?.let {</span>
+<span class="nc" id="L1028">                            Image(it.asImageBitmap(), contentDescription = stringResource(R.string.vista_previa_de_evidencia),</span>
+<span class="nc" id="L1029">                                modifier = Modifier.fillMaxWidth().heightIn(max = TcSpacing.Space13 + TcSpacing.Space12 + TcSpacing.Space10))</span>
+<span class="nc" id="L1030">                        } ?: Text(stringResource(R.string.archivo_almacenado_localmente_la_vista_previa_de),</span>
+<span class="nc" id="L1031">                            style = TcType.Label01)</span>
+                    }
+<span class="nc bnc" id="L1033" title="All 2 branches missed.">                    if (me.can(Capability.VERIFICAR)) {</span>
+<span class="nc" id="L1034">                        Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {</span>
+<span class="nc bnc" id="L1035" title="All 2 branches missed.">                            if (e.reviewStatus == EvidenceReviewStatus.PRESENTADA) {</span>
+<span class="nc" id="L1036">                                TcTextButton(onClick = {</span>
+<span class="nc bnc" id="L1037" title="All 5 branches missed.">                                    vm.run { evUC.review(me, e.id, EvidenceReviewStatus.EN_REVISION, null) }</span>
+<span class="nc bnc" id="L1038" title="All 2 branches missed.">                                }) { Text(stringResource(R.string.revisar)) }</span>
+                            }
+<span class="nc bnc" id="L1040" title="All 2 branches missed.">                            if (e.reviewStatus == EvidenceReviewStatus.EN_REVISION) {</span>
+<span class="nc" id="L1041">                                TcTextButton(onClick = {</span>
+<span class="nc bnc" id="L1042" title="All 5 branches missed.">                                    vm.run { evUC.review(me, e.id, EvidenceReviewStatus.VALIDA, null) }</span>
+<span class="nc bnc" id="L1043" title="All 2 branches missed.">                                }) { Text(stringResource(R.string.valida)) }</span>
+<span class="nc" id="L1044">                                TcTextButton(onClick = {</span>
+<span class="nc bnc" id="L1045" title="All 5 branches missed.">                                    vm.run { evUC.review(me, e.id, EvidenceReviewStatus.OBSERVADA, &quot;Observada en revisión&quot;) }</span>
+<span class="nc bnc" id="L1046" title="All 2 branches missed.">                                }) { Text(stringResource(R.string.observar)) }</span>
+                            }
+<span class="nc" id="L1048">                        }</span>
+                    }
+<span class="nc" id="L1050">                }</span>
+<span class="nc" id="L1051">            }</span>
+        }
+<span class="nc" id="L1053">    }</span>
+<span class="nc bnc" id="L1054" title="All 4 branches missed.">}</span>
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

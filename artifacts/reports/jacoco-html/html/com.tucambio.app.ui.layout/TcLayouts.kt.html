@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TcLayouts.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.ui.layout</a> &gt; <span class="el_source">TcLayouts.kt</span></div><h1>TcLayouts.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.ui.layout
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.unit.dp
+import com.tucambio.app.ui.theme.TcColor
+import com.tucambio.app.ui.theme.TcGrid
+import com.tucambio.app.ui.theme.TcScreenMargin
+import com.tucambio.app.ui.theme.TcSpacing
+import com.tucambio.app.ui.theme.TcType
+
+/** Common page shell: responsive margins, max content width and predictable rhythm. */
+@Composable
+<span class="nc" id="L31">fun TcPage(</span>
+<span class="nc bnc" id="L32" title="All 2 branches missed.">    modifier: Modifier = Modifier,</span>
+    content: @Composable ColumnScope.() -&gt; Unit,
+<span class="nc bnc" id="L34" title="All 16 branches missed.">) {</span>
+<span class="nc" id="L35">    Column(</span>
+<span class="nc" id="L36">        modifier = modifier</span>
+<span class="nc" id="L37">            .fillMaxWidth()</span>
+<span class="nc" id="L38">            .padding(horizontal = TcScreenMargin())</span>
+<span class="nc" id="L39">            .widthIn(max = TcGrid.MaxContentWidth),</span>
+<span class="nc" id="L40">        verticalArrangement = Arrangement.spacedBy(TcSpacing.Space07),</span>
+        content = content,
+    )
+<span class="nc bnc" id="L43" title="All 2 branches missed.">}</span>
+
+@Composable
+<span class="nc" id="L46">fun TcPageHeader(</span>
+    title: String,
+<span class="nc bnc" id="L48" title="All 2 branches missed.">    modifier: Modifier = Modifier,</span>
+<span class="nc bnc" id="L49" title="All 4 branches missed.">    description: String? = null,</span>
+<span class="nc bnc" id="L50" title="All 2 branches missed.">    actions: @Composable RowScope.() -&gt; Unit = {},</span>
+<span class="nc bnc" id="L51" title="All 28 branches missed.">) {</span>
+<span class="nc bnc" id="L52" title="All 2 branches missed.">    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {</span>
+<span class="nc bnc" id="L53" title="All 2 branches missed.">        val compact = maxWidth &lt; TcGrid.Medium</span>
+<span class="nc" id="L54">        Column(Modifier.fillMaxWidth()) {</span>
+<span class="nc bnc" id="L55" title="All 2 branches missed.">            if (compact) {</span>
+<span class="nc" id="L56">                Column(Modifier.fillMaxWidth()) {</span>
+<span class="nc" id="L57">                    Text(title, style = TcType.Heading04, color = TcColor.TextPrimary)</span>
+<span class="nc bnc" id="L58" title="All 2 branches missed.">                    description?.let {</span>
+<span class="nc" id="L59">                        Text(it, Modifier.padding(top = TcSpacing.Space02), style = TcType.Body01, color = TcColor.TextSecondary)</span>
+<span class="nc" id="L60">                    }</span>
+<span class="nc" id="L61">                }</span>
+<span class="nc" id="L62">                Row(</span>
+<span class="nc" id="L63">                    Modifier.fillMaxWidth().padding(top = TcSpacing.Space05),</span>
+<span class="nc" id="L64">                    horizontalArrangement = Arrangement.End,</span>
+<span class="nc" id="L65">                    verticalAlignment = Alignment.CenterVertically,</span>
+<span class="nc" id="L66">                    content = actions,</span>
+                )
+            } else {
+<span class="nc" id="L69">                Row(</span>
+<span class="nc" id="L70">                    Modifier.fillMaxWidth(),</span>
+<span class="nc" id="L71">                    verticalAlignment = Alignment.Top,</span>
+<span class="nc" id="L72">                    horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space05),</span>
+                ) {
+<span class="nc" id="L74">                    Column(Modifier.weight(1f)) {</span>
+<span class="nc" id="L75">                        Text(title, style = TcType.Heading04, color = TcColor.TextPrimary)</span>
+<span class="nc bnc" id="L76" title="All 2 branches missed.">                        description?.let {</span>
+<span class="nc" id="L77">                            Text(it, Modifier.padding(top = TcSpacing.Space02), style = TcType.Body01, color = TcColor.TextSecondary)</span>
+<span class="nc" id="L78">                        }</span>
+<span class="nc" id="L79">                    }</span>
+<span class="nc" id="L80">                    Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03), content = actions)</span>
+<span class="nc" id="L81">                }</span>
+            }
+<span class="nc" id="L83">            HorizontalDivider(Modifier.padding(top = TcSpacing.Space05), color = TcColor.BorderSubtle)</span>
+<span class="nc" id="L84">        }</span>
+<span class="nc" id="L85">    }</span>
+<span class="nc bnc" id="L86" title="All 2 branches missed.">}</span>
+
+@Composable
+<span class="nc" id="L89">fun TcSection(</span>
+<span class="nc bnc" id="L90" title="All 2 branches missed.">    title: String? = null,</span>
+<span class="nc bnc" id="L91" title="All 2 branches missed.">    modifier: Modifier = Modifier,</span>
+    content: @Composable ColumnScope.() -&gt; Unit,
+<span class="nc bnc" id="L93" title="All 22 branches missed.">) {</span>
+<span class="nc" id="L94">    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05)) {</span>
+<span class="nc bnc" id="L95" title="All 2 branches missed.">        if (title != null) Text(title, style = TcType.HeadingCompact02, color = TcColor.TextPrimary)</span>
+<span class="nc" id="L96">        content()</span>
+<span class="nc" id="L97">    }</span>
+<span class="nc bnc" id="L98" title="All 2 branches missed.">}</span>
+
+@Composable
+<span class="nc" id="L101">fun TcStack(</span>
+<span class="nc bnc" id="L102" title="All 2 branches missed.">    modifier: Modifier = Modifier,</span>
+<span class="nc bnc" id="L103" title="All 2 branches missed.">    spacing: androidx.compose.ui.unit.Dp = TcSpacing.Space05,</span>
+    content: @Composable ColumnScope.() -&gt; Unit,
+<span class="nc bnc" id="L105" title="All 24 branches missed.">) = Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing), content = content)</span>
+
+@Composable
+<span class="nc bnc" id="L108" title="All 4 branches missed.">fun TcInline(</span>
+<span class="nc bnc" id="L109" title="All 2 branches missed.">    modifier: Modifier = Modifier,</span>
+<span class="nc bnc" id="L110" title="All 2 branches missed.">    spacing: androidx.compose.ui.unit.Dp = TcSpacing.Space03,</span>
+<span class="nc bnc" id="L111" title="All 2 branches missed.">    verticalAlignment: Alignment.Vertical = Alignment.CenterVertically,</span>
+<span class="nc" id="L112">    horizontalArrangement: Arrangement.Horizontal = Arrangement.spacedBy(spacing),</span>
+    content: @Composable RowScope.() -&gt; Unit,
+<span class="nc bnc" id="L114" title="All 40 branches missed.">) = Row(modifier.fillMaxWidth(), horizontalArrangement = horizontalArrangement, verticalAlignment = verticalAlignment, content = content)</span>
+
+@Composable
+<span class="nc" id="L117">fun TcContentRegion(</span>
+<span class="nc bnc" id="L118" title="All 2 branches missed.">    modifier: Modifier = Modifier,</span>
+    content: @Composable () -&gt; Unit,
+<span class="nc bnc" id="L120" title="All 18 branches missed.">) = Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.TopStart, content = { content() })</span>
+
+/** Use for icon-only actions whose visible icon is not enough to describe intent. */
+<span class="nc" id="L123">fun Modifier.tcIconActionSemantics(label: String): Modifier = semantics {</span>
+<span class="nc" id="L124">    role = Role.Button</span>
+<span class="nc" id="L125">    contentDescription = label</span>
+<span class="nc" id="L126">}</span>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

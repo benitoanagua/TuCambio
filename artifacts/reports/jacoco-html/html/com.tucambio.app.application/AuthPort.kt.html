@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuthPort.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.application</a> &gt; <span class="el_source">AuthPort.kt</span></div><h1>AuthPort.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.application
+
+import com.tucambio.app.domain.repository.ProfileRepository
+
+<span class="pc" id="L5">data class RemoteAuthIdentity(val userId: String, val email: String?)</span>
+
+interface SupabaseAuthProvider {
+    val configured: Boolean
+    suspend fun signIn(email: String, password: String): RemoteAuthIdentity
+    suspend fun refreshSession(): RemoteAuthIdentity?
+    suspend fun currentIdentity(): RemoteAuthIdentity?
+    /** Access token de la sesión actual para llamadas API/RPC; null si no hay sesión. */
+    suspend fun accessToken(): String?
+    suspend fun signOut()
+}
+
+interface AuthPort {
+    val remoteAuthAvailable: Boolean
+    suspend fun authenticateOffline(profileId: String, pin: String?): Boolean
+    suspend fun signInRemote(email: String, password: String): RemoteAuthIdentity
+    suspend fun refreshRemoteSession(): RemoteAuthIdentity?
+    suspend fun currentRemoteIdentity(): RemoteAuthIdentity?
+    suspend fun linkRemoteIdentity(profileId: String, remoteUserId: String)
+    suspend fun remoteIdentityFor(profileId: String): String?
+    /** Access token Supabase de la sesión remota actual; null si no hay sesión. */
+    suspend fun currentAccessToken(): String?
+    suspend fun signOutRemote()
+}
+
+<span class="fc" id="L30">class OfflineFirstAuthPort(</span>
+<span class="fc" id="L31">    private val profiles: ProfileRepository,</span>
+<span class="fc" id="L32">    private val remote: SupabaseAuthProvider?,</span>
+) : AuthPort {
+<span class="pc bpc" id="L34" title="1 of 4 branches missed.">    override val remoteAuthAvailable: Boolean get() = remote?.configured == true</span>
+    override suspend fun authenticateOffline(profileId: String, pin: String?) =
+<span class="fc" id="L36">        profiles.authenticate(profileId, pin)</span>
+
+    override suspend fun signInRemote(email: String, password: String): RemoteAuthIdentity {
+<span class="fc bfc" id="L39" title="All 2 branches covered.">        require(remoteAuthAvailable) { &quot;Supabase Auth no está configurado&quot; }</span>
+<span class="pc bpc" id="L40" title="5 of 10 branches missed.">        require(email.isNotBlank() &amp;&amp; password.isNotBlank()) { &quot;Email y contraseña son obligatorios&quot; }</span>
+<span class="pc bpc" id="L41" title="1 of 2 branches missed.">        return requireNotNull(remote).signIn(email.trim(), password)</span>
+    }
+
+    override suspend fun refreshRemoteSession(): RemoteAuthIdentity? =
+<span class="nc bnc" id="L45" title="All 4 branches missed.">        if (remoteAuthAvailable) remote?.refreshSession() else null</span>
+    override suspend fun currentRemoteIdentity(): RemoteAuthIdentity? =
+<span class="pc bpc" id="L47" title="2 of 4 branches missed.">        if (remoteAuthAvailable) remote?.currentIdentity() else null</span>
+
+    override suspend fun linkRemoteIdentity(profileId: String, remoteUserId: String) {
+<span class="pc bpc" id="L50" title="1 of 2 branches missed.">        val current = currentRemoteIdentity() ?: error(&quot;Primero inicia sesión en Supabase&quot;)</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">        require(current.userId == remoteUserId) { &quot;La identidad remota no coincide con la sesión autenticada&quot; }</span>
+<span class="fc" id="L52">        profiles.linkRemoteIdentity(profileId, remoteUserId)</span>
+<span class="fc" id="L53">    }</span>
+
+<span class="nc" id="L55">    override suspend fun remoteIdentityFor(profileId: String) = profiles.remoteIdentityFor(profileId)</span>
+    override suspend fun currentAccessToken(): String? =
+<span class="nc bnc" id="L57" title="All 4 branches missed.">        if (remoteAuthAvailable) remote?.accessToken() else null</span>
+<span class="nc bnc" id="L58" title="All 4 branches missed.">    override suspend fun signOutRemote() { if (remoteAuthAvailable) remote?.signOut() }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

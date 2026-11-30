@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TcGrid.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.ui.theme</a> &gt; <span class="el_source">TcGrid.kt</span></div><h1>TcGrid.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.ui.theme
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/**
+ * Responsive layout primitives based on the project's existing screen model.
+ * Values follow the 2x grid rhythm: 8dp mini-unit, fixed 16dp padding and
+ * breakpoint-aware margins. Domain screens should consume these tokens instead
+ * of inventing per-screen breakpoints.
+ */
+object TcGrid {
+<span class="pc" id="L15">    val Small = 320.dp</span>
+<span class="fc" id="L16">    val Medium = 672.dp</span>
+<span class="pc" id="L17">    val Large = 1056.dp</span>
+<span class="pc" id="L18">    val XLarge = 1312.dp</span>
+<span class="pc" id="L19">    val Max = 1584.dp</span>
+
+    // 2x grid: 8dp mini-unit, with compact/medium/expanded margins.
+<span class="fc" id="L22">    val MiniUnit = 8.dp</span>
+<span class="pc" id="L23">    val Padding = 16.dp</span>
+<span class="pc" id="L24">    val GutterWide = 32.dp</span>
+<span class="pc" id="L25">    val GutterNarrow = 16.dp</span>
+<span class="pc" id="L26">    val MaxContentWidth = 1584.dp</span>
+<span class="pc" id="L27">    val ContentMax = 1056.dp</span>
+    /** Maximum width shared by application dialogs/modals on larger screens. */
+<span class="fc" id="L29">    val ModalMaxWidth = 640.dp</span>
+<span class="pc" id="L30">    val RailWidth = 320.dp</span>
+<span class="pc" id="L31">    val ControlGap = 8.dp</span>
+
+<span class="pc" id="L33">    val ColumnsSmall = 4</span>
+<span class="pc" id="L34">    val ColumnsMedium = 8</span>
+<span class="pc" id="L35">    val ColumnsLarge = 16</span>
+<span class="pc" id="L36">    val ColumnsXLarge = 16</span>
+<span class="pc" id="L37">    val ColumnsMax = 16</span>
+}
+
+@Composable
+<span class="nc bnc" id="L41" title="All 2 branches missed.">fun TcGridMargin(): Dp {</span>
+<span class="nc" id="L42">    val width = LocalConfiguration.current.screenWidthDp.dp</span>
+<span class="nc bnc" id="L43" title="All 2 branches missed.">    return when {</span>
+<span class="nc bnc" id="L44" title="All 2 branches missed.">        width &gt;= TcGrid.Max -&gt; 24.dp</span>
+<span class="nc bnc" id="L45" title="All 2 branches missed.">        width &gt;= TcGrid.Medium -&gt; 16.dp</span>
+<span class="nc" id="L46">        else -&gt; 0.dp</span>
+    }
+}
+
+@Composable
+<span class="nc bnc" id="L51" title="All 2 branches missed.">fun TcGridColumns(): Int {</span>
+<span class="nc" id="L52">    val width = LocalConfiguration.current.screenWidthDp.dp</span>
+<span class="nc bnc" id="L53" title="All 2 branches missed.">    return when {</span>
+<span class="nc bnc" id="L54" title="All 2 branches missed.">        width &gt;= TcGrid.Large -&gt; TcGrid.ColumnsLarge</span>
+<span class="nc bnc" id="L55" title="All 2 branches missed.">        width &gt;= TcGrid.Medium -&gt; TcGrid.ColumnsMedium</span>
+<span class="nc" id="L56">        else -&gt; TcGrid.ColumnsSmall</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

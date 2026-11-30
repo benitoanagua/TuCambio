@@ -29,14 +29,14 @@ import com.tucambio.app.domain.repository.*
 import com.tucambio.app.domain.service.PaymentVerifierFactory
 
 /** Contenedor de dependencias manual (sin Hilt): offline-first, una sola fuente. */
-class AppContainer(context: Context) {
+class AppContainer(context: Context, databaseName: String = "tucambio.db") {
 
     val appContext: Context = context.applicationContext
 
     val database: TuCambioDatabase = Room.databaseBuilder(
         context.applicationContext,
         TuCambioDatabase::class.java,
-        "tucambio.db",
+        databaseName,
     ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
         .addCallback(AUDIT_IMMUTABILITY_CALLBACK)
         .build()

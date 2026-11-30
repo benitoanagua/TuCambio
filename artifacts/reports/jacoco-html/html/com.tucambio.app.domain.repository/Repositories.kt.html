@@ -1,0 +1,291 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Repositories.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.domain.repository</a> &gt; <span class="el_source">Repositories.kt</span></div><h1>Repositories.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.domain.repository
+
+import com.tucambio.app.domain.model.*
+import kotlinx.coroutines.flow.Flow
+
+/** Catálogo de monedas, pares y su configuración. */
+interface CatalogRepository {
+    fun observeCurrencies(): Flow&lt;List&lt;Currency&gt;&gt;
+    suspend fun currencies(): List&lt;Currency&gt;
+    suspend fun currency(code: String): Currency?
+    suspend fun upsertCurrency(currency: Currency)
+    suspend fun setCurrencyEnabled(code: String, enabled: Boolean)
+
+    fun observePairs(): Flow&lt;List&lt;CurrencyPair&gt;&gt;
+    suspend fun pairs(): List&lt;CurrencyPair&gt;
+    suspend fun pair(id: String): CurrencyPair?
+    suspend fun pairByCurrencies(first: String, second: String): CurrencyPair?
+    suspend fun upsertPair(pair: CurrencyPair)
+    suspend fun setPairEnabled(id: String, enabled: Boolean)
+
+    fun observePairConfigurations(): Flow&lt;List&lt;PairConfiguration&gt;&gt;
+    suspend fun pairConfigurations(): List&lt;PairConfiguration&gt;
+    suspend fun pairConfiguration(pairId: String): PairConfiguration?
+    suspend fun upsertPairConfiguration(config: PairConfiguration)
+
+    fun observeSettings(): Flow&lt;AppSettings&gt;
+    suspend fun settings(): AppSettings
+    suspend fun updateSettings(transform: (AppSettings) -&gt; AppSettings)
+}
+
+/** Tasas históricas inmutables. */
+interface RateRepository {
+    fun observeRates(pairId: String): Flow&lt;List&lt;ExchangeRate&gt;&gt;
+    suspend fun ratesForPair(pairId: String): List&lt;ExchangeRate&gt;
+    suspend fun rateAt(pairId: String, instant: Long): ExchangeRate?
+    /**
+     * Publica una tasa nueva. Si [closeOpenWindows] es true cierra las
+     * ventanas abiertas del par en `validFrom` (tasa vigente nueva);
+     * si es false inserta una ventana acotada sin tocar las abiertas.
+     * Atómico.
+     */
+<span class="nc" id="L42">    suspend fun publishRate(rate: ExchangeRate, closeOpenWindows: Boolean = true)</span>
+}
+
+/** Operaciones. */
+interface OperationRepository {
+    fun observeOperations(): Flow&lt;List&lt;Operation&gt;&gt;
+    fun observeOperation(id: String): Flow&lt;Operation?&gt;
+    suspend fun operations(): List&lt;Operation&gt;
+    suspend fun operation(id: String): Operation?
+    suspend fun upsertOperation(operation: Operation)
+    /** Operaciones que ya aplicaron esta tasa (la ventana no puede cerrarse). */
+    suspend fun operationsUsingRate(rateId: String): List&lt;Operation&gt;
+    suspend fun operationsByStatus(statuses: Set&lt;OperationStatus&gt;): List&lt;Operation&gt;
+    suspend fun operationsForOwner(ownerId: String): List&lt;Operation&gt;
+    suspend fun findByIdempotencyKey(key: String): Operation?
+    /** Conteo de operaciones con idempotency key (operaciones usan id propio UUID). */
+    suspend fun countOperations(): Long
+}
+
+/** Movimientos (libro de hechos externos + ajustes). */
+interface MovementRepository {
+    fun observeMovements(): Flow&lt;List&lt;Movement&gt;&gt;
+    fun observeUnassociatedMovements(): Flow&lt;List&lt;Movement&gt;&gt;
+    fun observeMovement(id: String): Flow&lt;Movement?&gt;
+    suspend fun movements(): List&lt;Movement&gt;
+    suspend fun movement(id: String): Movement?
+    suspend fun movementsForOperation(operationId: String): List&lt;Movement&gt;
+    suspend fun unassociatedMovements(): List&lt;Movement&gt;
+    suspend fun upsertMovement(movement: Movement)
+    /** Saldos por moneda: suma de INGRESO - EGRESO de movimientos CONFIRMADOS. */
+    suspend fun balancesByCurrency(): Map&lt;String, java.math.BigDecimal&gt;
+    suspend fun findByIdempotencyKey(key: String): Movement?
+}
+
+/** Evidencias documentales. */
+interface EvidenceRepository {
+    fun observeEvidences(): Flow&lt;List&lt;Evidence&gt;&gt;
+    fun observeEvidence(id: String): Flow&lt;Evidence?&gt;
+    suspend fun evidences(): List&lt;Evidence&gt;
+    suspend fun evidence(id: String): Evidence?
+    suspend fun evidencesForOperation(operationId: String): List&lt;Evidence&gt;
+    suspend fun evidencesForMovement(movementId: String): List&lt;Evidence&gt;
+    suspend fun upsertEvidence(evidence: Evidence)
+    suspend fun findBySha256(sha256: String): List&lt;Evidence&gt;
+    suspend fun confirmedMovementIdsUsingSha256(sha256: String): Set&lt;String&gt;
+}
+
+/** Canales/destinos de pago. */
+interface DestinationRepository {
+    fun observeDestinations(): Flow&lt;List&lt;Destination&gt;&gt;
+    suspend fun destinations(): List&lt;Destination&gt;
+    suspend fun destination(id: String): Destination?
+    suspend fun upsertDestination(destination: Destination)
+    suspend fun usableDestinationsFor(currencyCode: String, instant: Long): List&lt;Destination&gt;
+}
+
+/** Incidencias. */
+interface IncidenceRepository {
+    fun observeIncidences(): Flow&lt;List&lt;Incidence&gt;&gt;
+    suspend fun incidences(): List&lt;Incidence&gt;
+    suspend fun openIncidencesFor(entityType: String, entityId: String): List&lt;Incidence&gt;
+    suspend fun upsertIncidence(incidence: Incidence)
+}
+
+/** Lotes y payouts de liquidación. */
+interface SettlementRepository {
+    fun observeBatches(): Flow&lt;List&lt;SettlementBatch&gt;&gt;
+    suspend fun batches(): List&lt;SettlementBatch&gt;
+    suspend fun batch(id: String): SettlementBatch?
+    suspend fun upsertBatch(batch: SettlementBatch)
+    suspend fun itemsForBatch(batchId: String): List&lt;SettlementBatchItem&gt;
+    suspend fun upsertItem(item: SettlementBatchItem)
+    suspend fun findItemByIdempotencyKey(key: String): SettlementBatchItem?
+    suspend fun payoutsForOperation(operationId: String): List&lt;PayoutRecord&gt;
+    suspend fun findPayoutByIdempotencyKey(key: String): PayoutRecord?
+    suspend fun upsertPayout(payout: PayoutRecord)
+    suspend fun payouts(): List&lt;PayoutRecord&gt;
+}
+
+/** Auditoría append-only. */
+interface AuditRepository {
+    suspend fun append(event: AuditEvent)
+    fun observeEvents(entityType: String, entityId: String): Flow&lt;List&lt;AuditEvent&gt;&gt;
+    suspend fun eventsFor(entityType: String, entityId: String): List&lt;AuditEvent&gt;
+    /** true si el actor tiene eventos de auditoría (historial irreversible). */
+    suspend fun hasActorHistory(actorId: String): Boolean
+}
+
+/** Notificaciones locales. */
+interface NotificationRepository {
+    fun observeNotifications(): Flow&lt;List&lt;NotificationEntry&gt;&gt;
+    suspend fun notifications(): List&lt;NotificationEntry&gt;
+    suspend fun upsert(notification: NotificationEntry)
+    suspend fun markRead(id: String)
+    suspend fun markAllRead()
+}
+
+/** Cierres de caja. */
+interface CajaRepository {
+    fun observeClosings(): Flow&lt;List&lt;CajaClosing&gt;&gt;
+    suspend fun closings(): List&lt;CajaClosing&gt;
+    suspend fun upsertClosing(closing: CajaClosing)
+}
+
+/** Notas del hilo de una operación. Append-only: solo inserción. */
+interface OperationNoteRepository {
+    fun observeNotesForOperation(operationId: String): Flow&lt;List&lt;OperationNote&gt;&gt;
+    suspend fun notesForOperation(operationId: String): List&lt;OperationNote&gt;
+    suspend fun addNote(note: OperationNote)
+}
+
+/** Almacenamiento local de archivos de evidencia (privado, offline). */
+interface EvidenceFileStore {
+    /** Persiste bytes y devuelve la ruta relativa de almacenamiento. */
+    suspend fun save(fileName: String, bytes: ByteArray): String
+    suspend fun read(storagePath: String): ByteArray
+    suspend fun delete(storagePath: String)
+    /**
+     * G-EVI-03: nombres de archivos almacenados que no están referenciados
+     * por ninguna evidencia y cuya última modificación es anterior a
+     * `olderThanMs`. Solo se reportan huérfanos antiguos para no borrar un
+     * archivo recién guardado antes de su registro en Room.
+     */
+    suspend fun orphanedFiles(referenced: Set&lt;String&gt;, olderThanMs: Long): List&lt;String&gt;
+}
+
+/** Perfiles de usuario locales persistidos (identidad local, PR-21). */
+interface ProfileRepository {
+    fun observeSelectedProfileId(): Flow&lt;String?&gt;
+    suspend fun selectedProfileId(): String?
+    suspend fun selectProfile(id: String?)
+    fun observeProfiles(): Flow&lt;List&lt;UserProfile&gt;&gt;
+    suspend fun profiles(): List&lt;UserProfile&gt;
+    suspend fun profile(id: String): UserProfile?
+    suspend fun upsertProfile(profile: UserProfile)
+    suspend fun deleteProfile(id: String)
+    /** PIN local: perfil activo + PIN configurado y coincidente. */
+    suspend fun authenticate(profileId: String, pin: String?): Boolean
+    /** Vínculo explícito de identidad Auth; no concede permisos de tenant. */
+    suspend fun linkRemoteIdentity(profileId: String, remoteUserId: String)
+    suspend fun remoteIdentityFor(profileId: String): String?
+    fun observeRemoteIdentity(profileId: String): Flow&lt;String?&gt;
+    /** Desvincula la identidad remota del perfil (no borra la sesión remota). */
+    suspend fun unlinkRemoteIdentity(profileId: String)
+}
+
+/**
+ * Organizaciones remotas (tenants) y membresías cacheadas localmente (D02).
+ * La caché es una copia de lectura: la autoridad es siempre el servidor.
+ * La selección de organización activa es preferencia local, no permiso.
+ */
+interface OrganizationRepository {
+    fun observeOrganizations(): Flow&lt;List&lt;Organization&gt;&gt;
+    suspend fun organizations(): List&lt;Organization&gt;
+    suspend fun organization(id: String): Organization?
+    suspend fun upsertOrganization(organization: Organization)
+
+    fun observeMemberships(remoteUserId: String): Flow&lt;List&lt;OrganizationMembership&gt;&gt;
+    suspend fun membershipsFor(remoteUserId: String): List&lt;OrganizationMembership&gt;
+    suspend fun membership(organizationId: String, remoteUserId: String): OrganizationMembership?
+    suspend fun upsertMembership(membership: OrganizationMembership)
+    suspend fun deleteMembership(id: String)
+
+    /** Organización activa seleccionada por perfil (preferencia local). */
+    fun observeActiveOrganizationId(profileId: String): Flow&lt;String?&gt;
+    suspend fun activeOrganizationId(profileId: String): String?
+    suspend fun selectActiveOrganization(profileId: String, organizationId: String?)
+
+    /**
+     * Configuración local por organización (ADR-013): horas de expiración de
+     * operaciones. null = hereda el defecto global de AppSettings (24 h).
+     * No es caché remota: la sincronización de membresías no la toca.
+     */
+    suspend fun operationTtlHours(organizationId: String): Long?
+    suspend fun setOperationTtlHours(organizationId: String, hours: Long?)
+}
+
+/** Contrapartes comerciales: sucursales, casas y socios (ADR-007). */
+interface CounterpartyRepository {
+    fun observeCounterparties(): Flow&lt;List&lt;Counterparty&gt;&gt;
+    suspend fun counterparties(): List&lt;Counterparty&gt;
+    suspend fun counterparty(id: String): Counterparty?
+    suspend fun upsertCounterparty(counterparty: Counterparty)
+}
+
+/**
+ * Outbox durable de comandos (PR-31/ADR-004): encolado en la misma
+ * transacción que el cambio local; el dispatcher los envía al backend.
+ */
+interface OutboxRepository {
+    /** Entradas evaluables por el dispatcher: PENDING y BLOCKED, por createdAt. */
+    suspend fun pending(): List&lt;OutboxEntry&gt;
+    suspend fun pendingForOrganization(organizationId: String): List&lt;OutboxEntry&gt;
+    fun observeAll(): Flow&lt;List&lt;OutboxEntry&gt;&gt;
+    suspend fun all(): List&lt;OutboxEntry&gt;
+    suspend fun byId(id: String): OutboxEntry?
+    suspend fun findByIdempotencyKey(key: String): OutboxEntry?
+    /** Entradas que declaran `idempotencyKey` como dependencia (ADR-017). */
+    suspend fun entriesDependingOn(idempotencyKey: String): List&lt;OutboxEntry&gt;
+    /** Id remoto confirmado por el servidor para (entityType, localId, org); null si no existe. */
+    suspend fun remoteId(entityType: String, localId: String, organizationId: String): String?
+    /** Id local registrado para (entityType, remoteId, org); null si no existe (ADR-026 pull). */
+    suspend fun localIdForRemote(entityType: String, remoteId: String, organizationId: String): String?
+    /** Persiste un mapeo local→remoto (usado por el pull, ADR-026). */
+    suspend fun recordRemoteMapping(mapping: RemoteIdMapping)
+    /**
+     * Encola un comando. Si la clave ya existe con distinto payload/tipo,
+     * lanza IllegalArgumentException (nunca sobrescribe ni duplica).
+     */
+    suspend fun enqueue(entry: OutboxEntry): OutboxEntry
+    /**
+     * Marca SENT y, si el comando materializó un recurso y el servidor
+     * devolvió `resourceId`, persiste el mapeo local→remoto en la misma
+     * transacción (ADR-017). `remoteMapping` nulo = solo cambia el estado.
+     */
+<span class="nc" id="L257">    suspend fun markSent(id: String, remoteMapping: RemoteIdMapping? = null)</span>
+    suspend fun markRetry(id: String, attempts: Int, lastError: String?)
+    suspend fun markFailed(id: String, lastError: String?)
+    /** Dependencia aún no satisfecha: no se reintenta como fallo, se reevalúa. */
+    suspend fun markBlocked(id: String, lastError: String?)
+    /** Descarte manual auditado: conserva la entrada y el cambio local. */
+    suspend fun markDiscarded(id: String, reason: String)
+    /** ADR-021: descarte en cascada con la clave del padre que la originó. */
+    suspend fun markDiscardedCascade(id: String, reason: String, cascadeOfKey: String)
+    /** ADR-021: restaura una entrada DISCARDED a PENDING con attempts=0. */
+    suspend fun restoreDiscarded(id: String)
+    /** ADR-020: adopta entradas sin organización del perfil verificado (o legadas sin actor). Devuelve el conteo. */
+    suspend fun adoptUnassigned(actorProfileId: String, organizationId: String): Int
+    /**
+     * ADR-022: reemplaza el payload solo si la entrada nunca llegó al
+     * servidor (PENDING/BLOCKED/FAILED con attempts == 0; FAILED vuelve a
+     * PENDING). La clave de idempotencia no cambia.
+     */
+    suspend fun editPayloadIfUnsent(idempotencyKey: String, newPayloadJson: String): PayloadEditResult
+    /** Reintento manual: vuelve a PENDING con attempts=0. */
+    suspend fun retry(id: String)
+    /** Devuelve a PENDING los hijos BLOCKED que dependen de la clave dada. */
+    suspend fun unblockDependents(idempotencyKey: String)
+}
+
+/** Resultado de intentar reemplazar el payload de una entrada del outbox (ADR-022). */
+enum class PayloadEditResult {
+    /** Payload reemplazado (o FAILED devuelto a PENDING). */
+<span class="nc" id="L285">    REPLACED,</span>
+    /** No existe entrada con esa clave: la edición local procede sin tocar el outbox. */
+<span class="nc" id="L287">    NOT_FOUND,</span>
+    /** SENT o attempts &gt; 0: el servidor pudo haber recibido el comando. */
+<span class="nc" id="L289">    LOCKED,</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

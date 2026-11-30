@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UserUseCases.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.application</a> &gt; <span class="el_source">UserUseCases.kt</span></div><h1>UserUseCases.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.application
+
+import com.tucambio.app.domain.model.*
+import com.tucambio.app.domain.repository.*
+import com.tucambio.app.domain.service.PinHash
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Gestión de perfiles de usuario locales (G-IDP-02/PR-21):
+ * alta/edición/desactivación y PIN. La eliminación física solo se permite
+ * cuando el perfil no tiene historial de auditoría (la bitácora es
+ * append-only, por eso el borrado queda casi siempre bloqueado).
+ */
+<span class="nc" id="L14">class UserUseCases(</span>
+<span class="nc" id="L15">    private val profiles: ProfileRepository,</span>
+<span class="nc" id="L16">    private val audit: AuditRepository,</span>
+) {
+
+<span class="nc" id="L19">    fun observeProfiles(): Flow&lt;List&lt;UserProfile&gt;&gt; = profiles.observeProfiles()</span>
+<span class="nc" id="L20">    suspend fun users() = profiles.profiles()</span>
+<span class="nc" id="L21">    suspend fun user(id: String) = profiles.profile(id)</span>
+
+    suspend fun createProfile(
+        actor: UserProfile,
+        displayName: String,
+        role: Role,
+        pin: String,
+    ): UserProfile {
+<span class="nc" id="L29">        actor.require(Capability.ADMINISTRAR)</span>
+<span class="nc bnc" id="L30" title="All 4 branches missed.">        require(displayName.isNotBlank()) { &quot;El nombre es obligatorio&quot; }</span>
+<span class="nc bnc" id="L31" title="All 4 branches missed.">        require(pin.length &gt;= 4) { &quot;El PIN debe tener al menos 4 dígitos&quot; }</span>
+<span class="nc" id="L32">        val now = System.currentTimeMillis()</span>
+<span class="nc" id="L33">        val profile = UserProfile(</span>
+<span class="nc" id="L34">            id = Ids.newId(&quot;usr&quot;),</span>
+<span class="nc" id="L35">            displayName = displayName.trim(),</span>
+<span class="nc" id="L36">            role = role,</span>
+<span class="nc" id="L37">            active = true,</span>
+<span class="nc" id="L38">            pinHash = PinHash.hash(pin),</span>
+<span class="nc" id="L39">            createdAt = now,</span>
+<span class="nc" id="L40">            updatedAt = now,</span>
+        )
+<span class="nc" id="L42">        profiles.upsertProfile(profile)</span>
+<span class="nc" id="L43">        audit.audit(&quot;UserProfile&quot;, profile.id, &quot;PROFILE_CREATED&quot;, actor,</span>
+<span class="nc" id="L44">            &quot;role=${role.name}&quot;)</span>
+<span class="nc" id="L45">        return profile</span>
+    }
+
+    suspend fun updateProfile(
+        actor: UserProfile,
+        profileId: String,
+        displayName: String,
+        role: Role,
+    ): UserProfile {
+<span class="nc" id="L54">        actor.require(Capability.ADMINISTRAR)</span>
+<span class="nc bnc" id="L55" title="All 2 branches missed.">        val current = profiles.profile(profileId) ?: error(&quot;Perfil inexistente&quot;)</span>
+<span class="nc bnc" id="L56" title="All 4 branches missed.">        require(displayName.isNotBlank()) { &quot;El nombre es obligatorio&quot; }</span>
+<span class="nc" id="L57">        val updated = current.copy(</span>
+<span class="nc" id="L58">            displayName = displayName.trim(), role = role, updatedAt = System.currentTimeMillis(),</span>
+        )
+<span class="nc" id="L60">        profiles.upsertProfile(updated)</span>
+<span class="nc" id="L61">        audit.audit(&quot;UserProfile&quot;, profileId, &quot;PROFILE_UPDATED&quot;, actor,</span>
+<span class="nc" id="L62">            &quot;role=${role.name}&quot;)</span>
+<span class="nc" id="L63">        return updated</span>
+    }
+
+<span class="nc" id="L66">    suspend fun setActive(actor: UserProfile, profileId: String, active: Boolean): UserProfile {</span>
+<span class="nc" id="L67">        actor.require(Capability.ADMINISTRAR)</span>
+<span class="nc bnc" id="L68" title="All 6 branches missed.">        require(profileId != actor.id || active) {</span>
+<span class="nc" id="L69">            &quot;No puedes desactivar tu propio perfil&quot;</span>
+        }
+<span class="nc bnc" id="L71" title="All 2 branches missed.">        val current = profiles.profile(profileId) ?: error(&quot;Perfil inexistente&quot;)</span>
+<span class="nc bnc" id="L72" title="All 4 branches missed.">        if (!active &amp;&amp; current.role == Role.ADMIN) {</span>
+<span class="nc bnc" id="L73" title="All 4 branches missed.">            val admins = profiles.profiles().count { it.role == Role.ADMIN &amp;&amp; it.active }</span>
+<span class="nc bnc" id="L74" title="All 4 branches missed.">            require(admins &gt; 1) { &quot;Debe quedar al menos un administrador activo&quot; }</span>
+        }
+<span class="nc bnc" id="L76" title="All 2 branches missed.">        val updated = current.copy(active = active, updatedAt = System.currentTimeMillis())</span>
+<span class="nc" id="L77">        profiles.upsertProfile(updated)</span>
+<span class="nc" id="L78">        audit.audit(&quot;UserProfile&quot;, profileId,</span>
+<span class="nc bnc" id="L79" title="All 2 branches missed.">            if (active) &quot;PROFILE_ACTIVATED&quot; else &quot;PROFILE_DEACTIVATED&quot;, actor)</span>
+<span class="nc" id="L80">        return updated</span>
+    }
+
+    /**
+     * Eliminación física: bloqueada si el perfil tiene historial de
+     * auditoría (bitácora append-only) o es el actor actual.
+     */
+    suspend fun deleteProfile(actor: UserProfile, profileId: String) {
+<span class="nc" id="L88">        actor.require(Capability.ADMINISTRAR)</span>
+<span class="nc bnc" id="L89" title="All 4 branches missed.">        require(profileId != actor.id) { &quot;No puedes eliminar tu propio perfil&quot; }</span>
+<span class="nc bnc" id="L90" title="All 2 branches missed.">        val current = profiles.profile(profileId) ?: error(&quot;Perfil inexistente&quot;)</span>
+<span class="nc bnc" id="L91" title="All 4 branches missed.">        require(!audit.hasActorHistory(profileId)) {</span>
+<span class="nc" id="L92">            &quot;El perfil tiene historial de auditoría; desactívalo en su lugar&quot;</span>
+        }
+<span class="nc" id="L94">        profiles.deleteProfile(profileId)</span>
+<span class="nc" id="L95">        audit.audit(&quot;UserProfile&quot;, profileId, &quot;PROFILE_DELETED&quot;, actor,</span>
+<span class="nc" id="L96">            &quot;name=${current.displayName}&quot;)</span>
+<span class="nc" id="L97">    }</span>
+
+    /**
+     * Preferencia de agrupación de liquidaciones (D09/ADR-010): el propio
+     * perfil o un ADMIN. Afecta solo la sugerencia de lotes, nunca montos.
+     */
+    suspend fun setPayoutPreference(
+        actor: UserProfile,
+        profileId: String,
+        preference: PayoutPreference,
+    ): UserProfile {
+<span class="nc bnc" id="L108" title="All 2 branches missed.">        if (actor.id != profileId) actor.require(Capability.ADMINISTRAR)</span>
+<span class="nc bnc" id="L109" title="All 2 branches missed.">        val target = profiles.profile(profileId) ?: error(&quot;Perfil inexistente&quot;)</span>
+<span class="nc" id="L110">        val updated = target.copy(payoutPreference = preference, updatedAt = System.currentTimeMillis())</span>
+<span class="nc" id="L111">        profiles.upsertProfile(updated)</span>
+<span class="nc" id="L112">        audit.audit(&quot;UserProfile&quot;, profileId, &quot;PAYOUT_PREFERENCE_SET&quot;, actor,</span>
+<span class="nc" id="L113">            &quot;pref=${preference.name}&quot;)</span>
+<span class="nc" id="L114">        return updated</span>
+    }
+
+    /** Cambio de PIN: el propio usuario con su PIN actual, o un admin. */
+<span class="nc" id="L118">    suspend fun setPin(</span>
+        actor: UserProfile,
+        profileId: String,
+        newPin: String,
+<span class="nc" id="L122">        currentPin: String? = null,</span>
+    ) {
+<span class="nc bnc" id="L124" title="All 4 branches missed.">        require(newPin.length &gt;= 4) { &quot;El PIN debe tener al menos 4 dígitos&quot; }</span>
+<span class="nc bnc" id="L125" title="All 2 branches missed.">        val target = profiles.profile(profileId) ?: error(&quot;Perfil inexistente&quot;)</span>
+<span class="nc bnc" id="L126" title="All 2 branches missed.">        if (actor.id != profileId) {</span>
+<span class="nc" id="L127">            actor.require(Capability.ADMINISTRAR)</span>
+        } else {
+            // Auto-cambio: verificar el PIN actual.
+<span class="nc bnc" id="L130" title="All 2 branches missed.">            require(profiles.authenticate(profileId, currentPin)) {</span>
+<span class="nc" id="L131">                &quot;PIN actual incorrecto&quot;</span>
+            }
+        }
+<span class="nc" id="L134">        profiles.upsertProfile(target.copy(</span>
+<span class="nc" id="L135">            pinHash = PinHash.hash(newPin), updatedAt = System.currentTimeMillis(),</span>
+        ))
+<span class="nc" id="L137">        audit.audit(&quot;UserProfile&quot;, profileId, &quot;PIN_CHANGED&quot;, actor)</span>
+<span class="nc" id="L138">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

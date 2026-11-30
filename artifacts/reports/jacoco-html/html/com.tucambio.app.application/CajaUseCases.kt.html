@@ -1,0 +1,283 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CajaUseCases.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.application</a> &gt; <span class="el_source">CajaUseCases.kt</span></div><h1>CajaUseCases.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.application
+
+import com.tucambio.app.domain.model.*
+import com.tucambio.app.domain.repository.*
+import kotlinx.coroutines.flow.Flow
+import java.math.BigDecimal
+import java.math.RoundingMode
+
+/**
+ * Caja: saldos derivados del libro de movimientos CONFIRMADOS (nunca un
+ * número editable), ajustes contables trazables y cierres de caja.
+ *
+ * Regla: no se puede modificar un saldo sin registrar el movimiento
+ * correspondiente — los ajustes crean un Movement kind=AJUSTE CONFIRMADO.
+ */
+<span class="nc" id="L16">class CajaUseCases(</span>
+<span class="nc" id="L17">    private val movements: MovementRepository,</span>
+<span class="nc" id="L18">    private val caja: CajaRepository,</span>
+<span class="nc" id="L19">    private val catalog: CatalogRepository,</span>
+<span class="nc" id="L20">    private val audit: AuditRepository,</span>
+<span class="nc" id="L21">    private val notifications: NotificationRepository,</span>
+<span class="nc" id="L22">    private val operations: OperationRepository,</span>
+<span class="nc" id="L23">    private val counterparties: CounterpartyRepository,</span>
+) {
+
+<span class="nc" id="L26">    fun observeClosings(): Flow&lt;List&lt;CajaClosing&gt;&gt; = caja.observeClosings()</span>
+<span class="nc" id="L27">    suspend fun closings() = caja.closings()</span>
+<span class="nc" id="L28">    suspend fun balances() = movements.balancesByCurrency()</span>
+<span class="nc" id="L29">    suspend fun movements() = movements.movements()</span>
+
+    /**
+     * Saldos por contraparte (G-CAJ-01/G-CAJ-04, ADR-007): entradas,
+     * salidas, pendiente y saldo informativo &quot;a favor/en contra&quot; por
+     * contraparte y moneda. Todo derivado de los movimientos — nunca
+     * editable. Los ajustes (kind=AJUSTE) cuentan como movimientos.
+     */
+<span class="nc" id="L37">    suspend fun counterpartySummary(): List&lt;CounterpartySummary&gt; {</span>
+<span class="nc" id="L38">        val catalog = counterparties.counterparties().associateBy { it.id }</span>
+<span class="nc" id="L39">        data class Acc(</span>
+<span class="nc" id="L40">            var inAmt: java.math.BigDecimal = java.math.BigDecimal.ZERO,</span>
+<span class="nc" id="L41">            var outAmt: java.math.BigDecimal = java.math.BigDecimal.ZERO,</span>
+<span class="nc" id="L42">            var pin: java.math.BigDecimal = java.math.BigDecimal.ZERO,</span>
+<span class="nc" id="L43">            var pout: java.math.BigDecimal = java.math.BigDecimal.ZERO,</span>
+<span class="nc" id="L44">        )</span>
+<span class="nc" id="L45">        val acc = mutableMapOf&lt;Pair&lt;String, String&gt;, Acc&gt;()</span>
+<span class="nc bnc" id="L46" title="All 2 branches missed.">        for (m in movements.movements()) {</span>
+<span class="nc bnc" id="L47" title="All 2 branches missed.">            val cpId = m.counterpartyId ?: continue</span>
+<span class="nc bnc" id="L48" title="All 6 branches missed.">            if (catalog[cpId]?.active != true) continue</span>
+<span class="nc" id="L49">            val key = cpId to m.currencyCode</span>
+<span class="nc" id="L50">            val a = acc.getOrPut(key) { Acc() }</span>
+<span class="nc bnc" id="L51" title="All 2 branches missed.">            val signed = if (m.direction == MovementDirection.INGRESO) m.amount.amount</span>
+<span class="nc" id="L52">                else m.amount.amount.negate()</span>
+<span class="nc bnc" id="L53" title="All 3 branches missed.">            when (m.status) {</span>
+                MovementStatus.CONFIRMADO -&gt;
+<span class="nc bnc" id="L55" title="All 2 branches missed.">                    if (signed.signum() &gt;= 0) a.inAmt = a.inAmt.add(signed)</span>
+<span class="nc" id="L56">                    else a.outAmt = a.outAmt.add(signed.negate())</span>
+                MovementStatus.DECLARADO, MovementStatus.EN_VERIFICACION -&gt;
+<span class="nc bnc" id="L58" title="All 2 branches missed.">                    if (signed.signum() &gt;= 0) a.pin = a.pin.add(signed)</span>
+<span class="nc" id="L59">                    else a.pout = a.pout.add(signed.negate())</span>
+<span class="nc" id="L60">                MovementStatus.NO_CONFIRMADO -&gt; Unit</span>
+            }
+        }
+<span class="nc" id="L63">        return acc.map { (key, a) -&gt;</span>
+<span class="nc" id="L64">            CounterpartySummary(</span>
+<span class="nc" id="L65">                counterparty = catalog.getValue(key.first),</span>
+<span class="nc" id="L66">                currencyCode = key.second,</span>
+<span class="nc" id="L67">                confirmedIn = a.inAmt,</span>
+<span class="nc" id="L68">                confirmedOut = a.outAmt,</span>
+<span class="nc" id="L69">                pendingIn = a.pin,</span>
+<span class="nc" id="L70">                pendingOut = a.pout,</span>
+<span class="nc" id="L71">            )</span>
+<span class="nc" id="L72">        }.sortedWith(compareBy({ it.counterparty.name }, { it.currencyCode }))</span>
+    }
+
+    /**
+     * Ajuste contable: registra un movimiento AJUSTE ya CONFIRMADO con
+     * motivo obligatorio. INGRESO aumenta el saldo, EGRESO lo disminuye.
+     */
+<span class="nc" id="L79">    suspend fun registerAdjustment(</span>
+        actor: UserProfile,
+        currencyCode: String,
+        amount: Money,
+        direction: MovementDirection,
+        reason: String,
+<span class="nc" id="L85">        idempotencyKey: String? = null,</span>
+    ): Movement {
+<span class="nc" id="L87">        actor.require(Capability.ADMINISTRAR)</span>
+<span class="nc bnc" id="L88" title="All 4 branches missed.">        require(reason.isNotBlank()) { &quot;El ajuste requiere motivo&quot; }</span>
+<span class="nc bnc" id="L89" title="All 2 branches missed.">        require(amount.isPositive()) { &quot;El monto debe ser positivo&quot; }</span>
+<span class="nc bnc" id="L90" title="All 2 branches missed.">        require(amount.currencyCode == Currency.codeOf(currencyCode)) { &quot;Moneda inconsistente&quot; }</span>
+
+<span class="nc bnc" id="L92" title="All 4 branches missed.">        idempotencyKey?.let { movements.findByIdempotencyKey(it)?.let { m -&gt; return m } }</span>
+
+<span class="nc" id="L94">        val movement = Movement(</span>
+<span class="nc" id="L95">            id = Ids.newId(&quot;mov&quot;),</span>
+<span class="nc" id="L96">            currencyCode = amount.currencyCode,</span>
+<span class="nc" id="L97">            amount = amount,</span>
+<span class="nc" id="L98">            direction = direction,</span>
+<span class="nc" id="L99">            effectiveAt = System.currentTimeMillis(),</span>
+<span class="nc" id="L100">            institution = &quot;Ajuste contable&quot;,</span>
+<span class="nc" id="L101">            reference = null,</span>
+<span class="nc" id="L102">            accountLabel = null,</span>
+<span class="nc" id="L103">            operationId = null,</span>
+<span class="nc" id="L104">            operationRole = null,</span>
+<span class="nc" id="L105">            status = MovementStatus.CONFIRMADO,</span>
+<span class="nc" id="L106">            verifiedAt = System.currentTimeMillis(),</span>
+<span class="nc" id="L107">            verifiedBy = actor.id,</span>
+<span class="nc" id="L108">            notes = &quot;AJUSTE: $reason&quot;,</span>
+<span class="nc" id="L109">            createdBy = actor.id,</span>
+<span class="nc" id="L110">            createdAt = System.currentTimeMillis(),</span>
+<span class="nc" id="L111">            idempotencyKey = idempotencyKey,</span>
+<span class="nc" id="L112">            kind = MovementKind.AJUSTE,</span>
+        )
+<span class="nc" id="L114">        movements.upsertMovement(movement)</span>
+<span class="nc" id="L115">        audit.audit(&quot;Movement&quot;, movement.id, &quot;BALANCE_ADJUSTMENT&quot;, actor,</span>
+<span class="nc" id="L116">            &quot;${direction.label} ${amount.toPlainString()} ${amount.currencyCode} — $reason&quot;)</span>
+<span class="nc" id="L117">        notifications.notify(&quot;Ajuste registrado&quot;,</span>
+<span class="nc" id="L118">            &quot;${direction.label} ${amount.toPlainString()} ${amount.currencyCode}: $reason&quot;)</span>
+<span class="nc" id="L119">        return movement</span>
+    }
+
+    /**
+     * Cierre de caja del día (G-CAJ-02/PR-17):
+     * - Idempotente por día: un cierre vigente del mismo día bloquea uno nuevo.
+     * - Congela saldos + totales del período (desde el cierre anterior no
+     *   reabierto): ingresos/egresos y conteo por moneda.
+     * - Operaciones no terminales o movimientos DECLARADOS bloquean el cierre
+     *   salvo `forceReason`.
+     * La reapertura se hace con [reopenCaja] y queda auditada.
+     */
+<span class="nc" id="L131">    suspend fun closeCaja(actor: UserProfile, note: String?, forceReason: String? = null): CajaClosing {</span>
+<span class="nc" id="L132">        actor.require(Capability.ADMINISTRAR)</span>
+<span class="nc" id="L133">        val now = System.currentTimeMillis()</span>
+<span class="nc" id="L134">        val all = caja.closings()</span>
+<span class="nc bnc" id="L135" title="All 2 branches missed.">        val valid = all.filter { !it.isReopened }</span>
+
+        // Un cierre vigente del mismo día (UTC) impide duplicar el cierre.
+<span class="nc" id="L138">        val dayStart = now - (now % 86_400_000L)</span>
+<span class="nc bnc" id="L139" title="All 4 branches missed.">        require(valid.none { it.closedAt &gt;= dayStart }) {</span>
+<span class="nc" id="L140">            &quot;Ya existe un cierre vigente para hoy; reábrelo para rehacerlo&quot;</span>
+        }
+
+<span class="nc bnc" id="L143" title="All 2 branches missed.">        val periodStart = valid.maxByOrNull { it.closedAt }?.closedAt ?: 0L</span>
+
+        // Totales del período por moneda (solo CONFIRMADO mueve dinero).
+<span class="nc" id="L146">        val periodMovements = movements.movements()</span>
+<span class="nc bnc" id="L147" title="All 4 branches missed.">            .filter { it.effectiveAt &gt; periodStart &amp;&amp; it.effectiveAt &lt;= now }</span>
+<span class="nc" id="L148">        val totals = periodMovements</span>
+<span class="nc bnc" id="L149" title="All 2 branches missed.">            .filter { it.status == MovementStatus.CONFIRMADO }</span>
+<span class="nc" id="L150">            .groupBy { it.currencyCode }</span>
+<span class="nc" id="L151">            .mapValues { (_, list) -&gt;</span>
+<span class="nc bnc" id="L152" title="All 2 branches missed.">                val ins = list.filter { it.direction == MovementDirection.INGRESO }</span>
+<span class="nc" id="L153">                    .fold(BigDecimal.ZERO) { acc, m -&gt; acc + m.amount.amount }</span>
+<span class="nc bnc" id="L154" title="All 2 branches missed.">                val outs = list.filter { it.direction == MovementDirection.EGRESO }</span>
+<span class="nc" id="L155">                    .fold(BigDecimal.ZERO) { acc, m -&gt; acc + m.amount.amount }</span>
+<span class="nc" id="L156">                &quot;in=${ins.setScale(8, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString()}&quot; +</span>
+<span class="nc" id="L157">                    &quot;,out=${outs.setScale(8, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString()}&quot; +</span>
+<span class="nc" id="L158">                    &quot;,n=${list.size}&quot;</span>
+            }
+<span class="nc" id="L160">        val totalsSnapshot = totals.entries.joinToString(&quot;;&quot;) { &quot;${it.key}:${it.value}&quot; }</span>
+
+        // Pendientes que bloquean el cierre salvo motivo explícito.
+<span class="nc" id="L163">        val pendingMovements = movements.movements()</span>
+<span class="nc bnc" id="L164" title="All 2 branches missed.">            .count { it.status == MovementStatus.DECLARADO }</span>
+<span class="nc" id="L165">        val pendingOps = operations.operationsByStatus(</span>
+<span class="nc bnc" id="L166" title="All 2 branches missed.">            OperationStatus.entries.filter { !it.isTerminal() }.toSet()</span>
+<span class="nc" id="L167">        ).size</span>
+<span class="nc" id="L168">        val pending = pendingMovements + pendingOps</span>
+<span class="nc bnc" id="L169" title="All 2 branches missed.">        if (pending &gt; 0) {</span>
+<span class="nc bnc" id="L170" title="All 8 branches missed.">            require(!forceReason.isNullOrBlank()) {</span>
+<span class="nc" id="L171">                &quot;Hay $pending pendientes (operaciones/movimientos); indica un motivo para forzar el cierre&quot;</span>
+            }
+        }
+
+<span class="nc" id="L175">        val balances = movements.balancesByCurrency()</span>
+<span class="nc" id="L176">        val snapshot = balances.entries.joinToString(&quot;;&quot;) { (code, value) -&gt;</span>
+<span class="nc" id="L177">            &quot;$code=${value.setScale(8, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString()}&quot;</span>
+        }
+<span class="nc" id="L179">        val closing = CajaClosing(</span>
+<span class="nc" id="L180">            id = Ids.newId(&quot;caja&quot;),</span>
+<span class="nc" id="L181">            closedBy = actor.id,</span>
+<span class="nc" id="L182">            closedAt = now,</span>
+<span class="nc" id="L183">            balancesSnapshot = snapshot,</span>
+<span class="nc bnc" id="L184" title="All 6 branches missed.">            note = note?.takeIf { it.isNotBlank() },</span>
+<span class="nc bnc" id="L185" title="All 4 branches missed.">            periodStart = periodStart.takeIf { it &gt; 0 },</span>
+<span class="nc bnc" id="L186" title="All 2 branches missed.">            totalsSnapshot = totalsSnapshot.ifBlank { null },</span>
+<span class="nc bnc" id="L187" title="All 10 branches missed.">            forceReason = forceReason?.takeIf { it.isNotBlank() &amp;&amp; pending &gt; 0 },</span>
+        )
+<span class="nc" id="L189">        caja.upsertClosing(closing)</span>
+<span class="nc" id="L190">        audit.audit(&quot;CajaClosing&quot;, closing.id, &quot;CAJA_CLOSED&quot;, actor,</span>
+<span class="nc bnc" id="L191" title="All 2 branches missed.">            &quot;balances=${balances.keys.joinToString()} period=${closing.periodStart ?: 0} &quot; +</span>
+<span class="nc bnc" id="L192" title="All 4 branches missed.">                &quot;pending=$pending&quot; + (closing.forceReason?.let { &quot; forced:$it&quot; } ?: &quot;&quot;))</span>
+<span class="nc" id="L193">        return closing</span>
+    }
+
+    /** Reabre un cierre para corregirlo; queda trazado y no borra el registro. */
+<span class="nc" id="L197">    suspend fun reopenCaja(actor: UserProfile, closingId: String, reason: String): CajaClosing {</span>
+<span class="nc" id="L198">        actor.require(Capability.ADMINISTRAR)</span>
+<span class="nc bnc" id="L199" title="All 4 branches missed.">        require(reason.isNotBlank()) { &quot;La reapertura requiere motivo&quot; }</span>
+<span class="nc bnc" id="L200" title="All 2 branches missed.">        val closing = caja.closings().firstOrNull { it.id == closingId }</span>
+<span class="nc" id="L201">            ?: error(&quot;Cierre inexistente&quot;)</span>
+<span class="nc bnc" id="L202" title="All 4 branches missed.">        require(!closing.isReopened) { &quot;El cierre ya fue reabierto&quot; }</span>
+<span class="nc" id="L203">        val reopened = closing.copy(</span>
+<span class="nc" id="L204">            reopenedAt = System.currentTimeMillis(),</span>
+<span class="nc" id="L205">            reopenedBy = actor.id,</span>
+<span class="nc" id="L206">            reopenReason = reason.trim(),</span>
+        )
+<span class="nc" id="L208">        caja.upsertClosing(reopened)</span>
+<span class="nc" id="L209">        audit.audit(&quot;CajaClosing&quot;, closingId, &quot;CAJA_REOPENED&quot;, actor, reason.trim())</span>
+<span class="nc" id="L210">        notifications.notify(&quot;Cierre reabierto&quot;,</span>
+<span class="nc" id="L211">            &quot;${closingId}: $reason&quot;, &quot;CajaClosing&quot;, closingId)</span>
+<span class="nc" id="L212">        return reopened</span>
+    }
+
+    /**
+     * Reversión de un ajuste contable (G-CAJ-03/PR-18): crea el contra-ajuste
+     * enlazado que deja el efecto neto en cero. Idempotente por movimiento
+     * original: un segundo intento devuelve la reversión existente.
+     */
+<span class="nc" id="L220">    suspend fun reverseAdjustment(</span>
+        actor: UserProfile,
+        movementId: String,
+        reason: String,
+    ): Movement {
+<span class="nc" id="L225">        actor.require(Capability.ADMINISTRAR)</span>
+<span class="nc bnc" id="L226" title="All 4 branches missed.">        require(reason.isNotBlank()) { &quot;La reversión requiere motivo&quot; }</span>
+<span class="nc bnc" id="L227" title="All 2 branches missed.">        val original = movements.movement(movementId)</span>
+<span class="nc" id="L228">            ?: error(&quot;Movimiento inexistente&quot;)</span>
+<span class="nc bnc" id="L229" title="All 4 branches missed.">        require(original.kind == MovementKind.AJUSTE) {</span>
+<span class="nc" id="L230">            &quot;Solo se pueden revertir ajustes contables&quot;</span>
+        }
+<span class="nc bnc" id="L232" title="All 4 branches missed.">        require(original.status == MovementStatus.CONFIRMADO) {</span>
+<span class="nc" id="L233">            &quot;Solo se revierten ajustes confirmados&quot;</span>
+        }
+        // Idempotencia: ya existe una reversión enlazada a este movimiento.
+<span class="nc" id="L236">        movements.movements().firstOrNull {</span>
+<span class="nc bnc" id="L237" title="All 4 branches missed.">            it.kind == MovementKind.AJUSTE &amp;&amp; it.reference == movementId</span>
+<span class="nc bnc" id="L238" title="All 2 branches missed.">        }?.let { return it }</span>
+
+<span class="nc" id="L240">        val reversal = Movement(</span>
+<span class="nc" id="L241">            id = Ids.newId(&quot;mov&quot;),</span>
+<span class="nc" id="L242">            currencyCode = original.currencyCode,</span>
+<span class="nc" id="L243">            amount = original.amount,</span>
+<span class="nc bnc" id="L244" title="All 2 branches missed.">            direction = when (original.direction) {</span>
+<span class="nc" id="L245">                MovementDirection.INGRESO -&gt; MovementDirection.EGRESO</span>
+<span class="nc" id="L246">                MovementDirection.EGRESO -&gt; MovementDirection.INGRESO</span>
+            },
+<span class="nc" id="L248">            effectiveAt = System.currentTimeMillis(),</span>
+<span class="nc" id="L249">            institution = &quot;Reversión de ajuste&quot;,</span>
+<span class="nc" id="L250">            reference = movementId,</span>
+<span class="nc" id="L251">            accountLabel = null,</span>
+<span class="nc" id="L252">            operationId = null,</span>
+<span class="nc" id="L253">            operationRole = null,</span>
+<span class="nc" id="L254">            status = MovementStatus.CONFIRMADO,</span>
+<span class="nc" id="L255">            verifiedAt = System.currentTimeMillis(),</span>
+<span class="nc" id="L256">            verifiedBy = actor.id,</span>
+<span class="nc" id="L257">            notes = &quot;REVERSA de $movementId: $reason&quot;,</span>
+<span class="nc" id="L258">            createdBy = actor.id,</span>
+<span class="nc" id="L259">            createdAt = System.currentTimeMillis(),</span>
+<span class="nc" id="L260">            idempotencyKey = &quot;reversal-$movementId&quot;,</span>
+<span class="nc" id="L261">            kind = MovementKind.AJUSTE,</span>
+        )
+<span class="nc" id="L263">        movements.upsertMovement(reversal)</span>
+<span class="nc" id="L264">        audit.audit(&quot;Movement&quot;, reversal.id, &quot;BALANCE_ADJUSTMENT_REVERSED&quot;, actor,</span>
+<span class="nc" id="L265">            &quot;reverts=$movementId ${original.direction.label} ${original.amount.toPlainString()} &quot; +</span>
+<span class="nc" id="L266">                &quot;${original.currencyCode} — $reason&quot;)</span>
+<span class="nc" id="L267">        notifications.notify(&quot;Ajuste revertido&quot;,</span>
+<span class="nc" id="L268">            &quot;${original.amount.toPlainString()} ${original.currencyCode}: $reason&quot;)</span>
+<span class="nc" id="L269">        return reversal</span>
+    }
+
+    /** Reporte de movimientos filtrado (para historial/reportes). */
+<span class="nc" id="L273">    suspend fun reportMovements(</span>
+        currencyCode: String?,
+        operationId: String?,
+        onlyConfirmed: Boolean,
+<span class="nc" id="L277">    ): List&lt;Movement&gt; = movements.movements().filter { m -&gt;</span>
+<span class="nc bnc" id="L278" title="All 4 branches missed.">        (currencyCode == null || m.currencyCode == currencyCode) &amp;&amp;</span>
+<span class="nc bnc" id="L279" title="All 4 branches missed.">            (operationId == null || m.operationId == operationId) &amp;&amp;</span>
+<span class="nc bnc" id="L280" title="All 4 branches missed.">            (!onlyConfirmed || m.status == MovementStatus.CONFIRMADO)</span>
+<span class="nc" id="L281">    }.sortedByDescending { it.effectiveAt }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

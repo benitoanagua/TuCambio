@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Movement.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.domain.model</a> &gt; <span class="el_source">Movement.kt</span></div><h1>Movement.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.domain.model
+
+import java.math.BigDecimal
+
+/**
+ * Movimiento: hecho económico ocurrido fuera de TuCambio (spec §5–7).
+ *
+ * Puede existir sin operación asociada; la asociación es un vínculo
+ * histórico y puede retirarse mientras el movimiento no esté CONFIRMADO.
+ * Un movimiento CONFIRMADO es inmutable (INV05, INV08).
+ */
+<span class="fc" id="L12">data class Movement(</span>
+<span class="fc" id="L13">    val id: String,</span>
+<span class="fc" id="L14">    val currencyCode: String,</span>
+<span class="fc" id="L15">    val amount: Money,</span>
+<span class="fc" id="L16">    val direction: MovementDirection,</span>
+    /** Instante efectivo del hecho externo (no el de registro). */
+<span class="fc" id="L18">    val effectiveAt: Long,</span>
+    /** Zona IANA en la que se interpretó el instante efectivo, si se conoce. */
+<span class="pc" id="L20">    val effectiveZone: String? = null,</span>
+<span class="pc" id="L21">    val institution: String?,</span>
+<span class="fc" id="L22">    val reference: String?,</span>
+<span class="pc" id="L23">    val accountLabel: String?,</span>
+    /** Asociación con operación: rol ORIGEN (usuario entrega) o DESTINO (usuario recibe). */
+<span class="fc" id="L25">    val operationId: String?,</span>
+<span class="pc" id="L26">    val operationRole: MovementOperationRole?,</span>
+<span class="fc" id="L27">    val status: MovementStatus,</span>
+<span class="pc" id="L28">    val verifiedAt: Long?,</span>
+<span class="pc" id="L29">    val verifiedBy: String?,</span>
+<span class="pc" id="L30">    val notes: String?,</span>
+<span class="pc" id="L31">    val createdBy: String,</span>
+<span class="pc" id="L32">    val createdAt: Long,</span>
+    /** Clave de idempotencia del comando que lo creó. */
+<span class="pc" id="L34">    val idempotencyKey: String?,</span>
+    /** EXTERNO = hecho real fuera del sistema; AJUSTE = regularización contable registrada. */
+<span class="pc" id="L36">    val kind: MovementKind = MovementKind.EXTERNO,</span>
+    /** Ordenante declarado del movimiento (G-MOV-03); opcional. */
+<span class="fc" id="L38">    val counterpartyName: String? = null,</span>
+    /** Contraparte del catálogo (ADR-007); null = sin clasificar. */
+<span class="pc" id="L40">    val counterpartyId: String? = null,</span>
+<span class="fc" id="L41">) {</span>
+<span class="fc" id="L42">    init {</span>
+<span class="pc bpc" id="L43" title="1 of 2 branches missed.">        require(amount.currencyCode == currencyCode) { &quot;Moneda inconsistente&quot; }</span>
+<span class="pc bpc" id="L44" title="1 of 2 branches missed.">        require(amount.isPositive()) { &quot;El monto del movimiento debe ser positivo&quot; }</span>
+<span class="pc bpc" id="L45" title="4 of 6 branches missed.">        require(operationId == null || operationRole != null) { &quot;Movimiento asociado requiere rol&quot; }</span>
+<span class="pc bpc" id="L46" title="4 of 6 branches missed.">        require(operationRole == null || operationId != null) { &quot;Rol sin operación&quot; }</span>
+<span class="fc" id="L47">    }</span>
+
+<span class="nc bnc" id="L49" title="All 2 branches missed.">    val isConfirmed: Boolean get() = status == MovementStatus.CONFIRMADO</span>
+
+<span class="fc bfc" id="L51" title="All 2 branches covered.">    val canBeModified: Boolean get() = status != MovementStatus.CONFIRMADO</span>
+
+<span class="pc bpc" id="L53" title="1 of 4 branches missed.">    fun canAssociate(): Boolean = operationId == null &amp;&amp; status != MovementStatus.CONFIRMADO</span>
+
+<span class="pc bpc" id="L55" title="2 of 3 branches missed.">    fun canTransitionTo(target: MovementStatus): Boolean = when (status) {</span>
+<span class="fc" id="L56">        MovementStatus.DECLARADO -&gt; target in setOf(</span>
+<span class="fc" id="L57">            MovementStatus.EN_VERIFICACION, MovementStatus.CONFIRMADO, MovementStatus.NO_CONFIRMADO</span>
+        )
+<span class="nc" id="L59">        MovementStatus.EN_VERIFICACION -&gt; target in setOf(</span>
+<span class="nc" id="L60">            MovementStatus.CONFIRMADO, MovementStatus.NO_CONFIRMADO, MovementStatus.DECLARADO</span>
+        )
+<span class="nc" id="L62">        MovementStatus.CONFIRMADO, MovementStatus.NO_CONFIRMADO -&gt; false</span>
+<span class="fc" id="L63">    }</span>
+}
+
+<span class="pc" id="L66">enum class MovementDirection(val label: String) {</span>
+<span class="fc" id="L67">    INGRESO(&quot;Ingreso&quot;),</span>
+<span class="fc" id="L68">    EGRESO(&quot;Egreso&quot;),</span>
+}
+
+<span class="nc" id="L71">enum class MovementOperationRole(val label: String) {</span>
+<span class="nc" id="L72">    ORIGEN(&quot;Origen&quot;),</span>
+<span class="nc" id="L73">    DESTINO(&quot;Destino&quot;),</span>
+}
+
+<span class="pc" id="L76">enum class MovementStatus(val label: String) {</span>
+<span class="fc" id="L77">    DECLARADO(&quot;Declarado&quot;),</span>
+<span class="fc" id="L78">    EN_VERIFICACION(&quot;En verificación&quot;),</span>
+<span class="fc" id="L79">    CONFIRMADO(&quot;Confirmado&quot;),</span>
+<span class="fc" id="L80">    NO_CONFIRMADO(&quot;No confirmado&quot;),</span>
+}
+
+<span class="pc" id="L83">enum class MovementKind(val label: String) {</span>
+<span class="fc" id="L84">    EXTERNO(&quot;Movimiento externo&quot;),</span>
+<span class="fc" id="L85">    AJUSTE(&quot;Ajuste contable&quot;),</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

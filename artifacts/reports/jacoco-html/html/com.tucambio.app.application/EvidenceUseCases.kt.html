@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EvidenceUseCases.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.application</a> &gt; <span class="el_source">EvidenceUseCases.kt</span></div><h1>EvidenceUseCases.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.application
+
+import com.tucambio.app.domain.model.*
+import com.tucambio.app.domain.repository.*
+import kotlinx.coroutines.flow.Flow
+import java.security.MessageDigest
+
+/**
+ * Evidencias: registro de archivos de comprobantes con persistencia local,
+ * ciclo de revisión PRESENTADA → EN_REVISION → VALIDA | OBSERVADA y
+ * asociación histórica a operaciones/movimientos.
+ *
+ * Reglas: subir evidencia nunca confirma un movimiento (INV03/INV04); una
+ * evidencia observada no se reabre (se presenta otra); el historial se
+ * conserva siempre.
+ */
+<span class="nc" id="L17">class EvidenceUseCases(</span>
+<span class="nc" id="L18">    private val evidences: EvidenceRepository,</span>
+<span class="nc" id="L19">    private val fileStore: EvidenceFileStore,</span>
+<span class="nc" id="L20">    private val operations: OperationRepository,</span>
+<span class="nc" id="L21">    private val movements: MovementRepository,</span>
+<span class="nc" id="L22">    private val audit: AuditRepository,</span>
+<span class="nc" id="L23">    private val notifications: NotificationRepository,</span>
+<span class="nc" id="L24">    private val outbox: OutboxRecorder? = null,</span>
+<span class="nc bnc" id="L25" title="All 5 branches missed.">    private val txRunner: suspend (suspend () -&gt; Unit) -&gt; Unit = { it() },</span>
+<span class="nc" id="L26">) {</span>
+
+<span class="nc" id="L28">    fun observeEvidences(): Flow&lt;List&lt;Evidence&gt;&gt; = evidences.observeEvidences()</span>
+<span class="nc" id="L29">    fun observeEvidence(id: String): Flow&lt;Evidence?&gt; = evidences.observeEvidence(id)</span>
+<span class="nc" id="L30">    suspend fun evidence(id: String): Evidence? = evidences.evidence(id)</span>
+<span class="nc" id="L31">    suspend fun evidencesForOperation(operationId: String) = evidences.evidencesForOperation(operationId)</span>
+<span class="nc" id="L32">    suspend fun evidencesForMovement(movementId: String) = evidences.evidencesForMovement(movementId)</span>
+
+<span class="nc" id="L34">    suspend fun registerEvidence(</span>
+        actor: UserProfile,
+        kind: EvidenceKind,
+        fileName: String,
+        mimeType: String,
+        bytes: ByteArray,
+<span class="nc" id="L40">        operationId: String? = null,</span>
+<span class="nc" id="L41">        movementId: String? = null,</span>
+<span class="nc" id="L42">        notes: String? = null,</span>
+    ): Evidence {
+<span class="nc" id="L44">        actor.require(Capability.OPERAR)</span>
+<span class="nc bnc" id="L45" title="All 6 branches missed.">        require(bytes.isNotEmpty()) { &quot;El archivo está vacío&quot; }</span>
+<span class="nc bnc" id="L46" title="All 4 branches missed.">        require(bytes.size &lt;= MAX_EVIDENCE_BYTES) { &quot;El archivo supera el tamaño máximo (${MAX_EVIDENCE_BYTES / 1_048_576} MB)&quot; }</span>
+<span class="nc bnc" id="L47" title="All 6 branches missed.">        require(ALLOWED_MIME.any { mimeType.startsWith(it) || mimeType == it }) {</span>
+<span class="nc" id="L48">            &quot;Tipo de archivo no admitido: $mimeType&quot;</span>
+        }
+<span class="nc bnc" id="L50" title="All 2 branches missed.">        if (operationId != null) {</span>
+<span class="nc bnc" id="L51" title="All 2 branches missed.">            val op = operations.operation(operationId) ?: error(&quot;Operación inexistente&quot;)</span>
+<span class="nc" id="L52">            actor.requireOperationOwnership(op)</span>
+        }
+<span class="nc bnc" id="L54" title="All 2 branches missed.">        if (movementId != null) {</span>
+<span class="nc bnc" id="L55" title="All 2 branches missed.">            movements.movement(movementId) ?: error(&quot;Movimiento inexistente&quot;)</span>
+        }
+
+<span class="nc" id="L58">        val sha = sha256(bytes)</span>
+        // Mismo contenido exacto ya registrado → reutilizar registro si está
+        // asociado a lo mismo; si no, permitir pero la revisión lo observará.
+<span class="nc" id="L61">        val storagePath = fileStore.save(safeFileName(fileName), bytes)</span>
+<span class="nc" id="L62">        val evidence = Evidence(</span>
+<span class="nc" id="L63">            id = Ids.newId(&quot;ev&quot;),</span>
+<span class="nc" id="L64">            kind = kind,</span>
+<span class="nc" id="L65">            fileName = fileName,</span>
+<span class="nc" id="L66">            mimeType = mimeType,</span>
+<span class="nc" id="L67">            sizeBytes = bytes.size.toLong(),</span>
+<span class="nc" id="L68">            sha256 = sha,</span>
+<span class="nc" id="L69">            storagePath = storagePath,</span>
+<span class="nc" id="L70">            reviewStatus = EvidenceReviewStatus.PRESENTADA,</span>
+<span class="nc" id="L71">            operationId = operationId,</span>
+<span class="nc" id="L72">            movementId = movementId,</span>
+<span class="nc bnc" id="L73" title="All 6 branches missed.">            notes = notes?.takeIf { it.isNotBlank() },</span>
+<span class="nc" id="L74">            uploadedBy = actor.id,</span>
+<span class="nc" id="L75">            uploadedAt = System.currentTimeMillis(),</span>
+<span class="nc" id="L76">            reviewedBy = null,</span>
+<span class="nc" id="L77">            reviewedAt = null,</span>
+<span class="nc" id="L78">            reviewNote = null,</span>
+        )
+<span class="nc" id="L80">        evidences.upsertEvidence(evidence)</span>
+        // ADR-025: subida + vínculos en la misma transacción; el gateway
+        // solo marca SENT tras el complete del servidor.
+<span class="nc" id="L83">        recordEvidenceCommands(actor, evidence)</span>
+<span class="nc" id="L84">        audit.audit(&quot;Evidence&quot;, evidence.id, &quot;EVIDENCE_PRESENTED&quot;, actor,</span>
+<span class="nc" id="L85">            &quot;kind=${kind.name} file=$fileName sha=$sha op=$operationId mov=$movementId&quot;)</span>
+<span class="nc" id="L86">        return evidence</span>
+    }
+
+    /**
+     * ADR-025: encola upload-evidence y un link-evidence por destino
+     * (operación y/o movimiento). Idempotente por clave: reejecutar no
+     * duplica. Los vínculos son append-only también en el servidor.
+     */
+    private suspend fun recordEvidenceCommands(actor: UserProfile, evidence: Evidence) {
+<span class="nc bnc" id="L95" title="All 2 branches missed.">        if (outbox == null) return</span>
+<span class="nc" id="L96">        txRunner {</span>
+<span class="nc" id="L97">            outbox.record(actor, SyncPayloads.uploadEvidence(evidence))</span>
+<span class="nc bnc" id="L98" title="All 2 branches missed.">            evidence.operationId?.let {</span>
+<span class="nc" id="L99">                outbox.record(actor, SyncPayloads.linkEvidence(evidence, &quot;OPERATION&quot;, it))</span>
+<span class="nc" id="L100">            }</span>
+<span class="nc bnc" id="L101" title="All 2 branches missed.">            evidence.movementId?.let {</span>
+<span class="nc" id="L102">                outbox.record(actor, SyncPayloads.linkEvidence(evidence, &quot;MOVEMENT&quot;, it))</span>
+<span class="nc" id="L103">            }</span>
+<span class="nc" id="L104">        }</span>
+<span class="nc" id="L105">    }</span>
+
+    /** Transición del ciclo de revisión. Requiere VERIFICAR. */
+    suspend fun review(
+        actor: UserProfile,
+        evidenceId: String,
+        target: EvidenceReviewStatus,
+        note: String?,
+    ): Evidence {
+<span class="nc" id="L114">        actor.require(Capability.VERIFICAR)</span>
+<span class="nc bnc" id="L115" title="All 2 branches missed.">        val evidence = evidences.evidence(evidenceId) ?: error(&quot;Evidencia inexistente&quot;)</span>
+<span class="nc bnc" id="L116" title="All 2 branches missed.">        require(evidence.canTransitionTo(target)) {</span>
+<span class="nc" id="L117">            &quot;Transición inválida: ${evidence.reviewStatus.label} → ${target.label}&quot;</span>
+        }
+<span class="nc bnc" id="L119" title="All 2 branches missed.">        if (target == EvidenceReviewStatus.OBSERVADA) {</span>
+<span class="nc bnc" id="L120" title="All 8 branches missed.">            require(!note.isNullOrBlank()) { &quot;La observación requiere motivo&quot; }</span>
+        }
+<span class="nc" id="L122">        val updated = evidence.copy(</span>
+<span class="nc" id="L123">            reviewStatus = target,</span>
+<span class="nc" id="L124">            reviewedBy = actor.id,</span>
+<span class="nc" id="L125">            reviewedAt = System.currentTimeMillis(),</span>
+<span class="nc bnc" id="L126" title="All 8 branches missed.">            reviewNote = note?.takeIf { it.isNotBlank() } ?: evidence.reviewNote,</span>
+        )
+<span class="nc" id="L128">        evidences.upsertEvidence(updated)</span>
+<span class="nc" id="L129">        audit.audit(&quot;Evidence&quot;, evidenceId, &quot;EVIDENCE_${target.name}&quot;, actor, note)</span>
+<span class="nc" id="L130">        return updated</span>
+    }
+
+    /** Asociación histórica posterior; no cambia el estado de revisión. */
+    suspend fun associate(
+        actor: UserProfile,
+        evidenceId: String,
+        operationId: String?,
+        movementId: String?,
+    ): Evidence {
+<span class="nc" id="L140">        actor.require(Capability.OPERAR)</span>
+<span class="nc bnc" id="L141" title="All 2 branches missed.">        val evidence = evidences.evidence(evidenceId) ?: error(&quot;Evidencia inexistente&quot;)</span>
+<span class="nc bnc" id="L142" title="All 2 branches missed.">        if (operationId != null) {</span>
+<span class="nc bnc" id="L143" title="All 2 branches missed.">            val op = operations.operation(operationId) ?: error(&quot;Operación inexistente&quot;)</span>
+<span class="nc" id="L144">            actor.requireOperationOwnership(op)</span>
+        }
+<span class="nc bnc" id="L146" title="All 4 branches missed.">        if (movementId != null) movements.movement(movementId) ?: error(&quot;Movimiento inexistente&quot;)</span>
+<span class="nc" id="L147">        val updated = evidence.copy(operationId = operationId, movementId = movementId)</span>
+<span class="nc" id="L148">        evidences.upsertEvidence(updated)</span>
+        // ADR-025: la nueva asociación encola su vínculo (append-only);
+        // la subida se reintenta por clave por si la evidencia es previa
+        // al outbox. El vínculo anterior no se elimina en servidor
+        // (no existe comando de desvínculo — limitación documentada).
+<span class="nc" id="L153">        recordEvidenceCommands(actor, updated)</span>
+<span class="nc" id="L154">        audit.audit(&quot;Evidence&quot;, evidenceId, &quot;EVIDENCE_ASSOCIATED&quot;, actor,</span>
+<span class="nc" id="L155">            &quot;op=$operationId mov=$movementId&quot;)</span>
+<span class="nc" id="L156">        return updated</span>
+    }
+
+<span class="nc" id="L159">    suspend fun readFile(evidence: Evidence): ByteArray = fileStore.read(evidence.storagePath)</span>
+
+    /**
+     * G-EVI-03: retención — elimina solo archivos huérfanos antiguos (sin
+     * evidencia que los referencie). Nunca borra archivos referenciados ni
+     * recién creados (ventana de seguridad antes del registro en Room).
+     */
+<span class="nc" id="L166">    suspend fun cleanupOrphanedFiles(</span>
+<span class="nc" id="L167">        olderThanMs: Long = ORPHAN_MIN_AGE_MS,</span>
+    ): Int {
+<span class="nc" id="L169">        val referenced = evidences.evidences().map { it.storagePath }.toSet()</span>
+<span class="nc" id="L170">        val orphans = fileStore.orphanedFiles(referenced, olderThanMs)</span>
+<span class="nc" id="L171">        orphans.forEach { runCatching { fileStore.delete(it) } }</span>
+<span class="nc" id="L172">        return orphans.size</span>
+    }
+
+    companion object {
+        const val MAX_EVIDENCE_BYTES = 10L * 1024 * 1024
+        /** Edad mínima de un huérfano para ser candidato a borrado (24 h). */
+        const val ORPHAN_MIN_AGE_MS = 24L * 60 * 60 * 1000
+<span class="nc" id="L179">        val ALLOWED_MIME = listOf(&quot;image/&quot;, &quot;application/pdf&quot;)</span>
+
+        fun sha256(bytes: ByteArray): String =
+<span class="nc" id="L182">            MessageDigest.getInstance(&quot;SHA-256&quot;).digest(bytes)</span>
+<span class="nc" id="L183">                .joinToString(&quot;&quot;) { &quot;%02x&quot;.format(it) }</span>
+
+        fun safeFileName(name: String): String =
+<span class="nc" id="L186">            name.replace(Regex(&quot;[^A-Za-z0-9._-]&quot;), &quot;_&quot;).take(120)</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.tucambio.app.EvidenceImagesTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-11-30T20:17:48.452Z" hostname="NB113-0191" time="0.176">
+  <properties/>
+  <testcase name="decode lee png valido" classname="com.tucambio.app.EvidenceImagesTest" time="0.074"/>
+  <testcase name="imagen cuadrada se conserva" classname="com.tucambio.app.EvidenceImagesTest" time="0.034"/>
+  <testcase name="recorte cuadrado centrado reduce al lado menor" classname="com.tucambio.app.EvidenceImagesTest" time="0.068"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TcOperationCard.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.ui.components</a> &gt; <span class="el_source">TcOperationCard.kt</span></div><h1>TcOperationCard.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.ui.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import com.tucambio.app.domain.model.CommercialType
+import com.tucambio.app.domain.model.Operation
+import com.tucambio.app.ui.formatMoneyShort
+import com.tucambio.app.ui.theme.TcColor
+import com.tucambio.app.ui.theme.TcSpacing
+import com.tucambio.app.ui.theme.TcType
+
+/**
+ * Tarjeta de operación (COMPONENTS.md §2): tipo Compra/Venta con acento
+ * categórico, estado con tono semántico, monto solicitado con moneda y
+ * par de monedas. El detalle y las acciones viven en la pantalla de
+ * detalle — la tarjeta no reimplementa la FSM.
+ */
+@Composable
+<span class="nc" id="L25">fun TcOperationCard(</span>
+    operation: Operation,
+    onClick: () -&gt; Unit,
+<span class="nc bnc" id="L28" title="All 2 branches missed.">    modifier: Modifier = Modifier,</span>
+<span class="nc bnc" id="L29" title="All 20 branches missed.">) {</span>
+<span class="nc bnc" id="L30" title="All 2 branches missed.">    TcCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {</span>
+<span class="nc" id="L31">        Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {</span>
+<span class="nc" id="L32">            Row(</span>
+<span class="nc" id="L33">                Modifier.fillMaxWidth(),</span>
+<span class="nc" id="L34">                horizontalArrangement = Arrangement.SpaceBetween,</span>
+<span class="nc" id="L35">                verticalAlignment = Alignment.CenterVertically,</span>
+            ) {
+<span class="nc" id="L37">                TcStatusChip(</span>
+<span class="nc" id="L38">                    label = operation.type.label,</span>
+<span class="nc bnc" id="L39" title="All 2 branches missed.">                    color = if (operation.type == CommercialType.COMPRA) {</span>
+<span class="nc" id="L40">                        TcColor.CompraAccent</span>
+<span class="nc" id="L41">                    } else {</span>
+<span class="nc" id="L42">                        TcColor.VentaAccent</span>
+                    },
+                )
+<span class="nc" id="L45">                TcStatusChip(</span>
+<span class="nc" id="L46">                    label = operation.status.label,</span>
+<span class="nc" id="L47">                    color = tcStatusTone(operation.status.name),</span>
+                )
+<span class="nc" id="L49">            }</span>
+<span class="nc" id="L50">            MoneyDisplay(</span>
+<span class="nc" id="L51">                formatMoneyShort(operation.requestedAmount),</span>
+<span class="nc" id="L52">                size = MoneySize.Medium,</span>
+            )
+<span class="nc" id="L54">            Text(</span>
+<span class="nc" id="L55">                &quot;${operation.sourceCurrencyCode} → ${operation.targetCurrencyCode} · ${operation.id.take(13)}&quot;,</span>
+<span class="nc" id="L56">                style = TcType.Label01,</span>
+<span class="nc" id="L57">                color = TcColor.TextSecondary,</span>
+            )
+<span class="nc bnc" id="L59" title="All 2 branches missed.">            operation.finalTargetAmount?.let {</span>
+<span class="nc" id="L60">                MoneyDisplay(</span>
+<span class="nc" id="L61">                    &quot;Final: ${formatMoneyShort(it)}&quot;,</span>
+<span class="nc" id="L62">                    size = MoneySize.Small,</span>
+<span class="nc" id="L63">                    color = TcColor.TextSecondary,</span>
+                )
+<span class="nc" id="L65">            }</span>
+<span class="nc" id="L66">        }</span>
+<span class="nc" id="L67">    }</span>
+<span class="nc bnc" id="L68" title="All 2 branches missed.">}</span>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

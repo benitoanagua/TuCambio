@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.tucambio.app.NavGraphTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-11-30T20:17:53.639Z" hostname="NB113-0191" time="0.017">
+  <properties/>
+  <testcase name="guard de rutas redirige a home sin capacidad y permite con ella" classname="com.tucambio.app.NavGraphTest" time="0.015"/>
+  <testcase name="rutas parametrizadas y deep link evaluan la misma guardia" classname="com.tucambio.app.NavGraphTest" time="0.0"/>
+  <testcase name="tasas ve rates pero no liquidaciones caja ni admin" classname="com.tucambio.app.NavGraphTest" time="0.0"/>
+  <testcase name="socio no ve tasas liquidaciones caja ni entradas de gestion en mas" classname="com.tucambio.app.NavGraphTest" time="0.0"/>
+  <testcase name="operaciones ve liquidaciones caja y sync pero no rates ni admin" classname="com.tucambio.app.NavGraphTest" time="0.0"/>
+  <testcase name="admin ve todos los destinos" classname="com.tucambio.app.NavGraphTest" time="0.001"/>
+  <testcase name="labels centralizados cubren todas las rutas registradas" classname="com.tucambio.app.NavGraphTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

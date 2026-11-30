@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Operation.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.domain.model</a> &gt; <span class="el_source">Operation.kt</span></div><h1>Operation.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.domain.model
+
+import java.math.BigDecimal
+
+/**
+ * Operación: intención de conversión monedaOrigen → monedaDestino (spec O01).
+ *
+ * - `type` es terminología de usuario: COMPRA = el usuario entrega la moneda
+ *   base del par y recibe la quote (multiplica por `rate.buy`);
+ *   VENTA = entrega la quote y recibe la base (divide por `rate.sell`).
+ *   Los códigos de moneda se guardan explícitos e inmutables.
+ * - La tasa NO se fija al crear: se aplica cuando el movimiento de origen
+ *   queda CONFIRMADO, usando el instante efectivo de ese movimiento (spec §17).
+ * - El destino de liquidación se congela como snapshot al solicitarla (spec §38).
+ */
+<span class="pc bpc" id="L16" title="5 of 10 branches missed.">data class Operation(</span>
+<span class="fc" id="L17">    val id: String,</span>
+<span class="fc" id="L18">    val type: CommercialType,</span>
+<span class="pc" id="L19">    val pairId: String,</span>
+<span class="fc" id="L20">    val sourceCurrencyCode: String,</span>
+<span class="fc" id="L21">    val targetCurrencyCode: String,</span>
+<span class="fc" id="L22">    val requestedAmount: Money,</span>
+    /** Estimación previa; no es vinculante (spec §20–21). */
+<span class="pc" id="L24">    val estimatedTargetAmount: Money?,</span>
+<span class="pc" id="L25">    val estimateRateId: String?,</span>
+    /** Snapshot de la tasa aplicada tras verificar el origen. */
+<span class="pc" id="L27">    val appliedRateId: String?,</span>
+<span class="pc" id="L28">    val appliedRateValue: BigDecimal?,</span>
+<span class="pc" id="L29">    val appliedRateAt: Long?,</span>
+    /** Verificado origen. */
+<span class="pc" id="L31">    val sourceMovementId: String?,</span>
+    /** Verificado destino. */
+<span class="pc" id="L33">    val destinationMovementId: String?,</span>
+    /** Snapshot del canal/destino utilizado para liquidar. */
+<span class="pc" id="L35">    val destinationId: String?,</span>
+<span class="pc" id="L36">    val destinationSnapshot: String?,</span>
+<span class="fc" id="L37">    val finalTargetAmount: Money?,</span>
+<span class="fc" id="L38">    val status: OperationStatus,</span>
+<span class="pc" id="L39">    val ownerId: String,</span>
+<span class="pc" id="L40">    val createdBy: String,</span>
+<span class="fc" id="L41">    val createdAt: Long,</span>
+<span class="pc" id="L42">    val updatedAt: Long,</span>
+<span class="pc" id="L43">    val expiresAt: Long?,</span>
+<span class="pc" id="L44">    val cancelReason: String?,</span>
+<span class="pc" id="L45">    val rejectReason: String?,</span>
+    /** Hecho externo confirmado al finalizar: instante y importe del destino. */
+<span class="pc" id="L47">    val destinationConfirmedAt: Long? = null,</span>
+<span class="pc" id="L48">    val destinationConfirmedAmount: Money? = null,</span>
+    /** Versión optimista persistida: detecta contexto obsoleto (expected_version). */
+<span class="pc" id="L50">    val version: Int = 1,</span>
+    /** Clave de idempotencia de la creación; única cuando no es nula. */
+<span class="pc" id="L52">    val idempotencyKey: String? = null,</span>
+    /** Canal de depósito mostrado al cliente al crear la operación (G-CTA-02). */
+<span class="pc" id="L54">    val depositDestinationId: String? = null,</span>
+<span class="pc" id="L55">    val depositDestinationSnapshot: String? = null,</span>
+    /**
+     * Autorización de cuenta de terceros (D08/ADR-009): destino, declaración
+     * del titular y aprobación/rechazo de OPERACIONES. Por operación y por
+     * destino; cambiar de destino invalida la autorización.
+     */
+<span class="pc" id="L61">    val thirdPartyDestinationId: String? = null,</span>
+<span class="pc" id="L62">    val thirdPartyDeclaredBy: String? = null,</span>
+<span class="pc" id="L63">    val thirdPartyDeclaredAt: Long? = null,</span>
+<span class="pc" id="L64">    val thirdPartyDeclaredReason: String? = null,</span>
+<span class="pc" id="L65">    val thirdPartyApprovedBy: String? = null,</span>
+<span class="pc" id="L66">    val thirdPartyApprovedAt: Long? = null,</span>
+<span class="pc" id="L67">    val thirdPartyRejectionReason: String? = null,</span>
+<span class="fc" id="L68">) {</span>
+<span class="fc" id="L69">    init {</span>
+<span class="pc bpc" id="L70" title="2 of 4 branches missed.">        require(sourceCurrencyCode != targetCurrencyCode) { &quot;Origen y destino deben ser distintos&quot; }</span>
+<span class="pc bpc" id="L71" title="1 of 2 branches missed.">        require(requestedAmount.currencyCode == sourceCurrencyCode) {</span>
+<span class="nc" id="L72">            &quot;El monto solicitado debe estar en la moneda origen&quot;</span>
+        }
+<span class="fc" id="L74">    }</span>
+
+<span class="nc" id="L76">    val isTerminal: Boolean get() = status.isTerminal()</span>
+
+    fun canTransitionTo(target: OperationStatus): Boolean =
+<span class="nc" id="L79">        target in status.allowedTransitions()</span>
+}
+
+<span class="pc" id="L82">enum class OperationStatus(val label: String) {</span>
+<span class="fc" id="L83">    BORRADOR(&quot;Borrador&quot;),</span>
+<span class="fc" id="L84">    PENDIENTE(&quot;Pendiente&quot;),</span>
+<span class="fc" id="L85">    EN_VERIFICACION(&quot;En verificación&quot;),</span>
+<span class="fc" id="L86">    PENDIENTE_LIQUIDACION(&quot;Pendiente de liquidación&quot;),</span>
+<span class="fc" id="L87">    EN_LIQUIDACION(&quot;En liquidación&quot;),</span>
+<span class="fc" id="L88">    FINALIZADA(&quot;Finalizada&quot;),</span>
+<span class="fc" id="L89">    CANCELADA(&quot;Cancelada&quot;),</span>
+<span class="fc" id="L90">    EXPIRADA(&quot;Expirada&quot;),</span>
+<span class="fc" id="L91">    RECHAZADA(&quot;Rechazada&quot;),</span>
+    ;
+
+<span class="fc" id="L94">    fun isTerminal(): Boolean = this in TERMINAL</span>
+
+<span class="fc" id="L96">    fun canTransitionTo(target: OperationStatus): Boolean = target in allowedTransitions()</span>
+
+    /** Transiciones explícitas y validadas (spec §29–32). */
+<span class="fc bfc" id="L99" title="All 6 branches covered.">    fun allowedTransitions(): Set&lt;OperationStatus&gt; = when (this) {</span>
+<span class="fc" id="L100">        BORRADOR -&gt; setOf(PENDIENTE, CANCELADA)</span>
+<span class="fc" id="L101">        PENDIENTE -&gt; setOf(EN_VERIFICACION, CANCELADA, EXPIRADA)</span>
+<span class="fc" id="L102">        EN_VERIFICACION -&gt; setOf(PENDIENTE_LIQUIDACION, RECHAZADA, CANCELADA)</span>
+<span class="fc" id="L103">        PENDIENTE_LIQUIDACION -&gt; setOf(EN_LIQUIDACION, CANCELADA, EXPIRADA)</span>
+<span class="fc" id="L104">        EN_LIQUIDACION -&gt; setOf(FINALIZADA, CANCELADA)</span>
+<span class="fc" id="L105">        FINALIZADA, CANCELADA, EXPIRADA, RECHAZADA -&gt; emptySet()</span>
+<span class="fc" id="L106">    }</span>
+
+    companion object {
+<span class="pc" id="L109">        val TERMINAL = setOf(FINALIZADA, CANCELADA, EXPIRADA, RECHAZADA)</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

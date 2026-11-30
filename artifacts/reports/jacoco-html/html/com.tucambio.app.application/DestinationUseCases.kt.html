@@ -1,0 +1,303 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DestinationUseCases.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.application</a> &gt; <span class="el_source">DestinationUseCases.kt</span></div><h1>DestinationUseCases.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.application
+
+import com.tucambio.app.domain.model.*
+import com.tucambio.app.domain.repository.*
+import kotlinx.coroutines.flow.Flow
+
+/** Canales/destinos de pago: CRUD, vigencia y selección para liquidación. */
+<span class="nc" id="L8">class DestinationUseCases(</span>
+<span class="nc" id="L9">    private val destinations: DestinationRepository,</span>
+<span class="nc" id="L10">    private val audit: AuditRepository,</span>
+<span class="nc" id="L11">    private val catalog: CatalogRepository,</span>
+) {
+
+<span class="nc" id="L14">    fun observeDestinations(): Flow&lt;List&lt;Destination&gt;&gt; = destinations.observeDestinations()</span>
+<span class="nc" id="L15">    suspend fun destinations() = destinations.destinations()</span>
+<span class="nc" id="L16">    suspend fun destination(id: String) = destinations.destination(id)</span>
+<span class="nc" id="L17">    suspend fun usableFor(</span>
+        currencyCode: String,
+<span class="nc" id="L19">        instant: Long = System.currentTimeMillis(),</span>
+<span class="nc" id="L20">        direction: DestinationDirection? = null,</span>
+<span class="nc" id="L21">    ) = destinations.usableDestinationsFor(currencyCode, instant)</span>
+<span class="nc bnc" id="L22" title="All 4 branches missed.">        .filter { direction == null || it.direction == direction }</span>
+
+    /**
+     * Destinos de pago utilizables por una operación (G-LIQ-03): moneda y
+     * vigencia, dirección PAGO, y del propietario de la operación o de la casa.
+     * Ordenados: predeterminado del propietario primero.
+     */
+<span class="nc" id="L29">    suspend fun payoutDestinationsFor(</span>
+        ownerId: String,
+        currencyCode: String,
+<span class="nc" id="L32">        instant: Long = System.currentTimeMillis(),</span>
+<span class="nc" id="L33">    ): List&lt;Destination&gt; = usableFor(currencyCode, instant, DestinationDirection.PAGO)</span>
+<span class="nc bnc" id="L34" title="All 4 branches missed.">        .filter { it.ownerId == null || it.ownerId == ownerId }</span>
+<span class="nc" id="L35">        .sortedWith(compareByDescending&lt;Destination&gt; { it.isDefault }.thenBy { it.label })</span>
+
+    /** Canales de depósito (los define la casa; el cliente solo los consulta). */
+<span class="nc" id="L38">    suspend fun depositChannelsFor(</span>
+        currencyCode: String,
+<span class="nc" id="L40">        instant: Long = System.currentTimeMillis(),</span>
+<span class="nc" id="L41">    ): List&lt;Destination&gt; = usableFor(currencyCode, instant, DestinationDirection.DEPOSITO)</span>
+<span class="nc bnc" id="L42" title="All 2 branches missed.">        .filter { it.ownerId == null }</span>
+<span class="nc" id="L43">        .sortedWith(compareByDescending&lt;Destination&gt; { it.isDefault }.thenBy { it.label })</span>
+
+<span class="nc" id="L45">    suspend fun create(</span>
+        actor: UserProfile,
+        label: String,
+        institution: String,
+        currencyCode: String,
+        channelType: ChannelType,
+        accountHolder: String?,
+        accountNumber: String?,
+        walletAddress: String?,
+        qrPayload: String?,
+        verificationMethod: VerificationMethod?,
+        validFrom: Long,
+        validUntil: Long?,
+<span class="nc" id="L58">        direction: DestinationDirection = DestinationDirection.PAGO,</span>
+<span class="nc" id="L59">        ownerId: String? = null,</span>
+<span class="nc" id="L60">        isDefault: Boolean = false,</span>
+<span class="nc" id="L61">        thirdParty: Boolean = false,</span>
+    ): Destination {
+<span class="nc" id="L63">        val isAdmin = actor.can(Capability.ADMINISTRAR)</span>
+        // Los canales de depósito son de la casa; los destinos de pago del
+        // cliente (ownerId = actor) solo los crea el SOCIO. La administración
+        // puede crear tanto canales de casa (ownerId = null) como destinos
+        // asignados a un cliente.
+<span class="nc bnc" id="L68" title="All 6 branches missed.">        require(direction == DestinationDirection.PAGO || isAdmin) {</span>
+<span class="nc" id="L69">            &quot;Solo la administración puede crear canales de depósito&quot;</span>
+        }
+<span class="nc bnc" id="L71" title="All 2 branches missed.">        val effectiveOwner = if (isAdmin) ownerId else actor.id</span>
+<span class="nc bnc" id="L72" title="All 2 branches missed.">        if (isAdmin) {</span>
+<span class="nc" id="L73">            actor.require(Capability.ADMINISTRAR)</span>
+        } else {
+<span class="nc bnc" id="L75" title="All 4 branches missed.">            require(actor.role == Role.SOCIO) {</span>
+<span class="nc" id="L76">                &quot;Solo el cliente (SOCIO) gestiona sus destinos de pago&quot;</span>
+            }
+        }
+<span class="nc" id="L79">        validateDestination(currencyCode, channelType, validFrom, validUntil,</span>
+<span class="nc" id="L80">            accountNumber, walletAddress, qrPayload)</span>
+<span class="nc bnc" id="L81" title="All 4 branches missed.">        val dest = Destination(</span>
+<span class="nc" id="L82">            id = Ids.newId(&quot;dst&quot;),</span>
+<span class="nc" id="L83">            label = label.trim(),</span>
+<span class="nc" id="L84">            institution = institution.trim(),</span>
+<span class="nc" id="L85">            currencyCode = Currency.codeOf(currencyCode),</span>
+<span class="nc" id="L86">            channelType = channelType,</span>
+<span class="nc bnc" id="L87" title="All 6 branches missed.">            accountHolder = accountHolder?.takeIf { it.isNotBlank() },</span>
+<span class="nc bnc" id="L88" title="All 6 branches missed.">            accountNumber = accountNumber?.takeIf { it.isNotBlank() },</span>
+<span class="nc bnc" id="L89" title="All 6 branches missed.">            walletAddress = walletAddress?.takeIf { it.isNotBlank() },</span>
+<span class="nc bnc" id="L90" title="All 6 branches missed.">            qrPayload = qrPayload?.takeIf { it.isNotBlank() },</span>
+<span class="nc" id="L91">            verificationMethod = verificationMethod,</span>
+<span class="nc" id="L92">            direction = direction,</span>
+<span class="nc" id="L93">            ownerId = effectiveOwner,</span>
+<span class="nc" id="L94">            isDefault = isDefault,</span>
+<span class="nc" id="L95">            active = true,</span>
+<span class="nc" id="L96">            validFrom = validFrom,</span>
+<span class="nc" id="L97">            validUntil = validUntil,</span>
+<span class="nc" id="L98">            createdBy = actor.id,</span>
+<span class="nc" id="L99">            createdAt = System.currentTimeMillis(),</span>
+<span class="nc bnc" id="L100" title="All 4 branches missed.">            thirdParty = thirdParty &amp;&amp; direction == DestinationDirection.PAGO,</span>
+        )
+<span class="nc bnc" id="L102" title="All 2 branches missed.">        if (isDefault) clearOtherDefaults(dest)</span>
+<span class="nc" id="L103">        destinations.upsertDestination(dest)</span>
+<span class="nc" id="L104">        audit.audit(&quot;Destination&quot;, dest.id, &quot;DESTINATION_CREATED&quot;, actor,</span>
+<span class="nc bnc" id="L105" title="All 4 branches missed.">            &quot;${dest.label} dir=${direction.name} owner=${effectiveOwner ?: &quot;casa&quot;} thirdParty=$thirdParty&quot;)</span>
+<span class="nc" id="L106">        return dest</span>
+    }
+
+    /**
+     * Rotación de canal (G-CTA-01): crea el sucesor con los mismos datos y
+     * cierra la vigencia del anterior. Los snapshots históricos de operaciones
+     * no cambian porque congelaan el destino en el momento del uso.
+     */
+<span class="nc" id="L114">    suspend fun replaceWith(</span>
+        actor: UserProfile,
+        id: String,
+<span class="nc" id="L117">        label: String? = null,</span>
+<span class="nc" id="L118">        institution: String? = null,</span>
+<span class="nc" id="L119">        accountNumber: String? = null,</span>
+<span class="nc" id="L120">        walletAddress: String? = null,</span>
+<span class="nc" id="L121">        qrPayload: String? = null,</span>
+<span class="nc" id="L122">        verificationMethod: VerificationMethod? = null,</span>
+<span class="nc" id="L123">        validUntil: Long? = null,</span>
+<span class="nc" id="L124">        isDefault: Boolean? = null,</span>
+    ): Destination {
+<span class="nc" id="L126">        actor.require(Capability.ADMINISTRAR)</span>
+<span class="nc bnc" id="L127" title="All 2 branches missed.">        val current = destinations.destination(id) ?: error(&quot;Destino inexistente&quot;)</span>
+<span class="nc" id="L128">        val now = System.currentTimeMillis()</span>
+<span class="nc bnc" id="L129" title="All 2 branches missed.">        val closed = current.copy(validUntil = now.coerceAtMost(current.validUntil ?: Long.MAX_VALUE))</span>
+<span class="nc" id="L130">        destinations.upsertDestination(closed)</span>
+<span class="nc" id="L131">        val successor = current.copy(</span>
+<span class="nc" id="L132">            id = Ids.newId(&quot;dst&quot;),</span>
+<span class="nc bnc" id="L133" title="All 10 branches missed.">            label = label?.trim()?.takeIf { it.isNotBlank() } ?: current.label,</span>
+<span class="nc bnc" id="L134" title="All 10 branches missed.">            institution = institution?.trim()?.takeIf { it.isNotBlank() } ?: current.institution,</span>
+<span class="nc bnc" id="L135" title="All 10 branches missed.">            accountNumber = accountNumber?.trim()?.takeIf { it.isNotBlank() } ?: current.accountNumber,</span>
+<span class="nc bnc" id="L136" title="All 10 branches missed.">            walletAddress = walletAddress?.trim()?.takeIf { it.isNotBlank() } ?: current.walletAddress,</span>
+<span class="nc bnc" id="L137" title="All 10 branches missed.">            qrPayload = qrPayload?.trim()?.takeIf { it.isNotBlank() } ?: current.qrPayload,</span>
+<span class="nc bnc" id="L138" title="All 2 branches missed.">            verificationMethod = verificationMethod ?: current.verificationMethod,</span>
+<span class="nc bnc" id="L139" title="All 2 branches missed.">            isDefault = isDefault ?: current.isDefault,</span>
+<span class="nc" id="L140">            active = true,</span>
+<span class="nc" id="L141">            validFrom = now,</span>
+<span class="nc" id="L142">            validUntil = validUntil,</span>
+<span class="nc" id="L143">            createdBy = actor.id,</span>
+<span class="nc" id="L144">            createdAt = now,</span>
+        )
+<span class="nc" id="L146">        validateDestination(successor.currencyCode, successor.channelType, successor.validFrom,</span>
+<span class="nc" id="L147">            successor.validUntil, successor.accountNumber, successor.walletAddress,</span>
+<span class="nc" id="L148">            successor.qrPayload)</span>
+<span class="nc bnc" id="L149" title="All 2 branches missed.">        if (successor.isDefault) clearOtherDefaults(successor)</span>
+<span class="nc" id="L150">        destinations.upsertDestination(successor)</span>
+<span class="nc" id="L151">        audit.audit(&quot;Destination&quot;, successor.id, &quot;DESTINATION_ROTATED&quot;, actor,</span>
+<span class="nc" id="L152">            &quot;succeeds=$id (${current.label})&quot;)</span>
+<span class="nc" id="L153">        audit.audit(&quot;Destination&quot;, id, &quot;DESTINATION_ROTATION_CLOSED&quot;, actor,</span>
+<span class="nc" id="L154">            &quot;validUntil=$now&quot;)</span>
+<span class="nc" id="L155">        return successor</span>
+    }
+
+    /** Un solo predeterminado por propietario+moneda+dirección. */
+<span class="nc" id="L159">    private suspend fun clearOtherDefaults(dest: Destination) {</span>
+<span class="nc" id="L160">        destinations.destinations()</span>
+<span class="nc" id="L161">            .filter {</span>
+<span class="nc bnc" id="L162" title="All 6 branches missed.">                it.id != dest.id &amp;&amp; it.isDefault &amp;&amp; it.ownerId == dest.ownerId &amp;&amp;</span>
+<span class="nc bnc" id="L163" title="All 4 branches missed.">                    it.currencyCode == dest.currencyCode &amp;&amp; it.direction == dest.direction</span>
+            }
+<span class="nc" id="L165">            .forEach { destinations.upsertDestination(it.copy(isDefault = false)) }</span>
+<span class="nc" id="L166">    }</span>
+
+
+    /**
+     * Actualiza los datos operativos del destino. Las operaciones existentes
+     * conservan el snapshot previo, por lo que esta edición no reescribe historia.
+     */
+<span class="nc" id="L173">    suspend fun update(</span>
+        actor: UserProfile,
+        id: String,
+        label: String,
+        institution: String,
+        currencyCode: String,
+        channelType: ChannelType,
+        accountHolder: String?,
+        accountNumber: String?,
+        walletAddress: String?,
+        qrPayload: String?,
+        verificationMethod: VerificationMethod?,
+        validFrom: Long,
+        validUntil: Long?,
+<span class="nc" id="L187">        isDefault: Boolean? = null,</span>
+<span class="nc" id="L188">        thirdParty: Boolean? = null,</span>
+    ): Destination {
+<span class="nc" id="L190">        actor.require(Capability.ADMINISTRAR)</span>
+<span class="nc bnc" id="L191" title="All 2 branches missed.">        val current = destinations.destination(id) ?: error(&quot;Destino inexistente&quot;)</span>
+<span class="nc" id="L192">        validateDestination(currencyCode, channelType, validFrom, validUntil,</span>
+<span class="nc" id="L193">            accountNumber, walletAddress, qrPayload)</span>
+<span class="nc" id="L194">        val updated = current.copy(</span>
+<span class="nc" id="L195">            label = label.trim(),</span>
+<span class="nc" id="L196">            institution = institution.trim(),</span>
+<span class="nc" id="L197">            currencyCode = Currency.codeOf(currencyCode),</span>
+<span class="nc" id="L198">            channelType = channelType,</span>
+<span class="nc bnc" id="L199" title="All 8 branches missed.">            accountHolder = accountHolder?.trim()?.takeIf { it.isNotBlank() },</span>
+<span class="nc bnc" id="L200" title="All 8 branches missed.">            accountNumber = accountNumber?.trim()?.takeIf { it.isNotBlank() },</span>
+<span class="nc bnc" id="L201" title="All 8 branches missed.">            walletAddress = walletAddress?.trim()?.takeIf { it.isNotBlank() },</span>
+<span class="nc bnc" id="L202" title="All 8 branches missed.">            qrPayload = qrPayload?.trim()?.takeIf { it.isNotBlank() },</span>
+<span class="nc" id="L203">            verificationMethod = verificationMethod,</span>
+<span class="nc bnc" id="L204" title="All 2 branches missed.">            isDefault = isDefault ?: current.isDefault,</span>
+<span class="nc" id="L205">            validFrom = validFrom,</span>
+<span class="nc" id="L206">            validUntil = validUntil,</span>
+<span class="nc bnc" id="L207" title="All 2 branches missed.">            thirdParty = thirdParty ?: current.thirdParty,</span>
+        )
+<span class="nc bnc" id="L209" title="All 2 branches missed.">        if (updated.isDefault) clearOtherDefaults(updated)</span>
+<span class="nc" id="L210">        destinations.upsertDestination(updated)</span>
+<span class="nc" id="L211">        audit.audit(&quot;Destination&quot;, id, &quot;DESTINATION_UPDATED&quot;, actor, updated.label)</span>
+<span class="nc" id="L212">        return updated</span>
+    }
+
+    /**
+     * El cliente edita sus propios destinos de pago (G-LIQ-03): etiqueta,
+     * datos de cobro y predeterminado. No puede tocar dirección, moneda,
+     * vigencia ni desactivar (eso lo hace la casa por rotación).
+     */
+    suspend fun updateOwn(
+        actor: UserProfile,
+        id: String,
+        label: String,
+        accountHolder: String?,
+        accountNumber: String?,
+        walletAddress: String?,
+        qrPayload: String?,
+        isDefault: Boolean?,
+    ): Destination {
+<span class="nc" id="L230">        actor.require(Capability.OPERAR)</span>
+<span class="nc bnc" id="L231" title="All 4 branches missed.">        require(actor.role == Role.SOCIO) {</span>
+<span class="nc" id="L232">            &quot;Solo el cliente (SOCIO) edita sus destinos de pago&quot;</span>
+        }
+<span class="nc bnc" id="L234" title="All 2 branches missed.">        val current = destinations.destination(id) ?: error(&quot;Destino inexistente&quot;)</span>
+<span class="nc bnc" id="L235" title="All 6 branches missed.">        require(current.ownerId == actor.id &amp;&amp; current.direction == DestinationDirection.PAGO) {</span>
+<span class="nc" id="L236">            &quot;Solo puedes editar tus propios destinos de pago&quot;</span>
+        }
+<span class="nc bnc" id="L238" title="All 2 branches missed.">        require(current.isUsableAt(System.currentTimeMillis())) { &quot;El destino no está vigente&quot; }</span>
+<span class="nc" id="L239">        validateDestination(current.currencyCode, current.channelType, current.validFrom,</span>
+<span class="nc" id="L240">            current.validUntil, accountNumber, walletAddress, qrPayload)</span>
+<span class="nc" id="L241">        val updated = current.copy(</span>
+<span class="nc" id="L242">            label = label.trim(),</span>
+<span class="nc bnc" id="L243" title="All 8 branches missed.">            accountHolder = accountHolder?.trim()?.takeIf { it.isNotBlank() },</span>
+<span class="nc bnc" id="L244" title="All 8 branches missed.">            accountNumber = accountNumber?.trim()?.takeIf { it.isNotBlank() },</span>
+<span class="nc bnc" id="L245" title="All 8 branches missed.">            walletAddress = walletAddress?.trim()?.takeIf { it.isNotBlank() },</span>
+<span class="nc bnc" id="L246" title="All 8 branches missed.">            qrPayload = qrPayload?.trim()?.takeIf { it.isNotBlank() },</span>
+<span class="nc bnc" id="L247" title="All 2 branches missed.">            isDefault = isDefault ?: current.isDefault,</span>
+        )
+<span class="nc bnc" id="L249" title="All 2 branches missed.">        if (updated.isDefault) clearOtherDefaults(updated)</span>
+<span class="nc" id="L250">        destinations.upsertDestination(updated)</span>
+<span class="nc" id="L251">        audit.audit(&quot;Destination&quot;, id, &quot;DESTINATION_UPDATED&quot;, actor, updated.label)</span>
+<span class="nc" id="L252">        return updated</span>
+    }
+
+    /** El cliente desactiva un destino propio que ya no usa. */
+    suspend fun deactivateOwn(actor: UserProfile, id: String) {
+<span class="nc" id="L257">        actor.require(Capability.OPERAR)</span>
+<span class="nc bnc" id="L258" title="All 4 branches missed.">        require(actor.role == Role.SOCIO) {</span>
+<span class="nc" id="L259">            &quot;Solo el cliente (SOCIO) desactiva sus destinos de pago&quot;</span>
+        }
+<span class="nc bnc" id="L261" title="All 2 branches missed.">        val current = destinations.destination(id) ?: error(&quot;Destino inexistente&quot;)</span>
+<span class="nc bnc" id="L262" title="All 6 branches missed.">        require(current.ownerId == actor.id &amp;&amp; current.direction == DestinationDirection.PAGO) {</span>
+<span class="nc" id="L263">            &quot;Solo puedes desactivar tus propios destinos de pago&quot;</span>
+        }
+<span class="nc" id="L265">        destinations.upsertDestination(current.copy(active = false, isDefault = false))</span>
+<span class="nc" id="L266">        audit.audit(&quot;Destination&quot;, id, &quot;DESTINATION_DEACTIVATED&quot;, actor)</span>
+<span class="nc" id="L267">    }</span>
+
+    private suspend fun validateDestination(
+        currencyCode: String,
+        channelType: ChannelType,
+        validFrom: Long,
+        validUntil: Long?,
+        accountNumber: String?,
+        walletAddress: String?,
+        qrPayload: String?,
+    ) {
+<span class="nc" id="L278">        val code = Currency.codeOf(currencyCode)</span>
+<span class="nc bnc" id="L279" title="All 2 branches missed.">        val currency = catalog.currency(code) ?: error(&quot;Moneda inexistente: $code&quot;)</span>
+<span class="nc bnc" id="L280" title="All 2 branches missed.">        require(currency.enabled) { &quot;La moneda $code está deshabilitada&quot; }</span>
+<span class="nc bnc" id="L281" title="All 4 branches missed.">        require(validFrom &gt; 0) { &quot;Inicio de vigencia inválido&quot; }</span>
+<span class="nc bnc" id="L282" title="All 6 branches missed.">        require(validUntil == null || validUntil &gt; validFrom) { &quot;Vigencia inválida&quot; }</span>
+<span class="nc" id="L283">        val hasDetails = listOf(accountNumber, walletAddress, qrPayload)</span>
+<span class="nc bnc" id="L284" title="All 6 branches missed.">            .any { !it.isNullOrBlank() }</span>
+<span class="nc bnc" id="L285" title="All 3 branches missed.">        when (channelType) {</span>
+<span class="nc bnc" id="L286" title="All 8 branches missed.">            ChannelType.BANK_TRANSFER -&gt; require(!accountNumber.isNullOrBlank()) {</span>
+<span class="nc" id="L287">                &quot;Una transferencia bancaria requiere número o identificador de cuenta&quot;</span>
+            }
+<span class="nc bnc" id="L289" title="All 2 branches missed.">            ChannelType.WALLET, ChannelType.OTHER -&gt; require(hasDetails) {</span>
+<span class="nc" id="L290">                &quot;El destino requiere cuenta, dirección o payload&quot;</span>
+            }
+<span class="nc" id="L292">            ChannelType.CASH -&gt; Unit</span>
+        }
+<span class="nc" id="L294">    }</span>
+
+    suspend fun setActive(actor: UserProfile, id: String, active: Boolean) {
+<span class="nc" id="L297">        actor.require(Capability.ADMINISTRAR)</span>
+<span class="nc bnc" id="L298" title="All 2 branches missed.">        val dest = destinations.destination(id) ?: error(&quot;Destino inexistente&quot;)</span>
+<span class="nc bnc" id="L299" title="All 2 branches missed.">        destinations.upsertDestination(dest.copy(active = active))</span>
+<span class="nc bnc" id="L300" title="All 2 branches missed.">        audit.audit(&quot;Destination&quot;, id, if (active) &quot;DESTINATION_ACTIVATED&quot; else &quot;DESTINATION_DEACTIVATED&quot;, actor)</span>
+<span class="nc" id="L301">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

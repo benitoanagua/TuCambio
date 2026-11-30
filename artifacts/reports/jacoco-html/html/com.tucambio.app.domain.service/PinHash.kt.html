@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PinHash.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.domain.service</a> &gt; <span class="el_source">PinHash.kt</span></div><h1>PinHash.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.domain.service
+
+import java.security.MessageDigest
+import java.security.SecureRandom
+
+/**
+ * PIN local con hash salted SHA-256 (&quot;salt$hex&quot;). Provisional pendiente de
+ * D01 (biometría/Supabase Auth); nunca se almacena el PIN en claro.
+ */
+object PinHash {
+<span class="fc" id="L11">    private val random = SecureRandom()</span>
+
+    fun hash(pin: String): String {
+<span class="fc" id="L14">        val salt = ByteArray(16).also { random.nextBytes(it) }</span>
+<span class="fc" id="L15">        val digest = MessageDigest.getInstance(&quot;SHA-256&quot;)</span>
+<span class="fc" id="L16">            .digest((salt + pin.toByteArray(Charsets.UTF_8)))</span>
+<span class="fc" id="L17">        return salt.joinToString(&quot;&quot;) { &quot;%02x&quot;.format(it) } + &quot;$&quot; +</span>
+<span class="fc" id="L18">            digest.joinToString(&quot;&quot;) { &quot;%02x&quot;.format(it) }</span>
+    }
+
+    fun matches(pin: String?, stored: String?): Boolean {
+<span class="fc bfc" id="L22" title="All 12 branches covered.">        if (pin.isNullOrBlank() || stored.isNullOrBlank()) return false</span>
+<span class="fc" id="L23">        val saltHex = stored.substringBefore('$')</span>
+<span class="fc" id="L24">        val expected = stored.substringAfter('$', &quot;&quot;)</span>
+<span class="fc bfc" id="L25" title="All 8 branches covered.">        if (saltHex.isEmpty() || expected.isEmpty()) return false</span>
+<span class="fc" id="L26">        val salt = saltHex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()</span>
+<span class="fc" id="L27">        val digest = MessageDigest.getInstance(&quot;SHA-256&quot;)</span>
+<span class="fc" id="L28">            .digest(salt + pin.toByteArray(Charsets.UTF_8))</span>
+<span class="fc" id="L29">            .joinToString(&quot;&quot;) { &quot;%02x&quot;.format(it) }</span>
+<span class="fc" id="L30">        return digest == expected</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

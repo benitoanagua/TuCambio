@@ -1,0 +1,532 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MovementScreens.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.ui.screens</a> &gt; <span class="el_source">MovementScreens.kt</span></div><h1>MovementScreens.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.ui.screens
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tucambio.app.domain.model.*
+import com.tucambio.app.domain.service.EffectiveInstant
+import com.tucambio.app.ui.*
+import com.tucambio.app.ui.components.*
+import com.tucambio.app.ui.layout.*
+import com.tucambio.app.ui.theme.*
+import java.time.*
+import java.util.*
+import androidx.compose.ui.res.stringResource
+import com.tucambio.app.R
+
+// ── Lista de movimientos ─────────────────────────────────────────────
+
+@Composable
+<span class="nc bnc" id="L29" title="All 18 branches missed.">fun MovementsScreen(vm: AppViewModel, onOpen: (String) -&gt; Unit, onCreate: () -&gt; Unit) {</span>
+<span class="nc" id="L30">    val movements by vm.movements.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L31">    val profile by vm.profile.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L32">    var showUnassociated by remember { mutableStateOf(false) }</span>
+<span class="nc" id="L33">    val me = profile</span>
+
+<span class="nc" id="L35">    val visible = movements.filter { m -&gt;</span>
+<span class="nc bnc" id="L36" title="All 4 branches missed.">        if (showUnassociated) m.operationId == null else true</span>
+    }
+
+<span class="nc bnc" id="L39" title="All 2 branches missed.">    Scaffold(</span>
+<span class="nc" id="L40">        floatingActionButton = {</span>
+<span class="nc bnc" id="L41" title="All 8 branches missed.">            if (me?.can(Capability.OPERAR) == true) {</span>
+<span class="nc bnc" id="L42" title="All 2 branches missed.">                FloatingActionButton(onClick = onCreate) { Icon(Icons.Default.Add, stringResource(R.string.registrar_movimiento)) }</span>
+            }
+<span class="nc" id="L44">        },</span>
+<span class="nc" id="L45">    ) { padding -&gt;</span>
+<span class="nc bnc" id="L46" title="All 2 branches missed.">        LazyColumn(</span>
+<span class="nc" id="L47">            Modifier.fillMaxSize().padding(padding).padding(horizontal = TcScreenMargin()),</span>
+<span class="nc" id="L48">            contentPadding = PaddingValues(vertical = TcSpacing.Space06),</span>
+<span class="nc" id="L49">            verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),</span>
+<span class="nc" id="L50">        ) {</span>
+<span class="nc bnc" id="L51" title="All 2 branches missed.">            item { TcPageHeader(stringResource(R.string.movimientos)) }</span>
+<span class="nc" id="L52">            item {</span>
+<span class="nc" id="L53">                Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {</span>
+<span class="nc bnc" id="L54" title="All 2 branches missed.">                    TcFilterChip(selected = !showUnassociated, onClick = { showUnassociated = false }, label = stringResource(R.string.todos))</span>
+<span class="nc" id="L55">                    TcFilterChip(selected = showUnassociated, onClick = { showUnassociated = true }, label = stringResource(R.string.sin_asociar))</span>
+<span class="nc" id="L56">                }</span>
+<span class="nc" id="L57">            }</span>
+<span class="nc bnc" id="L58" title="All 2 branches missed.">            if (visible.isEmpty()) {</span>
+<span class="nc" id="L59">                item {</span>
+<span class="nc bnc" id="L60" title="All 2 branches missed.">                    TcStatePanel(</span>
+<span class="nc" id="L61">                        state = TcContentState.Empty,</span>
+<span class="nc" id="L62">                        title = stringResource(R.string.sin_movimientos),</span>
+<span class="nc bnc" id="L63" title="All 2 branches missed.">                        message = if (showUnassociated) &quot;No hay movimientos sin operación asociada.&quot; else &quot;Todavía no hay movimientos.&quot;,</span>
+                    )
+<span class="nc" id="L65">                }</span>
+            }
+<span class="nc" id="L67">            items(visible, key = { it.id }) { m -&gt;</span>
+<span class="nc" id="L68">                TcMovementCard(m, onClick = { onOpen(m.id) })</span>
+            }
+<span class="nc" id="L70">        }</span>
+<span class="nc" id="L71">    }</span>
+<span class="nc bnc" id="L72" title="All 2 branches missed.">}</span>
+
+// ── Fecha/hora efectiva con zona IANA (G-MON-01) ─────────────────────
+
+/**
+ * Selector de fecha/hora local + zona horaria IANA que resuelve el instante
+ * efectivo real. Nunca acepta epoch crudo: el usuario expresa una hora local
+ * en una zona explícita y [EffectiveInstant] valida huecos y ambigüedades DST.
+ */
+@Composable
+<span class="nc" id="L82">fun EffectiveDateTimeField(</span>
+    epochMillis: Long,
+    zoneId: String,
+    onResolved: (epochMillis: Long, zoneId: String) -&gt; Unit,
+<span class="nc bnc" id="L86" title="All 2 branches missed.">    modifier: Modifier = Modifier,</span>
+<span class="nc bnc" id="L87" title="All 24 branches missed.">) {</span>
+<span class="nc bnc" id="L88" title="All 2 branches missed.">    var zone by remember(zoneId) { mutableStateOf(zoneId) }</span>
+<span class="nc" id="L89">    var error by remember { mutableStateOf&lt;String?&gt;(null) }</span>
+<span class="nc" id="L90">    var showPicker by remember { mutableStateOf(false) }</span>
+    // Zona vacía = zona del dispositivo; cualquier otro valor debe ser IANA válido.
+<span class="nc bnc" id="L92" title="All 2 branches missed.">    val zoneCandidate = zone.ifBlank { ZoneId.systemDefault().id }</span>
+<span class="nc" id="L93">    val zoneValid = EffectiveInstant.isValidZone(zoneCandidate)</span>
+
+<span class="nc" id="L95">    Column(modifier, verticalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {</span>
+<span class="nc" id="L96">        Text(</span>
+<span class="nc" id="L97">            &quot;Fecha/hora efectiva: ${EffectiveInstant.format(epochMillis, zoneId)}&quot;,</span>
+<span class="nc" id="L98">            style = TcType.Body01,</span>
+<span class="nc" id="L99">            color = TcColor.TextPrimary,</span>
+        )
+<span class="nc" id="L101">        Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {</span>
+<span class="nc" id="L102">            TcTextButton(</span>
+<span class="nc" id="L103">                enabled = zoneValid,</span>
+<span class="nc bnc" id="L104" title="All 2 branches missed.">                onClick = { onResolved(System.currentTimeMillis(), zoneCandidate) },</span>
+<span class="nc bnc" id="L105" title="All 2 branches missed.">            ) { Text(stringResource(R.string.ahora)) }</span>
+<span class="nc bnc" id="L106" title="All 2 branches missed.">            TcTextButton(enabled = zoneValid, onClick = { showPicker = true }) { Text(stringResource(R.string.elegir_fecha_hora)) }</span>
+<span class="nc" id="L107">        }</span>
+<span class="nc" id="L108">        TcTextField(</span>
+<span class="nc" id="L109">            value = zone,</span>
+<span class="nc" id="L110">            onValueChange = { zone = it.trim(); error = null },</span>
+<span class="nc" id="L111">            label = stringResource(R.string.zona_horaria_iana_2),</span>
+<span class="nc" id="L112">            singleLine = true,</span>
+<span class="nc bnc" id="L113" title="All 6 branches missed.">            isError = zone.isNotBlank() &amp;&amp; !zoneValid,</span>
+        )
+<span class="nc bnc" id="L115" title="All 6 branches missed.">        if (zone.isNotBlank() &amp;&amp; !zoneValid) {</span>
+<span class="nc" id="L116">            Text(stringResource(R.string.zona_desconocida_ej_america_la_paz_europe_madrid),</span>
+<span class="nc" id="L117">                style = TcType.Label01, color = TcColor.Error)</span>
+<span class="nc bnc" id="L118" title="All 2 branches missed.">        } else if (zone.isBlank()) {</span>
+<span class="nc" id="L119">            Text(&quot;Vacío = zona del dispositivo (${ZoneId.systemDefault().id})&quot;,</span>
+<span class="nc" id="L120">                style = TcType.Label01, color = TcColor.TextSecondary)</span>
+        }
+<span class="nc bnc" id="L122" title="All 2 branches missed.">        error?.let {</span>
+<span class="nc" id="L123">            Text(it, style = TcType.HelperText01, color = TcColor.Error)</span>
+<span class="nc" id="L124">        }</span>
+<span class="nc" id="L125">    }</span>
+
+<span class="nc bnc" id="L127" title="All 4 branches missed.">    if (showPicker) {</span>
+<span class="nc" id="L128">        EffectiveDateTimePickerDialog(</span>
+<span class="nc" id="L129">            epochMillis = epochMillis,</span>
+<span class="nc" id="L130">            zoneId = zoneCandidate,</span>
+<span class="nc" id="L131">            onDismiss = { showPicker = false },</span>
+<span class="nc bnc" id="L132" title="All 2 branches missed.">            onConfirm = { resolvedEpoch, resolvedZone -&gt;</span>
+<span class="nc" id="L133">                onResolved(resolvedEpoch, resolvedZone)</span>
+<span class="nc" id="L134">                showPicker = false</span>
+<span class="nc" id="L135">            },</span>
+<span class="nc" id="L136">            onError = { message -&gt;</span>
+<span class="nc" id="L137">                error = message</span>
+<span class="nc" id="L138">                showPicker = false</span>
+<span class="nc" id="L139">            },</span>
+        )
+    }
+<span class="nc bnc" id="L142" title="All 2 branches missed.">}</span>
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+<span class="nc" id="L146">private fun EffectiveDateTimePickerDialog(</span>
+    epochMillis: Long,
+    zoneId: String,
+    onDismiss: () -&gt; Unit,
+    onConfirm: (Long, String) -&gt; Unit,
+    onError: (String) -&gt; Unit,
+<span class="nc bnc" id="L152" title="All 26 branches missed.">) {</span>
+<span class="nc bnc" id="L153" title="All 2 branches missed.">    val zone = EffectiveInstant.zoneOrNull(zoneId) ?: ZoneId.systemDefault()</span>
+<span class="nc" id="L154">    val zonedNow = ZonedDateTime.ofInstant(Instant.ofEpochMilli(epochMillis), zone)</span>
+<span class="nc" id="L155">    val dateState = rememberDatePickerState(</span>
+<span class="nc" id="L156">        initialSelectedDateMillis = zonedNow.toLocalDate()</span>
+<span class="nc" id="L157">            .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),</span>
+    )
+<span class="nc" id="L159">    val timeState = rememberTimePickerState(</span>
+<span class="nc" id="L160">        initialHour = zonedNow.hour,</span>
+<span class="nc" id="L161">        initialMinute = zonedNow.minute,</span>
+<span class="nc" id="L162">        is24Hour = true,</span>
+    )
+
+<span class="nc bnc" id="L165" title="All 2 branches missed.">    AlertDialog(</span>
+<span class="nc" id="L166">        onDismissRequest = onDismiss,</span>
+<span class="nc" id="L167">        containerColor = TcColor.SuperficiePrimaria,</span>
+<span class="nc bnc" id="L168" title="All 2 branches missed.">        title = { Text(stringResource(R.string.fecha_hora_efectiva), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },</span>
+<span class="nc" id="L169">        text = {</span>
+<span class="nc" id="L170">            Column {</span>
+<span class="nc" id="L171">                DatePicker(state = dateState, modifier = Modifier.height(TcSpacing.Space12 * 3 + TcSpacing.Space09))</span>
+<span class="nc" id="L172">                Spacer(Modifier.height(TcSpacing.Space03))</span>
+<span class="nc" id="L173">                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {</span>
+<span class="nc" id="L174">                    TimePicker(state = timeState)</span>
+<span class="nc" id="L175">                }</span>
+<span class="nc" id="L176">                Text(</span>
+<span class="nc" id="L177">                    &quot;Zona: ${zone.id}&quot;,</span>
+<span class="nc" id="L178">                    style = TcType.Body01,</span>
+<span class="nc" id="L179">                    color = TcColor.TextSecondary,</span>
+                )
+<span class="nc" id="L181">            }</span>
+<span class="nc" id="L182">        },</span>
+<span class="nc" id="L183">        confirmButton = {</span>
+<span class="nc bnc" id="L184" title="All 2 branches missed.">            TcPrimaryButton(</span>
+<span class="nc" id="L185">                onClick = {</span>
+<span class="nc bnc" id="L186" title="All 2 branches missed.">                    val dateMillis = dateState.selectedDateMillis</span>
+<span class="nc" id="L187">                        ?: return@TcPrimaryButton onError(&quot;Selecciona una fecha&quot;)</span>
+<span class="nc" id="L188">                    val date = Instant.ofEpochMilli(dateMillis)</span>
+<span class="nc" id="L189">                        .atZone(ZoneOffset.UTC).toLocalDate()</span>
+<span class="nc" id="L190">                    val local = LocalDateTime.of(date, LocalTime.of(timeState.hour, timeState.minute))</span>
+<span class="nc" id="L191">                    when (val r = EffectiveInstant.resolve(local, zone)) {</span>
+<span class="nc bnc" id="L192" title="All 2 branches missed.">                        is EffectiveInstant.Resolution.Resolved -&gt;</span>
+<span class="nc" id="L193">                            onConfirm(r.epochMillis, r.zoneId)</span>
+<span class="nc bnc" id="L194" title="All 2 branches missed.">                        EffectiveInstant.Resolution.NonExistent -&gt;</span>
+<span class="nc" id="L195">                            onError(&quot;Esa hora no existe en ${zone.id} por el cambio de hora; ajusta la hora&quot;)</span>
+<span class="nc" id="L196">                        is EffectiveInstant.Resolution.Ambiguous -&gt;</span>
+<span class="nc" id="L197">                            onError(&quot;Esa hora es ambigua en ${zone.id} por el cambio de hora; ajusta la hora&quot;)</span>
+                    }
+<span class="nc" id="L199">                },</span>
+<span class="nc bnc" id="L200" title="All 2 branches missed.">            ) { Text(stringResource(R.string.aceptar)) }</span>
+<span class="nc" id="L201">        },</span>
+<span class="nc bnc" id="L202" title="All 4 branches missed.">        dismissButton = { TcTextButton(onClick = onDismiss) { Text(stringResource(R.string.cancelar)) } },</span>
+    )
+<span class="nc bnc" id="L204" title="All 2 branches missed.">}</span>
+
+// ── Registrar movimiento ─────────────────────────────────────────────
+
+@Composable
+<span class="nc bnc" id="L209" title="All 14 branches missed.">fun RegisterMovementScreen(vm: AppViewModel, onDone: () -&gt; Unit) {</span>
+<span class="nc" id="L210">    val currencies by vm.currencies.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L211">    val counterparties by vm.counterpartiesFlow.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L212">    val profile by vm.profile.collectAsStateWithLifecycle()</span>
+<span class="nc bnc" id="L213" title="All 4 branches missed.">    val me = profile ?: return</span>
+
+<span class="nc" id="L215">    var currency by remember { mutableStateOf(&quot;USD&quot;) }</span>
+<span class="nc" id="L216">    var amount by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L217">    var direction by remember { mutableStateOf(MovementDirection.INGRESO) }</span>
+<span class="nc" id="L218">    var institution by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L219">    var reference by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L220">    var effectiveAt by remember { mutableStateOf(System.currentTimeMillis()) }</span>
+<span class="nc" id="L221">    var effectiveZone by remember { mutableStateOf(ZoneId.systemDefault().id) }</span>
+<span class="nc" id="L222">    var counterparty by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L223">    var selectedCounterparty by remember { mutableStateOf&lt;com.tucambio.app.domain.model.Counterparty?&gt;(null) }</span>
+<span class="nc" id="L224">    var showCpPicker by remember { mutableStateOf(false) }</span>
+<span class="nc" id="L225">    var notes by remember { mutableStateOf(&quot;&quot;) }</span>
+
+<span class="nc" id="L227">    LazyColumn(</span>
+<span class="nc" id="L228">        Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()),</span>
+<span class="nc" id="L229">        contentPadding = PaddingValues(vertical = TcSpacing.Space06),</span>
+<span class="nc" id="L230">        verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),</span>
+<span class="nc bnc" id="L231" title="All 2 branches missed.">    ) {</span>
+<span class="nc bnc" id="L232" title="All 2 branches missed.">        item { TcPageHeader(stringResource(R.string.registrar_movimiento)) }</span>
+<span class="nc" id="L233">        item {</span>
+<span class="nc bnc" id="L234" title="All 2 branches missed.">            TcSection(title = stringResource(R.string.moneda_y_monto)) {</span>
+<span class="nc bnc" id="L235" title="All 2 branches missed.">                TcCard {</span>
+<span class="nc" id="L236">                    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc" id="L237">                        currencies.filter { it.enabled }.forEach { c -&gt;</span>
+<span class="nc" id="L238">                            Row(</span>
+<span class="nc" id="L239">                                Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space02 / 2),</span>
+<span class="nc" id="L240">                                horizontalArrangement = Arrangement.SpaceBetween,</span>
+<span class="nc" id="L241">                                verticalAlignment = Alignment.CenterVertically,</span>
+                            ) {
+<span class="nc" id="L243">                                Text(&quot;${c.code} — ${c.name}&quot;, style = TcType.Body02, color = TcColor.TextPrimary)</span>
+<span class="nc" id="L244">                                RadioButton(selected = currency == c.code, onClick = { currency = c.code })</span>
+<span class="nc" id="L245">                            }</span>
+<span class="nc" id="L246">                        }</span>
+<span class="nc" id="L247">                        TcTextField(amount, { amount = it }, label = stringResource(R.string.monto), singleLine = true,</span>
+<span class="nc" id="L248">                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))</span>
+<span class="nc" id="L249">                        Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {</span>
+<span class="nc bnc" id="L250" title="All 2 branches missed.">                            TcFilterChip(selected = direction == MovementDirection.INGRESO, onClick = { direction = MovementDirection.INGRESO }, label = stringResource(R.string.ingreso))</span>
+<span class="nc bnc" id="L251" title="All 2 branches missed.">                            TcFilterChip(selected = direction == MovementDirection.EGRESO, onClick = { direction = MovementDirection.EGRESO }, label = stringResource(R.string.egreso))</span>
+<span class="nc" id="L252">                        }</span>
+<span class="nc" id="L253">                    }</span>
+<span class="nc" id="L254">                }</span>
+<span class="nc" id="L255">            }</span>
+<span class="nc" id="L256">        }</span>
+<span class="nc" id="L257">        item {</span>
+<span class="nc bnc" id="L258" title="All 2 branches missed.">            TcSection(title = stringResource(R.string.datos_del_hecho_externo)) {</span>
+<span class="nc bnc" id="L259" title="All 2 branches missed.">                TcCard {</span>
+<span class="nc" id="L260">                    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc" id="L261">                        TcTextField(institution, { institution = it }, label = stringResource(R.string.institucion), singleLine = true)</span>
+<span class="nc" id="L262">                        TcTextField(reference, { reference = it }, label = stringResource(R.string.referencia), singleLine = true)</span>
+<span class="nc" id="L263">                        EffectiveDateTimeField(</span>
+<span class="nc" id="L264">                            epochMillis = effectiveAt,</span>
+<span class="nc" id="L265">                            zoneId = effectiveZone,</span>
+<span class="nc" id="L266">                            onResolved = { epoch, zone -&gt; effectiveAt = epoch; effectiveZone = zone },</span>
+                        )
+                        // ADR-007: la contraparte del catálogo clasifica el
+                        // movimiento para los saldos informativos; el texto libre
+                        // queda como ordenante textual cuando no hay selección.
+<span class="nc" id="L271">                        TcSecondaryButton(onClick = { showCpPicker = true },</span>
+<span class="nc" id="L272">                            modifier = Modifier.fillMaxWidth()) {</span>
+<span class="nc bnc" id="L273" title="All 6 branches missed.">                            Text(&quot;Contraparte: ${selectedCounterparty?.name ?: &quot;Ninguna&quot;}&quot;)</span>
+<span class="nc" id="L274">                        }</span>
+<span class="nc" id="L275">                        TcTextField(counterparty, { counterparty = it },</span>
+<span class="nc" id="L276">                            label = stringResource(R.string.ordenante_opcional), singleLine = true)</span>
+<span class="nc" id="L277">                        TcTextField(notes, { notes = it }, label = stringResource(R.string.observaciones))</span>
+<span class="nc" id="L278">                    }</span>
+<span class="nc" id="L279">                }</span>
+<span class="nc" id="L280">            }</span>
+<span class="nc" id="L281">        }</span>
+<span class="nc" id="L282">        item {</span>
+<span class="nc bnc" id="L283" title="All 2 branches missed.">            TcPrimaryButton(</span>
+<span class="nc bnc" id="L284" title="All 2 branches missed.">                enabled = Money.parseOrNull(currency, amount) != null,</span>
+<span class="nc" id="L285">                onClick = {</span>
+<span class="nc bnc" id="L286" title="All 2 branches missed.">                    val m = Money.parseOrNull(currency, amount) ?: return@TcPrimaryButton</span>
+<span class="nc bnc" id="L287" title="All 3 branches missed.">                    vm.run {</span>
+<span class="nc bnc" id="L288" title="All 2 branches missed.">                        movUC.registerMovement(</span>
+<span class="nc" id="L289">                            actor = me, currencyCode = currency, amount = m,</span>
+<span class="nc" id="L290">                            direction = direction, effectiveAt = effectiveAt,</span>
+<span class="nc" id="L291">                            effectiveZoneId = effectiveZone,</span>
+<span class="nc" id="L292">                            institution = institution, reference = reference,</span>
+<span class="nc" id="L293">                            accountLabel = null, notes = notes,</span>
+<span class="nc bnc" id="L294" title="All 4 branches missed.">                            counterpartyName = selectedCounterparty?.name ?: counterparty,</span>
+<span class="nc bnc" id="L295" title="All 2 branches missed.">                            counterpartyId = selectedCounterparty?.id,</span>
+                        )
+<span class="nc" id="L297">                    }</span>
+<span class="nc" id="L298">                    onDone()</span>
+<span class="nc" id="L299">                },</span>
+<span class="nc" id="L300">                modifier = Modifier.fillMaxWidth(),</span>
+<span class="nc bnc" id="L301" title="All 2 branches missed.">            ) { Text(stringResource(R.string.registrar)) }</span>
+<span class="nc" id="L302">        }</span>
+<span class="nc" id="L303">    }</span>
+
+<span class="nc bnc" id="L305" title="All 2 branches missed.">    if (showCpPicker) {</span>
+<span class="nc bnc" id="L306" title="All 2 branches missed.">        AlertDialog(</span>
+<span class="nc" id="L307">            onDismissRequest = { showCpPicker = false },</span>
+<span class="nc" id="L308">            containerColor = TcColor.SuperficiePrimaria,</span>
+<span class="nc bnc" id="L309" title="All 2 branches missed.">            title = { Text(stringResource(R.string.seleccionar_contraparte), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },</span>
+<span class="nc" id="L310">            text = {</span>
+<span class="nc" id="L311">                Column {</span>
+<span class="nc" id="L312">                    TcTextButton(onClick = {</span>
+<span class="nc" id="L313">                        selectedCounterparty = null</span>
+<span class="nc" id="L314">                        showCpPicker = false</span>
+<span class="nc bnc" id="L315" title="All 2 branches missed.">                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ninguna)) }</span>
+<span class="nc" id="L316">                    counterparties.filter { it.active }.forEach { cp -&gt;</span>
+<span class="nc" id="L317">                        TcTextButton(onClick = {</span>
+<span class="nc" id="L318">                            selectedCounterparty = cp</span>
+<span class="nc" id="L319">                            showCpPicker = false</span>
+<span class="nc" id="L320">                        }, modifier = Modifier.fillMaxWidth()) {</span>
+<span class="nc bnc" id="L321" title="All 2 branches missed.">                            Text(&quot;${cp.name} — ${cp.kind.label}&quot;)</span>
+<span class="nc" id="L322">                        }</span>
+<span class="nc" id="L323">                    }</span>
+<span class="nc bnc" id="L324" title="All 2 branches missed.">                    if (counterparties.none { it.active }) {</span>
+<span class="nc" id="L325">                        Text(stringResource(R.string.no_hay_contrapartes_activas), style = TcType.Body01, color = TcColor.TextSecondary)</span>
+                    }
+<span class="nc" id="L327">                }</span>
+<span class="nc" id="L328">            },</span>
+<span class="nc bnc" id="L329" title="All 2 branches missed.">            confirmButton = {},</span>
+<span class="nc bnc" id="L330" title="All 4 branches missed.">            dismissButton = { TcTextButton(onClick = { showCpPicker = false }) { Text(stringResource(R.string.cerrar)) } },</span>
+        )
+    }
+<span class="nc bnc" id="L333" title="All 4 branches missed.">}</span>
+
+// ── Detalle de movimiento ────────────────────────────────────────────
+
+@Composable
+<span class="nc bnc" id="L338" title="All 18 branches missed.">fun MovementDetailScreen(vm: AppViewModel, movementId: String, onOpenOperation: (String) -&gt; Unit) {</span>
+<span class="nc" id="L339">    val movements by vm.movements.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L340">    val operations by vm.operations.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L341">    val evidences by vm.evidences.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L342">    val profile by vm.profile.collectAsStateWithLifecycle()</span>
+<span class="nc bnc" id="L343" title="All 4 branches missed.">    val me = profile ?: return</span>
+<span class="nc bnc" id="L344" title="All 4 branches missed.">    val m = movements.firstOrNull { it.id == movementId } ?: return</span>
+
+<span class="nc" id="L346">    val mEvidences = evidences.filter { it.movementId == m.id }</span>
+<span class="nc" id="L347">    var showAssociate by remember { mutableStateOf(false) }</span>
+<span class="nc" id="L348">    var selectedOp by remember { mutableStateOf&lt;String?&gt;(null) }</span>
+<span class="nc" id="L349">    var selectedRole by remember { mutableStateOf(MovementOperationRole.ORIGEN) }</span>
+<span class="nc" id="L350">    var showEditDeclared by remember { mutableStateOf(false) }</span>
+<span class="nc" id="L351">    var editAmount by remember(m.id) { mutableStateOf(m.amount.toPlainString()) }</span>
+<span class="nc" id="L352">    var editEffectiveAt by remember(m.id) { mutableStateOf(m.effectiveAt) }</span>
+<span class="nc bnc" id="L353" title="All 2 branches missed.">    var editEffectiveZone by remember(m.id) { mutableStateOf(m.effectiveZone ?: ZoneId.systemDefault().id) }</span>
+
+<span class="nc" id="L355">    val candidates = operations.filter { op -&gt;</span>
+<span class="nc bnc" id="L356" title="All 6 branches missed.">        !op.isTerminal &amp;&amp; when (selectedRole) {</span>
+<span class="nc" id="L357">            MovementOperationRole.ORIGEN -&gt; op.sourceCurrencyCode == m.currencyCode</span>
+<span class="nc" id="L358">            MovementOperationRole.DESTINO -&gt; op.targetCurrencyCode == m.currencyCode</span>
+<span class="nc" id="L359">        }</span>
+    }
+
+<span class="nc bnc" id="L362" title="All 2 branches missed.">    LazyColumn(</span>
+<span class="nc" id="L363">        Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()),</span>
+<span class="nc" id="L364">        contentPadding = PaddingValues(vertical = TcSpacing.Space06),</span>
+<span class="nc" id="L365">        verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),</span>
+<span class="nc bnc" id="L366" title="All 2 branches missed.">    ) {</span>
+<span class="nc" id="L367">        item {</span>
+<span class="nc" id="L368">            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {</span>
+<span class="nc" id="L369">                MoneyDisplay(formatMoneyShort(m.amount), size = MoneySize.Large)</span>
+<span class="nc" id="L370">                TcStatusChip(label = m.status.label, color = tcStatusTone(m.status.name))</span>
+<span class="nc" id="L371">            }</span>
+<span class="nc" id="L372">        }</span>
+<span class="nc" id="L373">        item {</span>
+<span class="nc bnc" id="L374" title="All 2 branches missed.">            TcSection(title = stringResource(R.string.detalle)) {</span>
+<span class="nc bnc" id="L375" title="All 2 branches missed.">                TcCard {</span>
+<span class="nc" id="L376">                    TcKvRow(stringResource(R.string.direccion), m.direction.label)</span>
+<span class="nc" id="L377">                    TcKvRow(stringResource(R.string.tipo), m.kind.label)</span>
+<span class="nc" id="L378">                    TcKvRow(stringResource(R.string.fecha_efectiva), EffectiveInstant.format(m.effectiveAt, m.effectiveZone))</span>
+<span class="nc bnc" id="L379" title="All 2 branches missed.">                    m.institution?.let { TcKvRow(stringResource(R.string.institucion), it) }</span>
+<span class="nc bnc" id="L380" title="All 2 branches missed.">                    m.reference?.let { TcKvRow(stringResource(R.string.referencia), it) }</span>
+<span class="nc bnc" id="L381" title="All 2 branches missed.">                    m.counterpartyName?.let { TcKvRow(stringResource(R.string.ordenante), it) }</span>
+<span class="nc bnc" id="L382" title="All 2 branches missed.">                    m.accountLabel?.let { TcKvRow(stringResource(R.string.cuenta), it) }</span>
+<span class="nc bnc" id="L383" title="All 2 branches missed.">                    m.notes?.let { TcKvRow(stringResource(R.string.notas), it) }</span>
+<span class="nc bnc" id="L384" title="All 4 branches missed.">                    m.operationId?.let {</span>
+<span class="nc" id="L385">                        TcKvRow(stringResource(R.string.operacion), it.take(13))</span>
+<span class="nc bnc" id="L386" title="All 4 branches missed.">                        TcKvRow(stringResource(R.string.rol), m.operationRole?.label ?: &quot;-&quot;)</span>
+<span class="nc" id="L387">                    } ?: TcKvRow(stringResource(R.string.asociacion), stringResource(R.string.sin_operacion))</span>
+<span class="nc bnc" id="L388" title="All 2 branches missed.">                    m.verifiedBy?.let { TcKvRow(stringResource(R.string.verificado_por), it) }</span>
+<span class="nc bnc" id="L389" title="All 4 branches missed.">                    m.verifiedAt?.let { TcKvRow(stringResource(R.string.verificado_en), formatInstant(it)) }</span>
+<span class="nc" id="L390">                }</span>
+<span class="nc" id="L391">            }</span>
+<span class="nc" id="L392">        }</span>
+
+<span class="nc" id="L394">        item {</span>
+<span class="nc bnc" id="L395" title="All 2 branches missed.">            TcSection(title = stringResource(R.string.acciones)) {</span>
+<span class="nc bnc" id="L396" title="All 2 branches missed.">                TcCard {</span>
+<span class="nc" id="L397">                    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc bnc" id="L398" title="All 6 branches missed.">                        if (me.can(Capability.OPERAR) &amp;&amp; m.status == MovementStatus.DECLARADO &amp;&amp; m.verifiedAt == null) {</span>
+<span class="nc bnc" id="L399" title="All 2 branches missed.">                            TcSecondaryButton(onClick = { showEditDeclared = true }) { Text(stringResource(R.string.editar_monto_fecha)) }</span>
+                        }
+<span class="nc bnc" id="L401" title="All 2 branches missed.">                        if (me.can(Capability.OPERAR)) {</span>
+<span class="nc bnc" id="L402" title="All 4 branches missed.">                            if (m.operationId == null &amp;&amp; m.status != MovementStatus.CONFIRMADO) {</span>
+<span class="nc bnc" id="L403" title="All 2 branches missed.">                                TcPrimaryButton(onClick = { showAssociate = true }) { Text(stringResource(R.string.asociar_a_operacion)) }</span>
+<span class="nc bnc" id="L404" title="All 4 branches missed.">                            } else if (m.operationId != null &amp;&amp; m.canBeModified) {</span>
+<span class="nc bnc" id="L405" title="All 5 branches missed.">                                TcSecondaryButton(onClick = { vm.run { movUC.unassociate(me, m.id) } }) {</span>
+<span class="nc bnc" id="L406" title="All 2 branches missed.">                                    Text(stringResource(R.string.desasociar))</span>
+<span class="nc" id="L407">                                }</span>
+                            }
+                        }
+<span class="nc bnc" id="L410" title="All 6 branches missed.">                        if (me.can(Capability.VERIFICAR) &amp;&amp; m.status != MovementStatus.CONFIRMADO &amp;&amp; m.status != MovementStatus.NO_CONFIRMADO) {</span>
+<span class="nc bnc" id="L411" title="All 2 branches missed.">                            if (m.canTransitionTo(MovementStatus.EN_VERIFICACION)) {</span>
+<span class="nc bnc" id="L412" title="All 5 branches missed.">                                TcSecondaryButton(onClick = { vm.run { movUC.setVerification(me, m.id, MovementStatus.EN_VERIFICACION) } }) {</span>
+<span class="nc bnc" id="L413" title="All 2 branches missed.">                                    Text(stringResource(R.string.marcar_en_verificacion))</span>
+<span class="nc" id="L414">                                }</span>
+                            }
+<span class="nc bnc" id="L416" title="All 2 branches missed.">                            if (m.canTransitionTo(MovementStatus.CONFIRMADO)) {</span>
+<span class="nc bnc" id="L417" title="All 5 branches missed.">                                TcPrimaryButton(onClick = { vm.run { movUC.setVerification(me, m.id, MovementStatus.CONFIRMADO) } }) {</span>
+<span class="nc bnc" id="L418" title="All 2 branches missed.">                                    Text(stringResource(R.string.confirmar_movimiento))</span>
+<span class="nc" id="L419">                                }</span>
+                            }
+<span class="nc bnc" id="L421" title="All 2 branches missed.">                            if (m.canTransitionTo(MovementStatus.NO_CONFIRMADO)) {</span>
+<span class="nc bnc" id="L422" title="All 5 branches missed.">                                TcSecondaryButton(onClick = { vm.run { movUC.setVerification(me, m.id, MovementStatus.NO_CONFIRMADO) } }) {</span>
+<span class="nc bnc" id="L423" title="All 2 branches missed.">                                    Text(stringResource(R.string.no_confirmado))</span>
+<span class="nc" id="L424">                                }</span>
+                            }
+                        }
+<span class="nc bnc" id="L427" title="All 2 branches missed.">                        m.operationId?.let {</span>
+<span class="nc bnc" id="L428" title="All 2 branches missed.">                            TcTextButton(onClick = { onOpenOperation(it) }) { Text(stringResource(R.string.ver_operacion)) }</span>
+<span class="nc" id="L429">                        }</span>
+<span class="nc" id="L430">                    }</span>
+<span class="nc" id="L431">                }</span>
+<span class="nc" id="L432">            }</span>
+<span class="nc" id="L433">        }</span>
+
+
+<span class="nc bnc" id="L436" title="All 2 branches missed.">        if (showEditDeclared) {</span>
+<span class="nc" id="L437">            item {</span>
+<span class="nc bnc" id="L438" title="All 2 branches missed.">                AlertDialog(</span>
+<span class="nc" id="L439">                    onDismissRequest = { showEditDeclared = false },</span>
+<span class="nc" id="L440">                    containerColor = TcColor.SuperficiePrimaria,</span>
+<span class="nc bnc" id="L441" title="All 2 branches missed.">                    title = { Text(stringResource(R.string.editar_declaracion), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },</span>
+<span class="nc" id="L442">                    text = {</span>
+<span class="nc" id="L443">                        Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc" id="L444">                            TcTextField(editAmount, { editAmount = it },</span>
+<span class="nc" id="L445">                                label = &quot;Monto en ${m.currencyCode}&quot;, singleLine = true,</span>
+<span class="nc" id="L446">                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))</span>
+<span class="nc" id="L447">                            EffectiveDateTimeField(</span>
+<span class="nc" id="L448">                                epochMillis = editEffectiveAt,</span>
+<span class="nc" id="L449">                                zoneId = editEffectiveZone,</span>
+<span class="nc" id="L450">                                onResolved = { epoch, zone -&gt; editEffectiveAt = epoch; editEffectiveZone = zone },</span>
+                            )
+<span class="nc" id="L452">                            Text(stringResource(R.string.solo_se_permite_antes_de_confirmar_el_movimiento),</span>
+<span class="nc" id="L453">                                style = TcType.Body01, color = TcColor.TextSecondary)</span>
+<span class="nc" id="L454">                        }</span>
+<span class="nc" id="L455">                    },</span>
+<span class="nc" id="L456">                    confirmButton = {</span>
+<span class="nc bnc" id="L457" title="All 2 branches missed.">                        TcPrimaryButton(</span>
+<span class="nc bnc" id="L458" title="All 2 branches missed.">                            enabled = Money.parseOrNull(m.currencyCode, editAmount) != null,</span>
+<span class="nc" id="L459">                            onClick = {</span>
+<span class="nc bnc" id="L460" title="All 2 branches missed.">                                val amount = Money.parseOrNull(m.currencyCode, editAmount) ?: return@TcPrimaryButton</span>
+<span class="nc bnc" id="L461" title="All 3 branches missed.">                                vm.run {</span>
+<span class="nc bnc" id="L462" title="All 2 branches missed.">                                    movUC.editDeclaredMovement(</span>
+<span class="nc" id="L463">                                        me, m.id, amount, editEffectiveAt, editEffectiveZone,</span>
+                                    )
+<span class="nc" id="L465">                                }</span>
+<span class="nc" id="L466">                                showEditDeclared = false</span>
+<span class="nc" id="L467">                            },</span>
+<span class="nc bnc" id="L468" title="All 2 branches missed.">                        ) { Text(stringResource(R.string.guardar)) }</span>
+<span class="nc" id="L469">                    },</span>
+<span class="nc bnc" id="L470" title="All 4 branches missed.">                    dismissButton = { TcTextButton(onClick = { showEditDeclared = false }) { Text(stringResource(R.string.cancelar)) } },</span>
+                )
+<span class="nc" id="L472">            }</span>
+        }
+
+<span class="nc bnc" id="L475" title="All 2 branches missed.">        if (showAssociate) {</span>
+<span class="nc" id="L476">            item {</span>
+<span class="nc bnc" id="L477" title="All 2 branches missed.">                AlertDialog(</span>
+<span class="nc" id="L478">                    onDismissRequest = { showAssociate = false },</span>
+<span class="nc" id="L479">                    containerColor = TcColor.SuperficiePrimaria,</span>
+<span class="nc bnc" id="L480" title="All 2 branches missed.">                    title = { Text(stringResource(R.string.asociar_movimiento), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },</span>
+<span class="nc" id="L481">                    text = {</span>
+<span class="nc" id="L482">                        Column {</span>
+<span class="nc" id="L483">                            Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {</span>
+<span class="nc bnc" id="L484" title="All 2 branches missed.">                                TcFilterChip(selected = selectedRole == MovementOperationRole.ORIGEN,</span>
+<span class="nc" id="L485">                                    onClick = { selectedRole = MovementOperationRole.ORIGEN }, label = stringResource(R.string.origen))</span>
+<span class="nc bnc" id="L486" title="All 2 branches missed.">                                TcFilterChip(selected = selectedRole == MovementOperationRole.DESTINO,</span>
+<span class="nc" id="L487">                                    onClick = { selectedRole = MovementOperationRole.DESTINO }, label = stringResource(R.string.destino))</span>
+<span class="nc" id="L488">                            }</span>
+<span class="nc" id="L489">                            candidates.forEach { op -&gt;</span>
+<span class="nc" id="L490">                                TcTextButton(onClick = { selectedOp = op.id }, modifier = Modifier.fillMaxWidth()) {</span>
+<span class="nc bnc" id="L491" title="All 2 branches missed.">                                    Text(&quot;${op.id.take(13)} — ${op.status.label} (${formatMoneyShort(op.requestedAmount)})&quot;)</span>
+<span class="nc" id="L492">                                }</span>
+<span class="nc" id="L493">                            }</span>
+<span class="nc bnc" id="L494" title="All 2 branches missed.">                            if (candidates.isEmpty()) {</span>
+<span class="nc" id="L495">                                Text(&quot;No hay operaciones candidatas para ${m.currencyCode} como ${selectedRole.label.lowercase()}&quot;,</span>
+<span class="nc" id="L496">                                    style = TcType.Body01, color = TcColor.TextSecondary)</span>
+                            }
+<span class="nc" id="L498">                        }</span>
+<span class="nc" id="L499">                    },</span>
+<span class="nc" id="L500">                    confirmButton = {</span>
+<span class="nc bnc" id="L501" title="All 2 branches missed.">                        TcPrimaryButton(</span>
+<span class="nc bnc" id="L502" title="All 2 branches missed.">                            enabled = selectedOp != null,</span>
+<span class="nc" id="L503">                            onClick = {</span>
+<span class="nc" id="L504">                                val opId = selectedOp</span>
+<span class="nc bnc" id="L505" title="All 2 branches missed.">                                if (opId != null) {</span>
+<span class="nc bnc" id="L506" title="All 5 branches missed.">                                    vm.run { movUC.associate(me, m.id, opId, selectedRole) }</span>
+                                }
+<span class="nc" id="L508">                                showAssociate = false</span>
+<span class="nc" id="L509">                            },</span>
+<span class="nc bnc" id="L510" title="All 2 branches missed.">                        ) { Text(stringResource(R.string.asociar)) }</span>
+<span class="nc" id="L511">                    },</span>
+<span class="nc bnc" id="L512" title="All 4 branches missed.">                    dismissButton = { TcTextButton(onClick = { showAssociate = false }) { Text(stringResource(R.string.cancelar)) } },</span>
+                )
+<span class="nc" id="L514">            }</span>
+        }
+
+<span class="nc" id="L517">        item {</span>
+<span class="nc bnc" id="L518" title="All 2 branches missed.">            TcSection(title = &quot;Evidencias (${mEvidences.size})&quot;) {</span>
+<span class="nc bnc" id="L519" title="All 2 branches missed.">                TcCard {</span>
+<span class="nc bnc" id="L520" title="All 2 branches missed.">                    if (mEvidences.isEmpty()) {</span>
+<span class="nc" id="L521">                        Text(stringResource(R.string.sin_evidencias), style = TcType.Body01, color = TcColor.TextSecondary)</span>
+                    }
+<span class="nc" id="L523">                    mEvidences.forEach { e -&gt;</span>
+<span class="nc" id="L524">                        Text(&quot;• ${e.fileName} — ${e.reviewStatus.label}&quot;, style = TcType.Body01, color = TcColor.TextPrimary)</span>
+<span class="nc" id="L525">                    }</span>
+<span class="nc" id="L526">                }</span>
+<span class="nc" id="L527">            }</span>
+<span class="nc" id="L528">        }</span>
+<span class="nc" id="L529">    }</span>
+<span class="nc bnc" id="L530" title="All 6 branches missed.">}</span>
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

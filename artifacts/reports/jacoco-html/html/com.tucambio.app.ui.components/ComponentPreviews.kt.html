@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ComponentPreviews.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.ui.components</a> &gt; <span class="el_source">ComponentPreviews.kt</span></div><h1>ComponentPreviews.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.ui.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import com.tucambio.app.domain.model.CommercialType
+import com.tucambio.app.domain.model.ExchangeRate
+import com.tucambio.app.domain.model.Money
+import com.tucambio.app.domain.model.Movement
+import com.tucambio.app.domain.model.MovementDirection
+import com.tucambio.app.domain.model.MovementOperationRole
+import com.tucambio.app.domain.model.MovementStatus
+import com.tucambio.app.domain.model.Operation
+import com.tucambio.app.domain.model.OperationStatus
+import com.tucambio.app.domain.model.OutboxEntry
+import com.tucambio.app.domain.model.OutboxStatus
+import com.tucambio.app.ui.theme.TcColor
+import com.tucambio.app.ui.theme.TcSpacing
+import com.tucambio.app.ui.theme.TcTheme
+import com.tucambio.app.ui.theme.ThemeMode
+import com.tucambio.app.ui.theme.TcType
+import com.tucambio.app.ui.layout.TcSection
+import java.math.BigDecimal
+import java.util.concurrent.TimeUnit
+
+// ── Datos de muestra ────────────────────────────────────────────────
+
+<span class="nc" id="L34">private fun previewNow() = System.currentTimeMillis()</span>
+
+<span class="nc" id="L36">private fun previewOperation(status: OperationStatus = OperationStatus.EN_VERIFICACION) = Operation(</span>
+<span class="nc" id="L37">    id = &quot;op-preview-0001&quot;,</span>
+<span class="nc" id="L38">    type = CommercialType.COMPRA,</span>
+<span class="nc" id="L39">    pairId = &quot;pair-usd-bob&quot;,</span>
+<span class="nc" id="L40">    sourceCurrencyCode = &quot;USD&quot;,</span>
+<span class="nc" id="L41">    targetCurrencyCode = &quot;BOB&quot;,</span>
+<span class="nc" id="L42">    requestedAmount = Money(&quot;USD&quot;, BigDecimal(&quot;100.00&quot;)),</span>
+<span class="nc" id="L43">    estimatedTargetAmount = Money(&quot;BOB&quot;, BigDecimal(&quot;690.00&quot;)),</span>
+<span class="nc" id="L44">    estimateRateId = null,</span>
+<span class="nc" id="L45">    appliedRateId = null,</span>
+<span class="nc" id="L46">    appliedRateValue = null,</span>
+<span class="nc" id="L47">    appliedRateAt = null,</span>
+<span class="nc" id="L48">    sourceMovementId = null,</span>
+<span class="nc" id="L49">    destinationMovementId = null,</span>
+<span class="nc" id="L50">    destinationId = null,</span>
+<span class="nc" id="L51">    destinationSnapshot = null,</span>
+<span class="nc" id="L52">    finalTargetAmount = Money(&quot;BOB&quot;, BigDecimal(&quot;695.50&quot;)),</span>
+<span class="nc" id="L53">    status = status,</span>
+<span class="nc" id="L54">    ownerId = &quot;user-preview&quot;,</span>
+<span class="nc" id="L55">    createdBy = &quot;user-preview&quot;,</span>
+<span class="nc" id="L56">    createdAt = previewNow(),</span>
+<span class="nc" id="L57">    updatedAt = previewNow(),</span>
+<span class="nc" id="L58">    expiresAt = null,</span>
+<span class="nc" id="L59">    cancelReason = null,</span>
+<span class="nc" id="L60">    rejectReason = null,</span>
+<span class="nc" id="L61">    idempotencyKey = &quot;preview-op-1&quot;,</span>
+<span class="nc" id="L62">)</span>
+
+<span class="nc" id="L64">private fun previewMovement(status: MovementStatus = MovementStatus.DECLARADO) = Movement(</span>
+<span class="nc" id="L65">    id = &quot;mov-preview-0001&quot;,</span>
+<span class="nc" id="L66">    currencyCode = &quot;USD&quot;,</span>
+<span class="nc" id="L67">    amount = Money(&quot;USD&quot;, BigDecimal(&quot;100.00&quot;)),</span>
+<span class="nc" id="L68">    direction = MovementDirection.INGRESO,</span>
+<span class="nc" id="L69">    effectiveAt = previewNow(),</span>
+<span class="nc" id="L70">    institution = &quot;Banco de prueba&quot;,</span>
+<span class="nc" id="L71">    reference = &quot;TRF-2024-001&quot;,</span>
+<span class="nc" id="L72">    accountLabel = null,</span>
+<span class="nc" id="L73">    operationId = &quot;op-preview-0001&quot;,</span>
+<span class="nc" id="L74">    operationRole = MovementOperationRole.ORIGEN,</span>
+<span class="nc" id="L75">    status = status,</span>
+<span class="nc" id="L76">    verifiedAt = null,</span>
+<span class="nc" id="L77">    verifiedBy = null,</span>
+<span class="nc" id="L78">    notes = &quot;Depósito en ventanilla&quot;,</span>
+<span class="nc" id="L79">    createdBy = &quot;user-preview&quot;,</span>
+<span class="nc" id="L80">    createdAt = previewNow(),</span>
+<span class="nc" id="L81">    idempotencyKey = &quot;preview-mov-1&quot;,</span>
+<span class="nc" id="L82">    counterpartyName = &quot;Cliente ejemplo&quot;,</span>
+<span class="nc" id="L83">)</span>
+
+<span class="nc" id="L85">private fun previewRate() = ExchangeRate(</span>
+<span class="nc" id="L86">    id = &quot;rate-preview-1&quot;,</span>
+<span class="nc" id="L87">    pairId = &quot;pair-usd-bob&quot;,</span>
+<span class="nc" id="L88">    buy = BigDecimal(&quot;6.90&quot;),</span>
+<span class="nc" id="L89">    sell = BigDecimal(&quot;7.10&quot;),</span>
+<span class="nc" id="L90">    validFrom = previewNow() - TimeUnit.HOURS.toMillis(2),</span>
+<span class="nc" id="L91">    validUntil = null,</span>
+<span class="nc" id="L92">    publishedAt = previewNow() - TimeUnit.HOURS.toMillis(2),</span>
+<span class="nc" id="L93">    publishedBy = &quot;admin-preview&quot;,</span>
+<span class="nc" id="L94">)</span>
+
+<span class="nc" id="L96">private fun previewOutbox(status: OutboxStatus) = OutboxEntry(</span>
+<span class="nc" id="L97">    id = &quot;out-preview-1&quot;,</span>
+<span class="nc" id="L98">    commandType = &quot;create-operation&quot;,</span>
+<span class="nc" id="L99">    endpoint = &quot;/operations&quot;,</span>
+<span class="nc" id="L100">    payloadJson = &quot;{}&quot;,</span>
+<span class="nc" id="L101">    idempotencyKey = &quot;preview-out-1&quot;,</span>
+<span class="nc" id="L102">    organizationId = null,</span>
+<span class="nc" id="L103">    status = status,</span>
+<span class="nc" id="L104">    attempts = 1,</span>
+<span class="nc bnc" id="L105" title="All 2 branches missed.">    lastError = if (status == OutboxStatus.FAILED) &quot;HTTP 500&quot; else null,</span>
+<span class="nc" id="L106">    createdAt = previewNow(),</span>
+<span class="nc" id="L107">    updatedAt = previewNow(),</span>
+<span class="nc" id="L108">)</span>
+
+@Composable
+<span class="nc bnc" id="L111" title="All 10 branches missed.">private fun PreviewBox(content: @Composable () -&gt; Unit) {</span>
+<span class="nc bnc" id="L112" title="All 2 branches missed.">    TcTheme(themeMode = ThemeMode.SYSTEM) {</span>
+<span class="nc" id="L113">        Column(</span>
+<span class="nc" id="L114">            Modifier.fillMaxWidth().padding(TcSpacing.Space05),</span>
+<span class="nc" id="L115">            verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),</span>
+<span class="nc" id="L116">            content = { content() },</span>
+        )
+<span class="nc" id="L118">    }</span>
+<span class="nc bnc" id="L119" title="All 2 branches missed.">}</span>
+
+// ── Componentes base ────────────────────────────────────────────────
+
+@Preview(name = &quot;Botones (Light)&quot;, showBackground = true)
+@Composable
+<span class="nc bnc" id="L125" title="All 8 branches missed.">private fun ButtonsLightPreview() = PreviewBox {</span>
+<span class="nc" id="L126">    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc bnc" id="L127" title="All 2 branches missed.">        TcPrimaryButton(onClick = {}) { Text(&quot;Acción primaria&quot;) }</span>
+<span class="nc bnc" id="L128" title="All 2 branches missed.">        TcSecondaryButton(onClick = {}) { Text(&quot;Acción secundaria&quot;) }</span>
+<span class="nc bnc" id="L129" title="All 2 branches missed.">        TcDangerButton(onClick = {}) { Text(&quot;Acción destructiva&quot;) }</span>
+<span class="nc bnc" id="L130" title="All 2 branches missed.">        TcTextButton(onClick = {}) { Text(&quot;Enlace de texto&quot;) }</span>
+<span class="nc" id="L131">    }</span>
+<span class="nc bnc" id="L132" title="All 2 branches missed.">}</span>
+
+@Preview(name = &quot;Botones (Dark)&quot;, showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Composable
+<span class="nc bnc" id="L136" title="All 10 branches missed.">private fun ButtonsDarkPreview() = ButtonsLightPreview()</span>
+
+@Preview(name = &quot;Campos y chips (Light)&quot;, showBackground = true)
+@Composable
+<span class="nc bnc" id="L140" title="All 8 branches missed.">private fun FieldsChipsLightPreview() = PreviewBox {</span>
+<span class="nc" id="L141">    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc" id="L142">        TcTextField(value = &quot;USD&quot;, onValueChange = {}, label = &quot;Moneda&quot;)</span>
+<span class="nc" id="L143">        TcTextField(value = &quot;100.50&quot;, onValueChange = {}, label = &quot;Monto&quot;, isError = true)</span>
+<span class="nc" id="L144">        Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {</span>
+<span class="nc" id="L145">            TcFilterChip(selected = true, onClick = {}, label = &quot;Compra&quot;)</span>
+<span class="nc" id="L146">            TcFilterChip(selected = false, onClick = {}, label = &quot;Venta&quot;)</span>
+<span class="nc" id="L147">        }</span>
+<span class="nc" id="L148">        Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {</span>
+<span class="nc" id="L149">            TcStatusChip(label = &quot;En verificación&quot;, color = com.tucambio.app.ui.theme.TcColor.Info)</span>
+<span class="nc" id="L150">            TcStatusChip(label = &quot;Finalizada&quot;, color = com.tucambio.app.ui.theme.TcColor.Success)</span>
+<span class="nc" id="L151">        }</span>
+<span class="nc" id="L152">    }</span>
+<span class="nc bnc" id="L153" title="All 2 branches missed.">}</span>
+
+@Preview(name = &quot;Campos y chips (Dark)&quot;, showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Composable
+<span class="nc bnc" id="L157" title="All 10 branches missed.">private fun FieldsChipsDarkPreview() = FieldsChipsLightPreview()</span>
+
+@Preview(name = &quot;Sección y KV (Light)&quot;, showBackground = true)
+@Composable
+<span class="nc bnc" id="L161" title="All 8 branches missed.">private fun SectionKvLightPreview() = PreviewBox {</span>
+<span class="nc bnc" id="L162" title="All 2 branches missed.">    TcSection(title = &quot;Detalle&quot;) {</span>
+<span class="nc bnc" id="L163" title="All 2 branches missed.">        com.tucambio.app.ui.components.TcCard {</span>
+<span class="nc" id="L164">            TcKvRow(&quot;Tipo&quot;, &quot;Compra&quot;)</span>
+<span class="nc" id="L165">            TcKvRow(&quot;Origen&quot;, &quot;USD (100.00)&quot;)</span>
+<span class="nc bnc" id="L166" title="All 2 branches missed.">            TcKvRow(&quot;Destino&quot;, &quot;BOB&quot;)</span>
+<span class="nc" id="L167">        }</span>
+<span class="nc" id="L168">    }</span>
+<span class="nc bnc" id="L169" title="All 2 branches missed.">}</span>
+
+@Preview(name = &quot;Sección y KV (Dark)&quot;, showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Composable
+<span class="nc bnc" id="L173" title="All 10 branches missed.">private fun SectionKvDarkPreview() = SectionKvLightPreview()</span>
+
+// ── Componentes de dominio ──────────────────────────────────────────
+
+@Preview(name = &quot;Tarjetas de dominio (Light)&quot;, showBackground = true)
+@Composable
+<span class="nc bnc" id="L179" title="All 8 branches missed.">private fun DomainCardsLightPreview() = PreviewBox {</span>
+<span class="nc" id="L180">    TcOperationCard(previewOperation(), onClick = {})</span>
+<span class="nc" id="L181">    TcMovementCard(previewMovement(), onClick = {})</span>
+<span class="nc" id="L182">    TcRateCard(rate = previewRate(), pairLabel = &quot;USD → BOB&quot;, vigente = true)</span>
+<span class="nc" id="L183">    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {</span>
+<span class="nc" id="L184">        TcSyncChip(status = OutboxStatus.PENDING)</span>
+<span class="nc" id="L185">        TcSyncChip(status = OutboxStatus.SENT)</span>
+<span class="nc" id="L186">        TcSyncChip(status = OutboxStatus.FAILED)</span>
+<span class="nc" id="L187">        TcSyncChip(status = OutboxStatus.BLOCKED)</span>
+<span class="nc" id="L188">        TcSyncChip(status = OutboxStatus.DISCARDED)</span>
+<span class="nc" id="L189">    }</span>
+<span class="nc bnc" id="L190" title="All 2 branches missed.">}</span>
+
+@Preview(name = &quot;Tarjetas de dominio (Dark)&quot;, showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Composable
+<span class="nc bnc" id="L194" title="All 10 branches missed.">private fun DomainCardsDarkPreview() = DomainCardsLightPreview()</span>
+
+@Preview(name = &quot;Estado vacío (Light)&quot;, showBackground = true)
+@Composable
+<span class="nc bnc" id="L198" title="All 8 branches missed.">private fun EmptyStateLightPreview() = PreviewBox {</span>
+<span class="nc bnc" id="L199" title="All 2 branches missed.">    TcStatePanel(</span>
+<span class="nc" id="L200">        state = TcContentState.Empty,</span>
+<span class="nc" id="L201">        title = &quot;Sin operaciones&quot;,</span>
+<span class="nc" id="L202">        message = &quot;Todavía no hay operaciones registradas.&quot;,</span>
+    )
+<span class="nc bnc" id="L204" title="All 2 branches missed.">}</span>
+
+@Preview(name = &quot;Estado vacío (Dark)&quot;, showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Composable
+<span class="nc bnc" id="L208" title="All 10 branches missed.">private fun EmptyStateDarkPreview() = EmptyStateLightPreview()</span>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

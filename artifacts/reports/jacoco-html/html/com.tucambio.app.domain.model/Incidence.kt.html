@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Incidence.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.domain.model</a> &gt; <span class="el_source">Incidence.kt</span></div><h1>Incidence.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.domain.model
+
+/**
+ * Incidencia: mecanismo transversal que registra un problema sin borrar ni
+ * reemplazar el hecho económico original (spec §33, INV11).
+ */
+<span class="nc" id="L7">data class Incidence(</span>
+<span class="nc" id="L8">    val id: String,</span>
+<span class="nc" id="L9">    val type: IncidenceType,</span>
+<span class="nc" id="L10">    val entityType: String,</span>
+<span class="nc" id="L11">    val entityId: String,</span>
+<span class="nc" id="L12">    val description: String,</span>
+<span class="nc" id="L13">    val status: IncidenceStatus,</span>
+<span class="nc" id="L14">    val resolution: String?,</span>
+<span class="nc" id="L15">    val createdBy: String,</span>
+<span class="nc" id="L16">    val createdAt: Long,</span>
+<span class="nc" id="L17">    val resolvedBy: String?,</span>
+<span class="nc" id="L18">    val resolvedAt: Long?,</span>
+) {
+<span class="nc" id="L20">    init {</span>
+<span class="nc bnc" id="L21" title="All 4 branches missed.">        require(description.isNotBlank()) { &quot;La incidencia requiere descripción&quot; }</span>
+<span class="nc" id="L22">    }</span>
+
+<span class="nc bnc" id="L24" title="All 3 branches missed.">    fun canTransitionTo(target: IncidenceStatus): Boolean = when (status) {</span>
+<span class="nc" id="L25">        IncidenceStatus.ABIERTA -&gt; target in setOf(IncidenceStatus.EN_REVISION, IncidenceStatus.RESUELTA, IncidenceStatus.DESCARTADA)</span>
+<span class="nc" id="L26">        IncidenceStatus.EN_REVISION -&gt; target in setOf(IncidenceStatus.RESUELTA, IncidenceStatus.DESCARTADA, IncidenceStatus.ABIERTA)</span>
+<span class="nc" id="L27">        IncidenceStatus.RESUELTA, IncidenceStatus.DESCARTADA -&gt; false</span>
+<span class="nc" id="L28">    }</span>
+}
+
+<span class="nc" id="L31">enum class IncidenceType(val label: String) {</span>
+<span class="nc" id="L32">    DIFERENCIA_MONTO_MENOR(&quot;Diferencia de monto (menor)&quot;),</span>
+<span class="nc" id="L33">    DIFERENCIA_MONTO_MAYOR(&quot;Diferencia de monto (mayor)&quot;),</span>
+<span class="nc" id="L34">    COMPROBANTE_DUPLICADO(&quot;Comprobante duplicado&quot;),</span>
+<span class="nc" id="L35">    COMPROBANTE_INCORRECTO(&quot;Comprobante incorrecto&quot;),</span>
+<span class="nc" id="L36">    MOVIMIENTO_NO_ASOCIADO(&quot;Movimiento no asociado&quot;),</span>
+<span class="nc" id="L37">    PAGO_INSUFICIENTE(&quot;Pago de destino insuficiente&quot;),</span>
+<span class="nc" id="L38">    PAGO_EXCESIVO(&quot;Pago de destino excesivo&quot;),</span>
+<span class="nc" id="L39">    CANAL_NO_DISPONIBLE(&quot;Canal no disponible&quot;),</span>
+<span class="nc" id="L40">    FUERA_VENTANA_DEPOSITO(&quot;Depósito fuera de ventana configurada&quot;),</span>
+<span class="nc" id="L41">    SIN_TASA_APLICABLE(&quot;Sin tasa aplicable&quot;),</span>
+<span class="nc" id="L42">    VERIFICACION(&quot;Problema de verificación&quot;),</span>
+<span class="nc" id="L43">    POST_FINALIZACION(&quot;Problema posterior a finalización&quot;),</span>
+<span class="nc" id="L44">    OTRO(&quot;Otro&quot;),</span>
+}
+
+<span class="nc" id="L47">enum class IncidenceStatus(val label: String) {</span>
+<span class="nc" id="L48">    ABIERTA(&quot;Abierta&quot;),</span>
+<span class="nc" id="L49">    EN_REVISION(&quot;En revisión&quot;),</span>
+<span class="nc" id="L50">    RESUELTA(&quot;Resuelta&quot;),</span>
+<span class="nc" id="L51">    DESCARTADA(&quot;Descartada&quot;),</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

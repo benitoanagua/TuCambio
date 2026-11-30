@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SettlementReminderWorker.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.work</a> &gt; <span class="el_source">SettlementReminderWorker.kt</span></div><h1>SettlementReminderWorker.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.work
+
+import android.content.Context
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import com.tucambio.app.TuCambioApplication
+import kotlinx.coroutines.CancellationException
+
+/**
+ * Recordatorio local de operaciones que llevan al menos 24 h en liquidación.
+ * Se escribe en la bandeja Room una sola vez por operación; no requiere FCM
+ * ni permisos de notificación del sistema.
+ */
+<span class="nc" id="L14">class SettlementReminderWorker(</span>
+    appContext: Context,
+    params: WorkerParameters,
+<span class="nc" id="L17">) : CoroutineWorker(appContext, params) {</span>
+
+<span class="nc" id="L19">    override suspend fun doWork(): Result {</span>
+<span class="nc bnc" id="L20" title="All 4 branches missed.">        val app = applicationContext as? TuCambioApplication</span>
+<span class="nc" id="L21">            ?: return Result.failure()</span>
+        // Reutiliza exactamente la instancia Room del contenedor: mismas migraciones,
+        // callback de auditoría e invalidación de Flow que el resto de la aplicación.
+<span class="nc" id="L24">        val db = app.container.database</span>
+<span class="nc" id="L25">        return try {</span>
+<span class="nc" id="L26">            val cutoff = System.currentTimeMillis() - REMINDER_AFTER_MS</span>
+<span class="nc" id="L27">            val pending = db.operationDao().byStatuses(</span>
+<span class="nc" id="L28">                listOf(&quot;PENDIENTE_LIQUIDACION&quot;, &quot;EN_LIQUIDACION&quot;)</span>
+<span class="nc bnc" id="L29" title="All 2 branches missed.">            ).filter { it.updatedAt &lt;= cutoff }</span>
+<span class="nc" id="L30">            val existingIds = db.notificationDao().all().map { it.id }.toSet()</span>
+<span class="nc" id="L31">            val now = System.currentTimeMillis()</span>
+<span class="nc" id="L32">            pending.forEach { operation -&gt;</span>
+<span class="nc" id="L33">                val notificationId = &quot;settlement-reminder-${operation.id}&quot;</span>
+<span class="nc bnc" id="L34" title="All 2 branches missed.">                if (notificationId !in existingIds) {</span>
+                    // Va por el repositorio para que también se publique la
+                    // notificación del sistema con deep link (G-AUX-01).
+<span class="nc" id="L37">                    app.container.notificationRepository.upsert(</span>
+<span class="nc" id="L38">                        com.tucambio.app.domain.model.NotificationEntry(</span>
+<span class="nc" id="L39">                            id = notificationId,</span>
+<span class="nc" id="L40">                            title = &quot;Liquidación pendiente&quot;,</span>
+<span class="nc" id="L41">                            body = &quot;La operación ${operation.id} lleva más de 24 horas en ${operation.status}.&quot;,</span>
+<span class="nc" id="L42">                            entityType = &quot;Operation&quot;,</span>
+<span class="nc" id="L43">                            entityId = operation.id,</span>
+<span class="nc" id="L44">                            createdAt = now,</span>
+<span class="nc" id="L45">                            read = false,</span>
+                        )
+                    )
+                }
+<span class="nc" id="L49">            }</span>
+<span class="nc" id="L50">            Result.success()</span>
+<span class="nc" id="L51">        } catch (cancelled: CancellationException) {</span>
+<span class="nc" id="L52">            throw cancelled</span>
+<span class="nc" id="L53">        } catch (e: Exception) {</span>
+<span class="nc" id="L54">            Result.retry()</span>
+        }
+    }
+
+    companion object {
+        const val REMINDER_AFTER_MS = 24L * 60 * 60 * 1000
+        const val UNIQUE_WORK_NAME = &quot;tucambio-settlement-reminders&quot;
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

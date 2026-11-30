@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SupabaseAuthHttpProvider.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.data.auth</a> &gt; <span class="el_source">SupabaseAuthHttpProvider.kt</span></div><h1>SupabaseAuthHttpProvider.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.data.auth
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import com.tucambio.app.application.RemoteAuthIdentity
+import com.tucambio.app.application.SupabaseAuthProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.nio.charset.StandardCharsets
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/** Cliente mínimo de Supabase Auth REST. Solo usa la anon key, nunca service_role. */
+<span class="nc" id="L27">class SupabaseAuthHttpProvider(</span>
+    context: Context,
+<span class="nc" id="L29">    private val projectUrl: String,</span>
+<span class="nc" id="L30">    private val anonKey: String,</span>
+) : SupabaseAuthProvider {
+<span class="nc" id="L32">    private val sessionStore = EncryptedSupabaseSessionStore(context.applicationContext)</span>
+<span class="nc" id="L33">    private val json = Json { ignoreUnknownKeys = true }</span>
+<span class="nc bnc" id="L34" title="All 6 branches missed.">    override val configured: Boolean get() = projectUrl.startsWith(&quot;https://&quot;) &amp;&amp; anonKey.isNotBlank()</span>
+
+<span class="nc bnc" id="L36" title="All 2 branches missed.">    override suspend fun signIn(email: String, password: String): RemoteAuthIdentity = withContext(Dispatchers.IO) {</span>
+<span class="nc" id="L37">        persistSession(request(&quot;token?grant_type=password&quot;, buildJsonObject {</span>
+<span class="nc" id="L38">            put(&quot;email&quot;, email); put(&quot;password&quot;, password)</span>
+<span class="nc" id="L39">        }.toString()))</span>
+<span class="nc" id="L40">    }</span>
+
+<span class="nc bnc" id="L42" title="All 2 branches missed.">    override suspend fun refreshSession(): RemoteAuthIdentity? = withContext(Dispatchers.IO) {</span>
+<span class="nc bnc" id="L43" title="All 8 branches missed.">        val refresh = sessionStore.read()?.get(&quot;refresh_token&quot;)?.jsonPrimitive?.content ?: return@withContext null</span>
+<span class="nc" id="L44">        persistSession(request(&quot;token?grant_type=refresh_token&quot;, buildJsonObject {</span>
+<span class="nc" id="L45">            put(&quot;refresh_token&quot;, refresh)</span>
+<span class="nc" id="L46">        }.toString()))</span>
+<span class="nc" id="L47">    }</span>
+
+<span class="nc bnc" id="L49" title="All 2 branches missed.">    override suspend fun currentIdentity(): RemoteAuthIdentity? = withContext(Dispatchers.IO) {</span>
+<span class="nc bnc" id="L50" title="All 2 branches missed.">        val stored = sessionStore.read() ?: return@withContext null</span>
+<span class="nc bnc" id="L51" title="All 6 branches missed.">        val id = stored[&quot;user_id&quot;]?.jsonPrimitive?.content ?: return@withContext null</span>
+<span class="nc bnc" id="L52" title="All 8 branches missed.">        RemoteAuthIdentity(id, stored[&quot;email&quot;]?.jsonPrimitive?.content?.ifBlank { null })</span>
+<span class="nc" id="L53">    }</span>
+
+<span class="nc bnc" id="L55" title="All 2 branches missed.">    override suspend fun accessToken(): String? = withContext(Dispatchers.IO) {</span>
+<span class="nc bnc" id="L56" title="All 6 branches missed.">        sessionStore.read()?.get(&quot;access_token&quot;)?.jsonPrimitive?.content</span>
+<span class="nc" id="L57">    }</span>
+
+<span class="nc bnc" id="L59" title="All 2 branches missed.">    override suspend fun signOut() = withContext(Dispatchers.IO) {</span>
+<span class="nc bnc" id="L60" title="All 6 branches missed.">        val access = sessionStore.read()?.get(&quot;access_token&quot;)?.jsonPrimitive?.content</span>
+<span class="nc bnc" id="L61" title="All 6 branches missed.">        try { if (!access.isNullOrBlank()) request(&quot;logout&quot;, bearer = access) }</span>
+<span class="nc" id="L62">        finally { sessionStore.clear() }</span>
+<span class="nc" id="L63">    }</span>
+
+    private fun persistSession(response: kotlinx.serialization.json.JsonObject): RemoteAuthIdentity {
+<span class="nc bnc" id="L66" title="All 4 branches missed.">        val user = response[&quot;user&quot;]?.jsonObject ?: throw IOException(&quot;Supabase Auth no devolvió el usuario&quot;)</span>
+<span class="nc bnc" id="L67" title="All 6 branches missed.">        val rawId = user[&quot;id&quot;]?.jsonPrimitive?.content ?: throw IOException(&quot;Supabase Auth no devolvió el subject&quot;)</span>
+<span class="nc bnc" id="L68" title="All 4 branches missed.">        val id = runCatching { java.util.UUID.fromString(rawId).toString() }.getOrNull()</span>
+<span class="nc" id="L69">            ?: throw IOException(&quot;Supabase Auth devolvió un UUID inválido&quot;)</span>
+<span class="nc bnc" id="L70" title="All 2 branches missed.">        require(id == rawId.lowercase()) { &quot;Supabase Auth devolvió un subject no canónico&quot; }</span>
+<span class="nc bnc" id="L71" title="All 6 branches missed.">        val access = response[&quot;access_token&quot;]?.jsonPrimitive?.content ?: throw IOException(&quot;Falta access_token&quot;)</span>
+<span class="nc bnc" id="L72" title="All 6 branches missed.">        val refresh = response[&quot;refresh_token&quot;]?.jsonPrimitive?.content ?: throw IOException(&quot;Falta refresh_token&quot;)</span>
+<span class="nc bnc" id="L73" title="All 4 branches missed.">        val email = user[&quot;email&quot;]?.jsonPrimitive?.content</span>
+<span class="nc" id="L74">        sessionStore.write(buildJsonObject {</span>
+<span class="nc bnc" id="L75" title="All 2 branches missed.">            put(&quot;user_id&quot;, id); put(&quot;email&quot;, email ?: &quot;&quot;)</span>
+<span class="nc" id="L76">            put(&quot;access_token&quot;, access); put(&quot;refresh_token&quot;, refresh)</span>
+<span class="nc" id="L77">        }.toString())</span>
+<span class="nc" id="L78">        return RemoteAuthIdentity(id, email)</span>
+    }
+
+<span class="nc" id="L81">    private fun request(path: String, body: String? = null, bearer: String? = null): kotlinx.serialization.json.JsonObject {</span>
+<span class="nc bnc" id="L82" title="All 2 branches missed.">        require(configured) { &quot;Supabase Auth requiere HTTPS y anon key&quot; }</span>
+<span class="nc" id="L83">        val connection = URL(projectUrl.trimEnd('/') + &quot;/auth/v1/&quot; + path).openConnection() as HttpURLConnection</span>
+<span class="nc" id="L84">        connection.requestMethod = &quot;POST&quot;</span>
+<span class="nc" id="L85">        connection.connectTimeout = 5_000</span>
+<span class="nc" id="L86">        connection.readTimeout = 8_000</span>
+<span class="nc" id="L87">        connection.setRequestProperty(&quot;apikey&quot;, anonKey)</span>
+<span class="nc" id="L88">        connection.setRequestProperty(&quot;Accept&quot;, &quot;application/json&quot;)</span>
+<span class="nc" id="L89">        connection.setRequestProperty(&quot;Content-Type&quot;, &quot;application/json&quot;)</span>
+<span class="nc bnc" id="L90" title="All 2 branches missed.">        if (bearer != null) connection.setRequestProperty(&quot;Authorization&quot;, &quot;Bearer $bearer&quot;)</span>
+<span class="nc bnc" id="L91" title="All 2 branches missed.">        if (body != null) {</span>
+<span class="nc" id="L92">            connection.doOutput = true</span>
+<span class="nc" id="L93">            connection.outputStream.use { it.write(body.toByteArray(StandardCharsets.UTF_8)) }</span>
+        }
+<span class="nc" id="L95">        try {</span>
+<span class="nc" id="L96">            val status = connection.responseCode</span>
+<span class="nc bnc" id="L97" title="All 6 branches missed.">            val stream = if (status in 200..299) connection.inputStream else connection.errorStream</span>
+<span class="nc bnc" id="L98" title="All 6 branches missed.">            val payload = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }.orEmpty()</span>
+<span class="nc bnc" id="L99" title="All 6 branches missed.">            if (status !in 200..299) {</span>
+<span class="nc" id="L100">                val detail = runCatching {</span>
+<span class="nc" id="L101">                    val error = json.parseToJsonElement(payload).jsonObject</span>
+<span class="nc bnc" id="L102" title="All 10 branches missed.">                    error[&quot;msg&quot;]?.jsonPrimitive?.content ?: error[&quot;message&quot;]?.jsonPrimitive?.content</span>
+<span class="nc bnc" id="L103" title="All 2 branches missed.">                }.getOrNull()</span>
+<span class="nc bnc" id="L104" title="All 2 branches missed.">                throw IOException(detail ?: &quot;Supabase Auth respondió HTTP $status&quot;)</span>
+            }
+<span class="nc bnc" id="L106" title="All 2 branches missed.">            return if (payload.isBlank()) kotlinx.serialization.json.buildJsonObject { }</span>
+<span class="nc" id="L107">                else json.parseToJsonElement(payload).jsonObject</span>
+<span class="nc" id="L108">        } finally { connection.disconnect() }</span>
+    }
+}
+
+<span class="nc" id="L112">private class EncryptedSupabaseSessionStore(context: Context) {</span>
+<span class="nc" id="L113">    private val prefs = context.getSharedPreferences(&quot;supabase_auth_session&quot;, Context.MODE_PRIVATE)</span>
+<span class="nc" id="L114">    private val alias = &quot;com.tucambio.supabase.auth.session&quot;</span>
+
+    fun write(value: String) {
+<span class="nc" id="L117">        val cipher = Cipher.getInstance(&quot;AES/GCM/NoPadding&quot;)</span>
+<span class="nc" id="L118">        cipher.init(Cipher.ENCRYPT_MODE, key())</span>
+<span class="nc" id="L119">        val packed = cipher.iv + cipher.doFinal(value.toByteArray(StandardCharsets.UTF_8))</span>
+<span class="nc bnc" id="L120" title="All 2 branches missed.">        check(prefs.edit().putString(&quot;encrypted_session&quot;, Base64.encodeToString(packed, Base64.NO_WRAP)).commit())</span>
+<span class="nc" id="L121">    }</span>
+
+    fun read(): kotlinx.serialization.json.JsonObject? {
+<span class="nc bnc" id="L124" title="All 2 branches missed.">        val encoded = prefs.getString(&quot;encrypted_session&quot;, null) ?: return null</span>
+<span class="nc" id="L125">        return runCatching {</span>
+<span class="nc" id="L126">            val packed = Base64.decode(encoded, Base64.NO_WRAP)</span>
+<span class="nc bnc" id="L127" title="All 4 branches missed.">            require(packed.size &gt; 12)</span>
+<span class="nc" id="L128">            val cipher = Cipher.getInstance(&quot;AES/GCM/NoPadding&quot;)</span>
+<span class="nc" id="L129">            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, packed.copyOfRange(0, 12)))</span>
+<span class="nc" id="L130">            Json.parseToJsonElement(String(cipher.doFinal(packed.copyOfRange(12, packed.size)), StandardCharsets.UTF_8)).jsonObject</span>
+<span class="nc bnc" id="L131" title="All 2 branches missed.">        }.getOrElse { clear(); null }</span>
+    }
+
+<span class="nc" id="L134">    fun clear() { prefs.edit().remove(&quot;encrypted_session&quot;).commit() }</span>
+
+    private fun key(): SecretKey {
+<span class="nc" id="L137">        val store = KeyStore.getInstance(&quot;AndroidKeyStore&quot;).apply { load(null) }</span>
+<span class="nc bnc" id="L138" title="All 4 branches missed.">        (store.getKey(alias, null) as? SecretKey)?.let { return it }</span>
+<span class="nc" id="L139">        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, &quot;AndroidKeyStore&quot;)</span>
+<span class="nc" id="L140">        generator.init(KeyGenParameterSpec.Builder(alias,</span>
+<span class="nc" id="L141">            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)</span>
+<span class="nc" id="L142">            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)</span>
+<span class="nc" id="L143">            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)</span>
+<span class="nc" id="L144">            .setRandomizedEncryptionRequired(true).build())</span>
+<span class="nc" id="L145">        return generator.generateKey()</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

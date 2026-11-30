@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PairConfiguration.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.domain.model</a> &gt; <span class="el_source">PairConfiguration.kt</span></div><h1>PairConfiguration.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.domain.model
+
+import java.time.Instant
+import java.time.ZoneId
+
+/**
+ * Configuración por par: habilitación por dirección e intervalo de tasa.
+ * La disponibilidad se evalúa por dimensión (spec §28): moneda activa,
+ * par habilitado, tasa vigente, canal operativo — no una sola bandera.
+ */
+<span class="fc" id="L11">data class PairConfiguration(</span>
+<span class="pc" id="L12">    val pairId: String,</span>
+<span class="fc" id="L13">    val enabled: Boolean = true,</span>
+<span class="fc" id="L14">    val buyEnabled: Boolean = true,</span>
+<span class="fc" id="L15">    val sellEnabled: Boolean = true,</span>
+<span class="pc" id="L16">    val rateIntervalMinutes: Int = CurrencyPair.DEFAULT_RATE_INTERVAL_MINUTES,</span>
+    /** Límites opcionales por operación (P05–P08 pendientes: null = sin límite configurado). */
+<span class="fc" id="L18">    val minOperationAmount: Money? = null,</span>
+<span class="fc" id="L19">    val maxOperationAmount: Money? = null,</span>
+    /** Ventana diaria de depósitos, opcional. null/null significa sin restricción horaria. */
+<span class="pc" id="L21">    val depositWindowStartMinute: Int? = null,</span>
+<span class="pc" id="L22">    val depositWindowEndMinute: Int? = null,</span>
+<span class="pc" id="L23">    val depositWindowTimeZone: String? = null,</span>
+<span class="fc" id="L24">) {</span>
+<span class="fc" id="L25">    init {</span>
+<span class="pc bpc" id="L26" title="2 of 8 branches missed.">        require((depositWindowStartMinute == null) == (depositWindowEndMinute == null)) {</span>
+<span class="nc" id="L27">            &quot;La ventana requiere hora inicial y final&quot;</span>
+        }
+<span class="pc bpc" id="L29" title="4 of 10 branches missed.">        require(depositWindowStartMinute == null || depositWindowStartMinute in 0..1439) {</span>
+<span class="nc" id="L30">            &quot;Minuto inicial fuera de rango&quot;</span>
+        }
+<span class="pc bpc" id="L32" title="4 of 10 branches missed.">        require(depositWindowEndMinute == null || depositWindowEndMinute in 0..1439) {</span>
+<span class="nc" id="L33">            &quot;Minuto final fuera de rango&quot;</span>
+        }
+<span class="pc bpc" id="L35" title="3 of 8 branches missed.">        depositWindowTimeZone?.takeIf { it.isNotBlank() }?.let { ZoneId.of(it) }</span>
+<span class="fc" id="L36">    }</span>
+
+    fun isWithinDepositWindow(instant: Long): Boolean {
+<span class="fc bfc" id="L39" title="All 2 branches covered.">        val start = depositWindowStartMinute ?: return true</span>
+<span class="pc bpc" id="L40" title="1 of 2 branches missed.">        val end = depositWindowEndMinute ?: return true</span>
+<span class="pc bpc" id="L41" title="4 of 8 branches missed.">        val zone = ZoneId.of(depositWindowTimeZone?.takeIf { it.isNotBlank() } ?: ZoneId.systemDefault().id)</span>
+<span class="fc" id="L42">        val local = Instant.ofEpochMilli(instant).atZone(zone)</span>
+<span class="fc" id="L43">        val minute = local.hour * 60 + local.minute</span>
+<span class="pc bpc" id="L44" title="1 of 6 branches missed.">        return if (start &lt;= end) minute &gt;= start &amp;&amp; minute &lt; end</span>
+<span class="pc bpc" id="L45" title="1 of 4 branches missed.">        else minute &gt;= start || minute &lt; end</span>
+    }
+}
+
+/** Configuración global de la aplicación local. */
+<span class="nc" id="L50">data class AppSettings(</span>
+<span class="nc" id="L51">    val roundingModeName: String = &quot;HALF_EVEN&quot;,</span>
+    /**
+     * Horas hasta expirar una operación pendiente (D04/ADR-013): defecto
+     * global 24 h; el override por organización vive en
+     * `organization_settings`. null en filas antiguas se resuelve a 24 h.
+     */
+<span class="nc" id="L57">    val operationExpirationHours: Long? = 24,</span>
+    /**
+     * Minuto del día UTC para el cierre automático de caja (D10 provisional:
+     * hora configurable). null = sin cierre programado.
+     */
+<span class="nc" id="L62">    val cajaClosingTimeMinutes: Int? = null,</span>
+<span class="nc" id="L63">    val seedCompleted: Boolean = false,</span>
+<span class="nc" id="L64">)</span>
+
+/** Entrada de notificación local (feed dentro de la app). */
+<span class="nc" id="L67">data class NotificationEntry(</span>
+<span class="nc" id="L68">    val id: String,</span>
+<span class="nc" id="L69">    val title: String,</span>
+<span class="nc" id="L70">    val body: String,</span>
+<span class="nc" id="L71">    val entityType: String?,</span>
+<span class="nc" id="L72">    val entityId: String?,</span>
+<span class="nc" id="L73">    val createdAt: Long,</span>
+<span class="nc" id="L74">    val read: Boolean = false,</span>
+<span class="nc" id="L75">)</span>
+
+/** Cierre de caja: snapshot de saldos por moneda en un instante. */
+<span class="pc" id="L78">data class CajaClosing(</span>
+<span class="fc" id="L79">    val id: String,</span>
+<span class="fc" id="L80">    val closedBy: String,</span>
+<span class="fc" id="L81">    val closedAt: Long,</span>
+    /** JSON: {&quot;ARS&quot;:&quot;123.45&quot;,&quot;BOB&quot;:&quot;678.90&quot;} */
+<span class="fc" id="L83">    val balancesSnapshot: String,</span>
+<span class="fc" id="L84">    val note: String?,</span>
+    /** Inicio del período cubierto por este cierre (cierre anterior no reabierto). */
+<span class="pc" id="L86">    val periodStart: Long? = null,</span>
+    /** Totales del período &quot;CODE:in=X,out=Y,n=N;...&quot; más pendientes. */
+<span class="pc" id="L88">    val totalsSnapshot: String? = null,</span>
+    /** Motivo para cerrar con pendientes (operaciones/movimientos sin resolver). */
+<span class="pc" id="L90">    val forceReason: String? = null,</span>
+    /** Reapertura trazable (G-CAJ-02). */
+<span class="pc" id="L92">    val reopenedAt: Long? = null,</span>
+<span class="pc" id="L93">    val reopenedBy: String? = null,</span>
+<span class="pc" id="L94">    val reopenReason: String? = null,</span>
+<span class="nc" id="L95">) {</span>
+<span class="pc bpc" id="L96" title="1 of 2 branches missed.">    val isReopened: Boolean get() = reopenedAt != null</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

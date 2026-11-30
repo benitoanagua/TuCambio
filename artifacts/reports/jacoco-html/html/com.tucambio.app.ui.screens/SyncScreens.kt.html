@@ -1,0 +1,284 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SyncScreens.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.ui.screens</a> &gt; <span class="el_source">SyncScreens.kt</span></div><h1>SyncScreens.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.ui.screens
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tucambio.app.domain.model.Capability
+import com.tucambio.app.domain.model.OutboxEntry
+import com.tucambio.app.domain.model.OutboxStatus
+import com.tucambio.app.ui.*
+import com.tucambio.app.ui.components.*
+import com.tucambio.app.ui.layout.*
+import com.tucambio.app.ui.theme.*
+import androidx.compose.ui.res.stringResource
+import com.tucambio.app.R
+
+/**
+ * Pantalla &quot;Sincronización&quot; (PR-31 UI / ADR-018).
+ * Lectura para ADMIN y OPERACIONES; acciones solo ADMIN con auditoría.
+ * La app sigue operando sin red ni configuración: la pantalla solo
+ * muestra el motivo de inactividad.
+ */
+@Composable
+<span class="nc bnc" id="L28" title="All 10 branches missed.">fun SyncStatusScreen(vm: AppViewModel) {</span>
+<span class="nc" id="L29">    val entries by vm.syncEntriesFlow.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L30">    val report by vm.syncLastReportFlow.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L31">    val profile by vm.profile.collectAsStateWithLifecycle()</span>
+<span class="nc bnc" id="L32" title="All 4 branches missed.">    val me = profile ?: return</span>
+<span class="nc" id="L33">    val canAct = me.can(Capability.ADMINISTRAR)</span>
+<span class="nc" id="L34">    val counts = vm.syncUC.summarize(entries)</span>
+<span class="nc" id="L35">    var discardTarget by remember { mutableStateOf&lt;OutboxEntry?&gt;(null) }</span>
+<span class="nc" id="L36">    var discardReason by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L37">    var restoreTarget by remember { mutableStateOf&lt;OutboxEntry?&gt;(null) }</span>
+<span class="nc" id="L38">    var restoreReason by remember { mutableStateOf(&quot;&quot;) }</span>
+
+<span class="nc" id="L40">    LazyColumn(</span>
+<span class="nc" id="L41">        Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()),</span>
+<span class="nc" id="L42">        contentPadding = PaddingValues(vertical = TcSpacing.Space06),</span>
+<span class="nc" id="L43">        verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),</span>
+<span class="nc" id="L44">    ) {</span>
+<span class="nc bnc" id="L45" title="All 2 branches missed.">        item { TcPageHeader(stringResource(R.string.sincronizacion)) }</span>
+<span class="nc" id="L46">        item {</span>
+<span class="nc bnc" id="L47" title="All 2 branches missed.">            TcSection(title = stringResource(R.string.estado_de_sincronizacion)) {</span>
+<span class="nc bnc" id="L48" title="All 2 branches missed.">                TcCard {</span>
+<span class="nc" id="L49">                    Text(</span>
+<span class="nc bnc" id="L50" title="All 2 branches missed.">                        &quot;Pendientes ${counts[OutboxStatus.PENDING] ?: 0} · &quot; +</span>
+<span class="nc bnc" id="L51" title="All 2 branches missed.">                            &quot;Enviados ${counts[OutboxStatus.SENT] ?: 0} · &quot; +</span>
+<span class="nc bnc" id="L52" title="All 2 branches missed.">                            &quot;Fallidos ${counts[OutboxStatus.FAILED] ?: 0} · &quot; +</span>
+<span class="nc bnc" id="L53" title="All 2 branches missed.">                            &quot;Bloqueados ${counts[OutboxStatus.BLOCKED] ?: 0} · &quot; +</span>
+<span class="nc bnc" id="L54" title="All 2 branches missed.">                            &quot;Descartados ${counts[OutboxStatus.DISCARDED] ?: 0}&quot;,</span>
+<span class="nc" id="L55">                        style = TcType.Body01,</span>
+<span class="nc" id="L56">                        color = TcColor.TextPrimary,</span>
+                    )
+<span class="nc" id="L58">                    val reason = vm.syncUnavailableReason</span>
+<span class="nc bnc" id="L59" title="All 2 branches missed.">                    if (reason != null) {</span>
+<span class="nc" id="L60">                        Text(&quot;Inactiva: $reason&quot;, style = TcType.Label01,</span>
+<span class="nc" id="L61">                            color = TcColor.TextSecondary)</span>
+                    }
+<span class="nc bnc" id="L63" title="All 4 branches missed.">                    if (report != null) {</span>
+<span class="nc" id="L64">                        Text(</span>
+<span class="nc" id="L65">                            &quot;Último intento ${formatInstant(report!!.at)}: &quot; +</span>
+<span class="nc" id="L66">                                &quot;${report!!.dispatched} enviados, ${report!!.failed} fallidos, &quot; +</span>
+<span class="nc" id="L67">                                &quot;${report!!.retried} reintentos, ${report!!.blocked} bloqueados&quot;,</span>
+<span class="nc" id="L68">                            style = TcType.Label01,</span>
+<span class="nc" id="L69">                            color = TcColor.TextSecondary,</span>
+                        )
+<span class="nc bnc" id="L71" title="All 6 branches missed.">                        if (!report!!.skippedReason.isNullOrBlank()) {</span>
+<span class="nc" id="L72">                            Text(&quot;Motivo: ${report!!.skippedReason}&quot;,</span>
+<span class="nc" id="L73">                                style = TcType.Label01,</span>
+<span class="nc" id="L74">                                color = TcColor.TextSecondary)</span>
+                        }
+                    }
+<span class="nc" id="L77">                }</span>
+<span class="nc" id="L78">            }</span>
+<span class="nc" id="L79">        }</span>
+
+<span class="nc bnc" id="L81" title="All 2 branches missed.">        if (canAct) {</span>
+<span class="nc" id="L82">            item {</span>
+<span class="nc" id="L83">                Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc bnc" id="L84" title="All 2 branches missed.">                    TcPrimaryButton(onClick = { vm.syncNow() }) { Text(stringResource(R.string.sincronizar_ahora)) }</span>
+<span class="nc" id="L85">                    TcSecondaryButton(onClick = { vm.rescanSyncData() }) {</span>
+<span class="nc bnc" id="L86" title="All 2 branches missed.">                        Text(stringResource(R.string.re_escanear_datos_locales))</span>
+<span class="nc" id="L87">                    }</span>
+<span class="nc bnc" id="L88" title="All 2 branches missed.">                    val failed = counts[OutboxStatus.FAILED] ?: 0</span>
+<span class="nc bnc" id="L89" title="All 2 branches missed.">                    if (failed &gt; 0) {</span>
+<span class="nc" id="L90">                        TcSecondaryButton(onClick = { vm.retryAllSyncFailed() }) {</span>
+<span class="nc bnc" id="L91" title="All 2 branches missed.">                            Text(&quot;Reintentar fallidos ($failed)&quot;)</span>
+<span class="nc" id="L92">                        }</span>
+                    }
+<span class="nc" id="L94">                }</span>
+<span class="nc" id="L95">            }</span>
+        }
+
+<span class="nc" id="L98">        item {</span>
+<span class="nc bnc" id="L99" title="All 2 branches missed.">            TcSection(title = stringResource(R.string.comandos)) {</span>
+<span class="nc bnc" id="L100" title="All 2 branches missed.">                TcCard {</span>
+<span class="nc bnc" id="L101" title="All 2 branches missed.">                    if (entries.isEmpty()) {</span>
+<span class="nc" id="L102">                        Text(stringResource(R.string.no_hay_comandos_registrados), style = TcType.Body01,</span>
+<span class="nc" id="L103">                            color = TcColor.TextPrimary)</span>
+                    } else {
+<span class="nc bnc" id="L105" title="All 2 branches missed.">                        Text(</span>
+<span class="nc" id="L106">                            &quot;Se muestran los ${entries.size} comandos. Los bloqueados esperan a sus dependencias.&quot;,</span>
+<span class="nc" id="L107">                            style = TcType.Label01,</span>
+<span class="nc" id="L108">                            color = TcColor.TextSecondary,</span>
+                        )
+                    }
+<span class="nc" id="L111">                }</span>
+<span class="nc" id="L112">            }</span>
+<span class="nc" id="L113">        }</span>
+
+<span class="nc" id="L115">        items(entries.sortedByDescending { it.createdAt }, key = { it.idempotencyKey }) { entry -&gt;</span>
+            SyncEntryCard(
+                entry = entry,
+                canAct = canAct,
+<span class="nc" id="L119">                onRetry = { vm.retrySyncEntry(entry.id) },</span>
+<span class="nc" id="L120">                onDiscard = { discardTarget = entry; discardReason = &quot;&quot; },</span>
+<span class="nc" id="L121">                onRestore = { restoreTarget = entry; restoreReason = &quot;&quot; },</span>
+                cascadeCount = cascadeDescendantsCount(entries, entry.idempotencyKey),
+            )
+        }
+<span class="nc" id="L125">    }</span>
+
+<span class="nc bnc" id="L127" title="All 2 branches missed.">    discardTarget?.let { target -&gt;</span>
+<span class="nc" id="L128">        AlertDialog(</span>
+<span class="nc" id="L129">            onDismissRequest = { discardTarget = null },</span>
+<span class="nc" id="L130">            containerColor = TcColor.SuperficiePrimaria,</span>
+<span class="nc bnc" id="L131" title="All 2 branches missed.">            title = { Text(stringResource(R.string.descartar_comando), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },</span>
+<span class="nc" id="L132">            text = {</span>
+<span class="nc" id="L133">                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc" id="L134">                    Text(</span>
+<span class="nc" id="L135">                        &quot;El comando ${target.commandType} quedará como descartado. &quot; +</span>
+                            &quot;El cambio local no se borra; el motivo queda auditado.&quot;,
+<span class="nc" id="L137">                        style = TcType.Label01,</span>
+<span class="nc" id="L138">                        color = TcColor.TextPrimary,</span>
+                    )
+<span class="nc" id="L140">                    val cascade = cascadeDescendantsCount(entries, target.idempotencyKey)</span>
+<span class="nc bnc" id="L141" title="All 2 branches missed.">                    if (cascade &gt; 0) {</span>
+<span class="nc" id="L142">                        Text(</span>
+<span class="nc" id="L143">                            &quot;También se descartarán en cascada $cascade comando(s) dependiente(s).&quot;,</span>
+<span class="nc" id="L144">                            style = TcType.Label01,</span>
+<span class="nc" id="L145">                            color = TcColor.Error,</span>
+                        )
+                    }
+<span class="nc" id="L148">                    TcTextField(</span>
+<span class="nc" id="L149">                        value = discardReason,</span>
+<span class="nc" id="L150">                        onValueChange = { discardReason = it },</span>
+<span class="nc" id="L151">                        label = stringResource(R.string.motivo),</span>
+<span class="nc" id="L152">                        modifier = Modifier.fillMaxWidth(),</span>
+<span class="nc" id="L153">                        singleLine = false,</span>
+                    )
+<span class="nc" id="L155">                }</span>
+<span class="nc" id="L156">            },</span>
+<span class="nc" id="L157">            confirmButton = {</span>
+<span class="nc bnc" id="L158" title="All 2 branches missed.">                TcDangerButton(</span>
+<span class="nc" id="L159">                    onClick = {</span>
+<span class="nc" id="L160">                        vm.discardSyncEntry(target.id, discardReason)</span>
+<span class="nc" id="L161">                        discardTarget = null</span>
+<span class="nc" id="L162">                    },</span>
+<span class="nc bnc" id="L163" title="All 2 branches missed.">                    enabled = discardReason.isNotBlank(),</span>
+<span class="nc bnc" id="L164" title="All 2 branches missed.">                ) { Text(stringResource(R.string.descartar)) }</span>
+<span class="nc" id="L165">            },</span>
+<span class="nc" id="L166">            dismissButton = {</span>
+<span class="nc bnc" id="L167" title="All 4 branches missed.">                TcTextButton(onClick = { discardTarget = null }) { Text(stringResource(R.string.cancelar)) }</span>
+<span class="nc" id="L168">            },</span>
+        )
+<span class="nc" id="L170">    }</span>
+
+<span class="nc bnc" id="L172" title="All 4 branches missed.">    restoreTarget?.let { target -&gt;</span>
+<span class="nc" id="L173">        AlertDialog(</span>
+<span class="nc" id="L174">            onDismissRequest = { restoreTarget = null },</span>
+<span class="nc" id="L175">            containerColor = TcColor.SuperficiePrimaria,</span>
+<span class="nc bnc" id="L176" title="All 2 branches missed.">            title = { Text(stringResource(R.string.restaurar_comando), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },</span>
+<span class="nc" id="L177">            text = {</span>
+<span class="nc" id="L178">                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc" id="L179">                    Text(</span>
+<span class="nc" id="L180">                        &quot;El comando ${target.commandType} volverá a pendiente con &quot; +</span>
+                            &quot;intentos reiniciados; si fue descartado en cascada, &quot; +
+                            &quot;también se restauran sus dependientes.&quot;,
+<span class="nc" id="L183">                        style = TcType.Label01,</span>
+<span class="nc" id="L184">                        color = TcColor.TextPrimary,</span>
+                    )
+<span class="nc" id="L186">                    TcTextField(</span>
+<span class="nc" id="L187">                        value = restoreReason,</span>
+<span class="nc" id="L188">                        onValueChange = { restoreReason = it },</span>
+<span class="nc" id="L189">                        label = stringResource(R.string.motivo),</span>
+<span class="nc" id="L190">                        modifier = Modifier.fillMaxWidth(),</span>
+<span class="nc" id="L191">                        singleLine = false,</span>
+                    )
+<span class="nc" id="L193">                }</span>
+<span class="nc" id="L194">            },</span>
+<span class="nc" id="L195">            confirmButton = {</span>
+<span class="nc bnc" id="L196" title="All 2 branches missed.">                TcPrimaryButton(</span>
+<span class="nc" id="L197">                    onClick = {</span>
+<span class="nc" id="L198">                        vm.restoreSyncEntry(target.id, restoreReason)</span>
+<span class="nc" id="L199">                        restoreTarget = null</span>
+<span class="nc" id="L200">                    },</span>
+<span class="nc bnc" id="L201" title="All 2 branches missed.">                    enabled = restoreReason.isNotBlank(),</span>
+<span class="nc bnc" id="L202" title="All 2 branches missed.">                ) { Text(stringResource(R.string.restaurar)) }</span>
+<span class="nc" id="L203">            },</span>
+<span class="nc" id="L204">            dismissButton = {</span>
+<span class="nc bnc" id="L205" title="All 4 branches missed.">                TcTextButton(onClick = { restoreTarget = null }) { Text(stringResource(R.string.cancelar)) }</span>
+<span class="nc" id="L206">            },</span>
+        )
+<span class="nc" id="L208">    }</span>
+<span class="nc bnc" id="L209" title="All 4 branches missed.">}</span>
+
+/**
+ * Número de comandos que se descartarían en cascada si se descarta la
+ * entrada con [rootKey]: descendientes transitivos que no están SENT ni
+ * DISCARDED (misma regla que SyncUseCases.discardEntry, ADR-021).
+ */
+private fun cascadeDescendantsCount(entries: List&lt;OutboxEntry&gt;, rootKey: String): Int {
+<span class="nc" id="L217">    val seen = mutableSetOf(rootKey)</span>
+<span class="nc" id="L218">    val queue = ArrayDeque(listOf(rootKey))</span>
+<span class="nc" id="L219">    var count = 0</span>
+<span class="nc bnc" id="L220" title="All 4 branches missed.">    while (queue.isNotEmpty()) {</span>
+<span class="nc" id="L221">        val key = queue.removeFirst()</span>
+<span class="nc" id="L222">        entries.filter { child -&gt;</span>
+<span class="nc bnc" id="L223" title="All 2 branches missed.">            child.idempotencyKey !in seen &amp;&amp;</span>
+<span class="nc bnc" id="L224" title="All 2 branches missed.">                child.dependsOnKeys.contains(key) &amp;&amp;</span>
+<span class="nc bnc" id="L225" title="All 2 branches missed.">                child.status != OutboxStatus.SENT &amp;&amp;</span>
+<span class="nc bnc" id="L226" title="All 2 branches missed.">                child.status != OutboxStatus.DISCARDED</span>
+<span class="nc" id="L227">        }.forEach { child -&gt;</span>
+<span class="nc" id="L228">            seen += child.idempotencyKey</span>
+<span class="nc" id="L229">            count++</span>
+<span class="nc" id="L230">            queue += child.idempotencyKey</span>
+<span class="nc" id="L231">        }</span>
+    }
+<span class="nc" id="L233">    return count</span>
+}
+
+@Composable
+<span class="nc" id="L237">private fun SyncEntryCard(</span>
+    entry: OutboxEntry,
+    canAct: Boolean,
+    cascadeCount: Int,
+    onRetry: () -&gt; Unit,
+    onDiscard: () -&gt; Unit,
+    onRestore: () -&gt; Unit,
+<span class="nc bnc" id="L244" title="All 30 branches missed.">) {</span>
+<span class="nc bnc" id="L245" title="All 2 branches missed.">    TcCard(Modifier.fillMaxWidth()) {</span>
+<span class="nc" id="L246">        Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc" id="L247">            Row(</span>
+<span class="nc" id="L248">                Modifier.fillMaxWidth(),</span>
+<span class="nc" id="L249">                horizontalArrangement = Arrangement.SpaceBetween,</span>
+<span class="nc" id="L250">                verticalAlignment = Alignment.CenterVertically,</span>
+            ) {
+<span class="nc" id="L252">                Text(entry.commandType, style = TcType.Heading01, color = TcColor.TextPrimary)</span>
+<span class="nc" id="L253">                TcSyncChip(status = entry.status)</span>
+<span class="nc" id="L254">            }</span>
+<span class="nc" id="L255">            Text(</span>
+<span class="nc bnc" id="L256" title="All 2 branches missed.">                entry.resourceLocalId ?: entry.idempotencyKey,</span>
+<span class="nc" id="L257">                style = TcType.Label01,</span>
+<span class="nc" id="L258">                color = TcColor.TextSecondary,</span>
+            )
+<span class="nc" id="L260">            Text(</span>
+<span class="nc" id="L261">                &quot;Intentos: ${entry.attempts} · ${formatInstant(entry.createdAt)}&quot;,</span>
+<span class="nc" id="L262">                style = TcType.Label01,</span>
+<span class="nc" id="L263">                color = TcColor.TextSecondary,</span>
+            )
+<span class="nc bnc" id="L265" title="All 6 branches missed.">            if (!entry.lastError.isNullOrBlank()) {</span>
+<span class="nc" id="L266">                Text(entry.lastError!!, style = TcType.Label01,</span>
+<span class="nc" id="L267">                    color = TcColor.Error)</span>
+            }
+<span class="nc bnc" id="L269" title="All 6 branches missed.">            if (canAct &amp;&amp; (entry.status == OutboxStatus.FAILED || entry.status == OutboxStatus.BLOCKED)) {</span>
+<span class="nc" id="L270">                Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc bnc" id="L271" title="All 2 branches missed.">                    TcTextButton(onClick = onRetry) { Text(stringResource(R.string.reintentar)) }</span>
+<span class="nc" id="L272">                    TcDangerButton(onClick = onDiscard) {</span>
+<span class="nc bnc" id="L273" title="All 4 branches missed.">                        Text(if (cascadeCount &gt; 0) &quot;Descartar (+$cascadeCount)&quot; else stringResource(R.string.descartar))</span>
+<span class="nc" id="L274">                    }</span>
+<span class="nc" id="L275">                }</span>
+            }
+<span class="nc bnc" id="L277" title="All 4 branches missed.">            if (canAct &amp;&amp; entry.status == OutboxStatus.DISCARDED) {</span>
+<span class="nc bnc" id="L278" title="All 2 branches missed.">                TcTextButton(onClick = onRestore) { Text(stringResource(R.string.restaurar)) }</span>
+            }
+<span class="nc" id="L280">        }</span>
+<span class="nc" id="L281">    }</span>
+<span class="nc bnc" id="L282" title="All 2 branches missed.">}</span>
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

@@ -3,7 +3,12 @@ plugins {
     alias(libs.plugins.kotlinAndroid)
     alias(libs.plugins.kotlinCompose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.roborazzi)
+    id("jacoco")
 }
+
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
+import org.gradle.testing.jacoco.tasks.JacocoReport
 
 fun asBuildConfigString(value: String) = "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
 val supabaseUrl = providers.gradleProperty("SUPABASE_URL").orElse(providers.environmentVariable("SUPABASE_URL")).getOrElse("")
@@ -69,6 +74,8 @@ android {
                 "tucambio.vectors",
                 rootProject.projectDir.resolve("../docs/migration/vectors/exchange-calculation.json").absolutePath,
             )
+            // Roborazzi: renderizado nativo para capturas Compose estables.
+            it.systemProperty("robolectric.graphicsMode", "NATIVE")
         }
     }
 }
@@ -80,6 +87,55 @@ ksp {
 // Garantiza que los esquemas existan antes de fusionar assets.
 tasks.matching { it.name == "mergeDebugAssets" }.configureEach { dependsOn("kspDebugKotlin") }
 tasks.matching { it.name == "mergeReleaseAssets" }.configureEach { dependsOn("kspReleaseKotlin") }
+
+// ── JaCoCo: cobertura de la suite unitaria (JVM + Robolectric) ────────
+// Los tests instrumentados (androidTest) no generan .exec aquí; si se
+// añaden en el futuro, su cobertura requiere un dispositivo/emulador.
+tasks.withType<Test>().configureEach {
+    extensions.configure<JacocoTaskExtension> {
+        // Sin includeNoLocationClasses: instrumentar clases jdk.internal
+        // rompe la serialización del worker de tests (NoClassDefFoundError
+        // GeneratedSerializationConstructorAccessor1). jdk.internal.* queda
+        // excluido del reporte en cualquier caso.
+        excludes = listOf("jdk.internal.*")
+        destinationFile = layout.buildDirectory.file("jacoco/${name}.exec").get().asFile
+    }
+}
+
+tasks.register<JacocoReport>("jacocoTestReport") {
+    group = "verification"
+    description = "Cobertura JaCoCo de testDebugUnitTest (XML + HTML)."
+    dependsOn("testDebugUnitTest")
+
+    val excluded = listOf(
+        "**/R.class", "**/R$*.class", "**/BuildConfig.*", "**/Manifest*.*",
+        "**/*Test*.*", "android/**/*.*", "**/databinding/**", "**/generated/**",
+    )
+    sourceDirectories.setFrom("src/main/kotlin", "src/main/java")
+    classDirectories.setFrom(
+        fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/debug")) { exclude(excluded) },
+        fileTree(layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes")) { exclude(excluded) },
+    )
+    executionData.setFrom(
+        fileTree(layout.buildDirectory.dir("jacoco")) { include("testDebugUnitTest.exec") },
+    )
+
+    reports {
+        xml.required.set(true)
+        xml.outputLocation.set(
+            layout.buildDirectory.file("reports/jacoco/jacocoTestReport/jacocoTestReport.xml"),
+        )
+        html.required.set(true)
+        html.outputLocation.set(
+            layout.buildDirectory.dir("reports/jacoco/jacocoTestReport/html"),
+        )
+    }
+}
+
+// Golden files de Roborazzi bajo src/test/screenshots (convención del plugin).
+roborazzi {
+    outputDir.set(layout.projectDirectory.dir("src/test/screenshots"))
+}
 
 dependencies {
     implementation(libs.kotlinx.coroutines.core)
@@ -111,6 +167,10 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.room.testing)
+    // Compose UI test bajo Robolectric para snapshots Roborazzi (sin emulador).
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)

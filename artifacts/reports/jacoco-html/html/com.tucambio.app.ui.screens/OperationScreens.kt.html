@@ -1,0 +1,675 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OperationScreens.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.ui.screens</a> &gt; <span class="el_source">OperationScreens.kt</span></div><h1>OperationScreens.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.ui.screens
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tucambio.app.domain.model.*
+import com.tucambio.app.application.rounding
+import com.tucambio.app.ui.*
+import com.tucambio.app.ui.components.*
+import com.tucambio.app.ui.layout.*
+import com.tucambio.app.ui.theme.*
+import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import com.tucambio.app.R
+
+// ── Lista de operaciones ─────────────────────────────────────────────
+
+@Composable
+<span class="nc bnc" id="L32" title="All 18 branches missed.">fun OperationsScreen(vm: AppViewModel, onOpen: (String) -&gt; Unit, onCreate: () -&gt; Unit) {</span>
+<span class="nc" id="L33">    val operations by vm.operations.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L34">    val profile by vm.profile.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L35">    var filter by remember { mutableStateOf&lt;OperationStatus?&gt;(null) }</span>
+<span class="nc" id="L36">    val me = profile</span>
+
+<span class="nc bnc" id="L38" title="All 4 branches missed.">    val visible = operations.filter { filter == null || it.status == filter }</span>
+<span class="nc" id="L39">        .let { list -&gt;</span>
+<span class="nc bnc" id="L40" title="All 4 branches missed.">            if (me?.role == Role.SOCIO) list.filter { it.ownerId == me.id } else list</span>
+        }
+
+<span class="nc bnc" id="L43" title="All 2 branches missed.">    Scaffold(</span>
+<span class="nc" id="L44">        floatingActionButton = {</span>
+<span class="nc bnc" id="L45" title="All 8 branches missed.">            if (me?.can(Capability.OPERAR) == true) {</span>
+<span class="nc bnc" id="L46" title="All 2 branches missed.">                FloatingActionButton(onClick = onCreate) { Icon(Icons.Default.Add, stringResource(R.string.nueva_operacion)) }</span>
+            }
+<span class="nc" id="L48">        },</span>
+<span class="nc" id="L49">    ) { padding -&gt;</span>
+<span class="nc bnc" id="L50" title="All 2 branches missed.">        LazyColumn(</span>
+<span class="nc" id="L51">            Modifier.fillMaxSize().padding(padding).padding(horizontal = TcScreenMargin()),</span>
+<span class="nc" id="L52">            contentPadding = PaddingValues(vertical = TcSpacing.Space06),</span>
+<span class="nc" id="L53">            verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),</span>
+<span class="nc" id="L54">        ) {</span>
+<span class="nc bnc" id="L55" title="All 2 branches missed.">            item { TcPageHeader(stringResource(R.string.operaciones)) }</span>
+<span class="nc" id="L56">            item {</span>
+<span class="nc bnc" id="L57" title="All 2 branches missed.">                LazyRow(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {</span>
+<span class="nc" id="L58">                    item {</span>
+<span class="nc bnc" id="L59" title="All 4 branches missed.">                        TcFilterChip(selected = filter == null, onClick = { filter = null }, label = stringResource(R.string.todas))</span>
+<span class="nc" id="L60">                    }</span>
+<span class="nc" id="L61">                    items(OperationStatus.entries) { s -&gt;</span>
+                        TcFilterChip(
+                            selected = filter == s,
+<span class="nc bnc" id="L64" title="All 2 branches missed.">                            onClick = { filter = if (filter == s) null else s },</span>
+                            label = s.label,
+                        )
+                    }
+<span class="nc" id="L68">                }</span>
+<span class="nc" id="L69">            }</span>
+<span class="nc bnc" id="L70" title="All 2 branches missed.">            if (visible.isEmpty()) {</span>
+<span class="nc" id="L71">                item {</span>
+<span class="nc bnc" id="L72" title="All 2 branches missed.">                    TcStatePanel(</span>
+<span class="nc" id="L73">                        state = TcContentState.Empty,</span>
+<span class="nc" id="L74">                        title = stringResource(R.string.sin_operaciones),</span>
+<span class="nc bnc" id="L75" title="All 2 branches missed.">                        message = if (filter != null) &quot;No hay operaciones en estado ${filter!!.label}.&quot; else &quot;Todavía no hay operaciones.&quot;,</span>
+                    )
+<span class="nc" id="L77">                }</span>
+            }
+<span class="nc" id="L79">            items(visible, key = { it.id }) { op -&gt;</span>
+<span class="nc" id="L80">                TcOperationCard(op, onClick = { onOpen(op.id) })</span>
+            }
+<span class="nc" id="L82">        }</span>
+<span class="nc" id="L83">    }</span>
+<span class="nc bnc" id="L84" title="All 2 branches missed.">}</span>
+
+// ── Crear operación ──────────────────────────────────────────────────
+
+@Composable
+<span class="nc bnc" id="L89" title="All 14 branches missed.">fun OperationCreateScreen(vm: AppViewModel, onDone: () -&gt; Unit) {</span>
+<span class="nc" id="L90">    val pairs by vm.pairs.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L91">    val currencies by vm.currencies.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L92">    val profile by vm.profile.collectAsStateWithLifecycle()</span>
+<span class="nc bnc" id="L93" title="All 4 branches missed.">    val me = profile ?: return</span>
+
+<span class="nc" id="L95">    var type by remember { mutableStateOf(CommercialType.COMPRA) }</span>
+<span class="nc" id="L96">    var pairId by remember { mutableStateOf&lt;String?&gt;(null) }</span>
+<span class="nc" id="L97">    var amount by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L98">    var estimate by remember { mutableStateOf&lt;Money?&gt;(null) }</span>
+<span class="nc" id="L99">    var availabilityIssues by remember {</span>
+<span class="nc" id="L100">        mutableStateOf&lt;List&lt;com.tucambio.app.domain.service.AvailabilityEvaluator.Issue&gt;&gt;(emptyList())</span>
+    }
+<span class="nc" id="L102">    var submitting by remember { mutableStateOf(false) }</span>
+    // Una clave por entrada al formulario: los reintentos del mismo envío
+    // devuelven la misma operación en lugar de duplicarla (G-OPS-03).
+<span class="nc" id="L105">    val creationKey = remember { java.util.UUID.randomUUID().toString() }</span>
+
+<span class="nc" id="L107">    val selectedPair = pairs.firstOrNull { it.id == pairId }</span>
+<span class="nc bnc" id="L108" title="All 2 branches missed.">    val expectedSource = selectedPair?.let {</span>
+<span class="nc bnc" id="L109" title="All 2 branches missed.">        when (type) { CommercialType.COMPRA -&gt; it.baseCurrencyCode; CommercialType.VENTA -&gt; it.quoteCurrencyCode }</span>
+    }
+
+<span class="nc" id="L112">    LaunchedEffect(type, pairId, amount) {</span>
+<span class="nc" id="L113">        estimate = null</span>
+<span class="nc" id="L114">        availabilityIssues = emptyList()</span>
+<span class="nc bnc" id="L115" title="All 2 branches missed.">        val p = selectedPair ?: return@LaunchedEffect</span>
+<span class="nc bnc" id="L116" title="All 2 branches missed.">        val src = expectedSource ?: return@LaunchedEffect</span>
+<span class="nc bnc" id="L117" title="All 2 branches missed.">        val m = Money.parseOrNull(src, amount) ?: return@LaunchedEffect</span>
+<span class="nc bnc" id="L118" title="All 2 branches missed.">        estimate = vm.rateUC.estimate(p, m, vm.settings.value.rounding()) { code -&gt;</span>
+<span class="nc bnc" id="L119" title="All 2 branches missed.">            currencies.firstOrNull { it.code == code }?.decimalPlaces ?: 2</span>
+<span class="nc bnc" id="L120" title="All 2 branches missed.">        }?.first</span>
+<span class="nc" id="L121">        availabilityIssues = vm.opUC.checkAvailability(</span>
+<span class="nc" id="L122">            type, p.id, src, p.other(src), m, actorId = me.id,</span>
+        )
+<span class="nc" id="L124">    }</span>
+
+<span class="nc bnc" id="L126" title="All 2 branches missed.">    LazyColumn(</span>
+<span class="nc" id="L127">        Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()),</span>
+<span class="nc" id="L128">        contentPadding = PaddingValues(vertical = TcSpacing.Space06),</span>
+<span class="nc" id="L129">        verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),</span>
+<span class="nc bnc" id="L130" title="All 2 branches missed.">    ) {</span>
+<span class="nc bnc" id="L131" title="All 2 branches missed.">        item { TcPageHeader(stringResource(R.string.nueva_operacion)) }</span>
+<span class="nc" id="L132">        item {</span>
+<span class="nc bnc" id="L133" title="All 2 branches missed.">            TcSection(title = stringResource(R.string.tipo)) {</span>
+<span class="nc" id="L134">                Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {</span>
+<span class="nc" id="L135">                    CommercialType.entries.forEach { t -&gt;</span>
+<span class="nc bnc" id="L136" title="All 2 branches missed.">                        TcFilterChip(selected = type == t, onClick = { type = t }, label = t.label)</span>
+<span class="nc" id="L137">                    }</span>
+<span class="nc" id="L138">                }</span>
+<span class="nc" id="L139">            }</span>
+<span class="nc" id="L140">        }</span>
+<span class="nc" id="L141">        item {</span>
+<span class="nc bnc" id="L142" title="All 2 branches missed.">            TcSection(title = stringResource(R.string.par_de_monedas)) {</span>
+<span class="nc bnc" id="L143" title="All 2 branches missed.">                TcCard {</span>
+<span class="nc" id="L144">                    pairs.filter { it.enabled }.forEach { p -&gt;</span>
+<span class="nc" id="L145">                        Row(</span>
+<span class="nc" id="L146">                            Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space02 / 2),</span>
+<span class="nc" id="L147">                            horizontalArrangement = Arrangement.SpaceBetween,</span>
+<span class="nc" id="L148">                            verticalAlignment = Alignment.CenterVertically,</span>
+                        ) {
+<span class="nc" id="L150">                            Text(&quot;${p.baseCurrencyCode} / ${p.quoteCurrencyCode}&quot;, style = TcType.Body02, color = TcColor.TextPrimary)</span>
+<span class="nc" id="L151">                            RadioButton(selected = pairId == p.id, onClick = { pairId = p.id })</span>
+<span class="nc" id="L152">                        }</span>
+<span class="nc" id="L153">                    }</span>
+<span class="nc" id="L154">                }</span>
+<span class="nc" id="L155">            }</span>
+<span class="nc" id="L156">        }</span>
+<span class="nc" id="L157">        item {</span>
+<span class="nc bnc" id="L158" title="All 2 branches missed.">            TcSection(title = stringResource(R.string.monto)) {</span>
+<span class="nc bnc" id="L159" title="All 2 branches missed.">                TcCard {</span>
+<span class="nc" id="L160">                    TcTextField(</span>
+<span class="nc" id="L161">                        value = amount,</span>
+<span class="nc" id="L162">                        onValueChange = { amount = it },</span>
+<span class="nc bnc" id="L163" title="All 2 branches missed.">                        label = &quot;Monto en ${expectedSource ?: &quot;moneda origen&quot;}&quot;,</span>
+<span class="nc" id="L164">                        singleLine = true,</span>
+<span class="nc" id="L165">                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),</span>
+                    )
+<span class="nc bnc" id="L167" title="All 2 branches missed.">                    estimate?.let {</span>
+<span class="nc" id="L168">                        Text(</span>
+<span class="nc" id="L169">                            &quot;Estimación: ${formatMoneyShort(it)} (sujeta a tasa vigente al verificar)&quot;,</span>
+<span class="nc" id="L170">                            style = TcType.Body01,</span>
+<span class="nc" id="L171">                            color = TcColor.TextSecondary,</span>
+                        )
+<span class="nc" id="L173">                    }</span>
+                    // Disponibilidad por dimensión (G-MON-04): se avisa, no se bloquea
+                    // (la política de bloqueo sigue pendiente de D05/P19/P20).
+<span class="nc" id="L176">                    availabilityIssues.forEach { issue -&gt;</span>
+<span class="nc" id="L177">                        Text(</span>
+<span class="nc" id="L178">                            &quot;⚠ ${issue.dimension.label}: ${issue.reason}&quot;,</span>
+<span class="nc" id="L179">                            style = TcType.Body01,</span>
+<span class="nc" id="L180">                            color = TcColor.Error,</span>
+                        )
+<span class="nc" id="L182">                    }</span>
+<span class="nc" id="L183">                }</span>
+<span class="nc" id="L184">            }</span>
+<span class="nc" id="L185">        }</span>
+<span class="nc" id="L186">        item {</span>
+<span class="nc bnc" id="L187" title="All 2 branches missed.">            TcPrimaryButton(</span>
+<span class="nc bnc" id="L188" title="All 4 branches missed.">                enabled = pairId != null &amp;&amp; !submitting &amp;&amp;</span>
+<span class="nc bnc" id="L189" title="All 4 branches missed.">                    Money.parseOrNull(expectedSource ?: &quot;&quot;, amount) != null,</span>
+<span class="nc" id="L190">                loading = submitting,</span>
+<span class="nc" id="L191">                onClick = {</span>
+<span class="nc bnc" id="L192" title="All 2 branches missed.">                    val p = selectedPair ?: return@TcPrimaryButton</span>
+<span class="nc bnc" id="L193" title="All 2 branches missed.">                    val src = expectedSource ?: return@TcPrimaryButton</span>
+<span class="nc bnc" id="L194" title="All 2 branches missed.">                    val m = Money.parseOrNull(src, amount) ?: return@TcPrimaryButton</span>
+<span class="nc" id="L195">                    submitting = true</span>
+<span class="nc bnc" id="L196" title="All 3 branches missed.">                    vm.run {</span>
+<span class="nc bnc" id="L197" title="All 2 branches missed.">                        opUC.createOperation(</span>
+<span class="nc" id="L198">                            me, type, p.id, src, p.other(src), m,</span>
+<span class="nc" id="L199">                            idempotencyKey = creationKey,</span>
+                        )
+<span class="nc" id="L201">                    }</span>
+<span class="nc" id="L202">                    onDone()</span>
+<span class="nc" id="L203">                },</span>
+<span class="nc" id="L204">                modifier = Modifier.fillMaxWidth(),</span>
+<span class="nc bnc" id="L205" title="All 2 branches missed.">            ) { Text(stringResource(R.string.crear_operacion)) }</span>
+<span class="nc" id="L206">        }</span>
+<span class="nc" id="L207">    }</span>
+<span class="nc bnc" id="L208" title="All 4 branches missed.">}</span>
+
+// ── Detalle de operación ─────────────────────────────────────────────
+
+@Composable
+<span class="nc bnc" id="L213" title="All 14 branches missed.">fun OperationDetailScreen(vm: AppViewModel, operationId: String) {</span>
+<span class="nc" id="L214">    val operations by vm.operations.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L215">    val movements by vm.movements.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L216">    val evidences by vm.evidences.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L217">    val incidences by vm.incidences.collectAsStateWithLifecycle()</span>
+<span class="nc" id="L218">    val profile by vm.profile.collectAsStateWithLifecycle()</span>
+<span class="nc bnc" id="L219" title="All 4 branches missed.">    val me = profile ?: return</span>
+<span class="nc bnc" id="L220" title="All 4 branches missed.">    val op = operations.firstOrNull { it.id == operationId } ?: return</span>
+
+<span class="nc" id="L222">    val opMovements = movements.filter { it.operationId == op.id }</span>
+<span class="nc bnc" id="L223" title="All 4 branches missed.">    val opEvidences = evidences.filter { it.operationId == op.id || it.movementId in opMovements.map { it.id } }</span>
+<span class="nc" id="L224">    val opIncidences = incidences.filter { it.entityId == op.id }</span>
+<span class="nc" id="L225">    var destinations by remember { mutableStateOf&lt;List&lt;Destination&gt;&gt;(emptyList()) }</span>
+<span class="nc" id="L226">    var auditEvents by remember { mutableStateOf&lt;List&lt;AuditEvent&gt;&gt;(emptyList()) }</span>
+<span class="nc" id="L227">    LaunchedEffect(op.id, op.ownerId) {</span>
+<span class="nc" id="L228">        destinations = vm.usableDestinations(op.targetCurrencyCode, op.ownerId)</span>
+<span class="nc" id="L229">        auditEvents = vm.eventsFor(&quot;Operation&quot;, op.id)</span>
+<span class="nc" id="L230">    }</span>
+
+<span class="nc" id="L232">    var showDestPicker by remember { mutableStateOf(false) }</span>
+<span class="nc" id="L233">    var showThirdPartyDeclare by remember { mutableStateOf(false) }</span>
+<span class="nc" id="L234">    var thirdPartyReason by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L235">    var destPickerForOwner by remember { mutableStateOf(false) }</span>
+<span class="nc" id="L236">    var showEditDraft by remember { mutableStateOf(false) }</span>
+<span class="nc" id="L237">    var draftAmount by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L238">    var reason by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L239">    val scope = rememberCoroutineScope()</span>
+
+    // Hilo de notas append-only (PR-11)
+<span class="nc" id="L242">    val notes by vm.container.operationNoteRepository</span>
+<span class="nc" id="L243">        .observeNotesForOperation(op.id)</span>
+<span class="nc" id="L244">        .collectAsStateWithLifecycle(initialValue = emptyList())</span>
+<span class="nc" id="L245">    var noteBody by remember { mutableStateOf(&quot;&quot;) }</span>
+<span class="nc" id="L246">    var noteKind by remember { mutableStateOf(OperationNoteKind.COMENTARIO) }</span>
+<span class="nc" id="L247">    var pendingInfo by remember { mutableStateOf(false) }</span>
+<span class="nc" id="L248">    LaunchedEffect(op.id, notes.size) {</span>
+<span class="nc" id="L249">        pendingInfo = vm.noteUC.pendingInfoRequest(op.id)</span>
+<span class="nc" id="L250">    }</span>
+<span class="nc bnc" id="L251" title="All 2 branches missed.">    val noteKinds = if (me.role == Role.SOCIO) {</span>
+<span class="nc" id="L252">        listOf(OperationNoteKind.COMENTARIO)</span>
+    } else {
+<span class="nc" id="L254">        listOf(OperationNoteKind.COMENTARIO, OperationNoteKind.SOLICITUD_INFORMACION,</span>
+<span class="nc" id="L255">            OperationNoteKind.OBSERVACION)</span>
+    }
+
+<span class="nc" id="L258">    val evidencePicker = rememberLauncherForActivityResult(</span>
+<span class="nc" id="L259">        ActivityResultContracts.OpenDocument()</span>
+<span class="nc" id="L260">    ) { uri: Uri? -&gt;</span>
+<span class="nc bnc" id="L261" title="All 2 branches missed.">        uri?.let {</span>
+<span class="nc bnc" id="L262" title="All 2 branches missed.">            scope.launch {</span>
+<span class="nc bnc" id="L263" title="All 2 branches missed.">                val bytes = vm.container.appContext.contentResolver.openInputStream(it)?.use { s -&gt; s.readBytes() }</span>
+<span class="nc bnc" id="L264" title="All 2 branches missed.">                val mime = vm.container.appContext.contentResolver.getType(it) ?: &quot;application/octet-stream&quot;</span>
+<span class="nc bnc" id="L265" title="All 2 branches missed.">                val name = it.lastPathSegment ?: &quot;evidencia&quot;</span>
+<span class="nc bnc" id="L266" title="All 2 branches missed.">                bytes?.let { b -&gt;</span>
+<span class="nc bnc" id="L267" title="All 3 branches missed.">                    vm.run {</span>
+<span class="nc bnc" id="L268" title="All 2 branches missed.">                        evUC.registerEvidence(</span>
+<span class="nc" id="L269">                            actor = me, kind = EvidenceKind.COMPROBANTE_BANCARIO,</span>
+<span class="nc" id="L270">                            fileName = name, mimeType = mime, bytes = b,</span>
+<span class="nc" id="L271">                            operationId = op.id,</span>
+                        )
+<span class="nc" id="L273">                    }</span>
+<span class="nc" id="L274">                }</span>
+<span class="nc" id="L275">            }</span>
+<span class="nc" id="L276">        }</span>
+<span class="nc" id="L277">    }</span>
+
+<span class="nc bnc" id="L279" title="All 2 branches missed.">    LazyColumn(</span>
+<span class="nc" id="L280">        Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()),</span>
+<span class="nc" id="L281">        contentPadding = PaddingValues(vertical = TcSpacing.Space06),</span>
+<span class="nc" id="L282">        verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),</span>
+<span class="nc" id="L283">    ) {</span>
+<span class="nc" id="L284">        item {</span>
+<span class="nc" id="L285">            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {</span>
+<span class="nc" id="L286">                Text(op.id, style = TcType.Heading03, color = TcColor.TextPrimary)</span>
+<span class="nc" id="L287">                TcStatusChip(label = op.status.label, color = tcStatusTone(op.status.name))</span>
+<span class="nc" id="L288">            }</span>
+<span class="nc" id="L289">        }</span>
+<span class="nc" id="L290">        item {</span>
+<span class="nc bnc" id="L291" title="All 2 branches missed.">            TcSection(title = stringResource(R.string.detalle)) {</span>
+<span class="nc bnc" id="L292" title="All 2 branches missed.">                TcCard {</span>
+<span class="nc" id="L293">                    TcKvRow(stringResource(R.string.tipo), op.type.label)</span>
+<span class="nc" id="L294">                    TcKvRow(&quot;Origen&quot;, &quot;${op.sourceCurrencyCode} (${formatMoneyShort(op.requestedAmount)})&quot;)</span>
+<span class="nc" id="L295">                    TcKvRow(stringResource(R.string.destino), op.targetCurrencyCode)</span>
+<span class="nc bnc" id="L296" title="All 2 branches missed.">                    op.estimatedTargetAmount?.let { TcKvRow(stringResource(R.string.estimacion), formatMoneyShort(it)) }</span>
+<span class="nc bnc" id="L297" title="All 2 branches missed.">                    op.finalTargetAmount?.let { TcKvRow(stringResource(R.string.monto_final), formatMoneyShort(it)) }</span>
+<span class="nc bnc" id="L298" title="All 2 branches missed.">                    op.appliedRateValue?.let { TcKvRow(stringResource(R.string.tasa_aplicada), it.toPlainString()) }</span>
+<span class="nc bnc" id="L299" title="All 2 branches missed.">                    op.appliedRateAt?.let { TcKvRow(stringResource(R.string.tasa_vigente_desde), formatInstant(it)) }</span>
+<span class="nc bnc" id="L300" title="All 2 branches missed.">                    op.destinationSnapshot?.let { snap -&gt;</span>
+<span class="nc" id="L301">                        val d = Destination.parseSnapshot(snap)</span>
+<span class="nc" id="L302">                        TcKvRow(&quot;Destino liquidación&quot;, &quot;${d[&quot;label&quot;]} — ${d[&quot;institution&quot;]}&quot;)</span>
+<span class="nc" id="L303">                    }</span>
+<span class="nc bnc" id="L304" title="All 2 branches missed.">                    op.depositDestinationSnapshot?.let { snap -&gt;</span>
+<span class="nc" id="L305">                        val d = Destination.parseSnapshot(snap)</span>
+<span class="nc bnc" id="L306" title="All 10 branches missed.">                        val detail = d[&quot;account&quot;]?.takeIf { it.isNotBlank() }</span>
+<span class="nc bnc" id="L307" title="All 6 branches missed.">                            ?: d[&quot;wallet&quot;]?.takeIf { it.isNotBlank() }</span>
+<span class="nc bnc" id="L308" title="All 6 branches missed.">                            ?: d[&quot;qr&quot;]?.takeIf { it.isNotBlank() }</span>
+<span class="nc" id="L309">                        TcKvRow(&quot;Depositar en&quot;, &quot;${d[&quot;label&quot;]} — ${d[&quot;institution&quot;]}&quot; +</span>
+<span class="nc bnc" id="L310" title="All 4 branches missed.">                            (detail?.let { &quot; · $it&quot; } ?: &quot;&quot;))</span>
+<span class="nc" id="L311">                    }</span>
+<span class="nc bnc" id="L312" title="All 2 branches missed.">                    op.thirdPartyDestinationId?.let { destId -&gt;</span>
+                        // D08/ADR-009: autorización de cuenta de terceros visible
+                        // en la tarjeta de la operación.
+<span class="nc bnc" id="L315" title="All 4 branches missed.">                        val dName = destinations.firstOrNull { it.id == destId }?.label</span>
+<span class="nc bnc" id="L316" title="All 2 branches missed.">                            ?: Destination.parseSnapshot(op.destinationSnapshot ?: &quot;&quot;)[&quot;label&quot;]</span>
+<span class="nc" id="L317">                        TcSection(title = stringResource(R.string.cuenta_de_terceros)) {</span>
+<span class="nc bnc" id="L318" title="All 2 branches missed.">                            TcCard {</span>
+<span class="nc bnc" id="L319" title="All 2 branches missed.">                                TcKvRow(&quot;Destino&quot;, dName ?: &quot;${destId.take(13)} (terceros)&quot;)</span>
+<span class="nc bnc" id="L320" title="All 2 branches missed.">                                op.thirdPartyDeclaredBy?.let { TcKvRow(stringResource(R.string.declarada_por), it.take(13)) }</span>
+<span class="nc bnc" id="L321" title="All 2 branches missed.">                                op.thirdPartyDeclaredReason?.let { TcKvRow(stringResource(R.string.motivo), it) }</span>
+<span class="nc bnc" id="L322" title="All 2 branches missed.">                                op.thirdPartyApprovedBy?.let { TcKvRow(stringResource(R.string.aprobada_por), it.take(13)) }</span>
+<span class="nc bnc" id="L323" title="All 2 branches missed.">                                op.thirdPartyRejectionReason?.let { TcKvRow(stringResource(R.string.rechazada), it) }</span>
+<span class="nc" id="L324">                                when {</span>
+<span class="nc bnc" id="L325" title="All 2 branches missed.">                                    op.thirdPartyApprovedBy != null -&gt;</span>
+<span class="nc" id="L326">                                        Text(stringResource(R.string.autorizada_por_operaciones), style = TcType.Body01, color = TcColor.PrimaryAction)</span>
+<span class="nc bnc" id="L327" title="All 2 branches missed.">                                    op.thirdPartyRejectionReason != null -&gt;</span>
+<span class="nc" id="L328">                                        Text(stringResource(R.string.rechazada_requiere_nueva_declaracion), style = TcType.Body01, color = TcColor.Error)</span>
+<span class="nc bnc" id="L329" title="All 2 branches missed.">                                    op.thirdPartyDeclaredBy != null -&gt;</span>
+<span class="nc bnc" id="L330" title="All 2 branches missed.">                                        Text(stringResource(R.string.pendiente_de_revision_por_operaciones), style = TcType.Body01, color = TcColor.TextSecondary)</span>
+                                }
+<span class="nc" id="L332">                            }</span>
+<span class="nc" id="L333">                        }</span>
+<span class="nc" id="L334">                    }</span>
+<span class="nc bnc" id="L335" title="All 2 branches missed.">                    op.rejectReason?.let { TcKvRow(stringResource(R.string.motivo_rechazo), it) }</span>
+<span class="nc bnc" id="L336" title="All 4 branches missed.">                    op.cancelReason?.let { TcKvRow(stringResource(R.string.motivo_cancelacion), it) }</span>
+<span class="nc" id="L337">                }</span>
+<span class="nc" id="L338">            }</span>
+<span class="nc" id="L339">        }</span>
+
+        // Acciones por estado y capacidad. Las transiciones se ofrecen solo
+        // si la FSM las permite (OperationStatus.allowedTransitions) — la UI
+        // no duplica la lógica, solo consulta canTransitionTo.
+<span class="nc" id="L344">        item {</span>
+<span class="nc bnc" id="L345" title="All 2 branches missed.">            TcSection(title = stringResource(R.string.acciones)) {</span>
+<span class="nc bnc" id="L346" title="All 2 branches missed.">                TcCard {</span>
+<span class="nc" id="L347">                    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc" id="L348">                        when {</span>
+<span class="nc bnc" id="L349" title="All 4 branches missed.">                            op.status == OperationStatus.BORRADOR &amp;&amp; me.can(Capability.OPERAR) -&gt; {</span>
+<span class="nc" id="L350">                                TcSecondaryButton(onClick = {</span>
+<span class="nc" id="L351">                                    draftAmount = op.requestedAmount.toPlainString()</span>
+<span class="nc" id="L352">                                    showEditDraft = true</span>
+<span class="nc bnc" id="L353" title="All 2 branches missed.">                                }) { Text(stringResource(R.string.editar_borrador)) }</span>
+<span class="nc bnc" id="L354" title="All 2 branches missed.">                                if (op.canTransitionTo(OperationStatus.PENDIENTE)) {</span>
+<span class="nc bnc" id="L355" title="All 5 branches missed.">                                    TcPrimaryButton(onClick = { vm.run { opUC.submit(me, op.id, op.version) } }) {</span>
+<span class="nc bnc" id="L356" title="All 2 branches missed.">                                        Text(stringResource(R.string.enviar_a_pendiente))</span>
+<span class="nc" id="L357">                                    }</span>
+                                }
+                            }
+<span class="nc bnc" id="L360" title="All 2 branches missed.">                            op.status == OperationStatus.PENDIENTE -&gt; {</span>
+<span class="nc" id="L361">                                Text(stringResource(R.string.esperando_movimiento_de_origen_y_verificacion), style = TcType.Body01, color = TcColor.TextSecondary)</span>
+                            }
+<span class="nc bnc" id="L363" title="All 4 branches missed.">                            op.status == OperationStatus.EN_VERIFICACION &amp;&amp; me.can(Capability.VERIFICAR) -&gt; {</span>
+<span class="nc bnc" id="L364" title="All 2 branches missed.">                                if (op.canTransitionTo(OperationStatus.PENDIENTE_LIQUIDACION)) {</span>
+<span class="nc bnc" id="L365" title="All 5 branches missed.">                                    TcPrimaryButton(onClick = { vm.run { opUC.approveForLiquidation(me, op.id, op.version) } }) {</span>
+<span class="nc bnc" id="L366" title="All 2 branches missed.">                                        Text(stringResource(R.string.aprobar_para_liquidacion))</span>
+<span class="nc" id="L367">                                    }</span>
+                                }
+<span class="nc" id="L369">                                TcTextField(</span>
+<span class="nc" id="L370">                                    value = reason,</span>
+<span class="nc" id="L371">                                    onValueChange = { reason = it },</span>
+<span class="nc" id="L372">                                    label = stringResource(R.string.motivo_para_rechazar),</span>
+<span class="nc" id="L373">                                    singleLine = true,</span>
+                                )
+<span class="nc bnc" id="L375" title="All 2 branches missed.">                                if (op.canTransitionTo(OperationStatus.RECHAZADA)) {</span>
+<span class="nc" id="L376">                                    TcDangerButton(onClick = {</span>
+<span class="nc bnc" id="L377" title="All 7 branches missed.">                                        vm.run { opUC.reject(me, op.id, reason.ifBlank { &quot;Rechazado en revisión&quot; }, op.version) }</span>
+<span class="nc bnc" id="L378" title="All 2 branches missed.">                                    }) { Text(stringResource(R.string.rechazar)) }</span>
+                                }
+                            }
+<span class="nc bnc" id="L381" title="All 2 branches missed.">                            op.status == OperationStatus.PENDIENTE_LIQUIDACION -&gt; {</span>
+                                // Destino de pago confirmado por el titular (G-LIQ-03).
+<span class="nc bnc" id="L383" title="All 2 branches missed.">                                op.destinationSnapshot?.let { snap -&gt;</span>
+<span class="nc" id="L384">                                    val d = Destination.parseSnapshot(snap)</span>
+<span class="nc" id="L385">                                    Text(&quot;Destino de pago: ${d[&quot;label&quot;]} — ${d[&quot;institution&quot;]}&quot;,</span>
+<span class="nc" id="L386">                                        style = TcType.Body01, color = TcColor.TextSecondary)</span>
+<span class="nc" id="L387">                                }</span>
+<span class="nc bnc" id="L388" title="All 4 branches missed.">                                if (me.can(Capability.OPERAR) &amp;&amp; op.ownerId == me.id) {</span>
+<span class="nc" id="L389">                                    TcSecondaryButton(onClick = {</span>
+<span class="nc" id="L390">                                        destPickerForOwner = true</span>
+<span class="nc" id="L391">                                        showDestPicker = true</span>
+<span class="nc" id="L392">                                    }) {</span>
+<span class="nc bnc" id="L393" title="All 4 branches missed.">                                        Text(if (op.destinationId == null) stringResource(R.string.confirmar_destino_de_pago)</span>
+<span class="nc" id="L394">                                            else &quot;Cambiar destino de pago&quot;)</span>
+<span class="nc" id="L395">                                    }</span>
+                                    // D08: si el destino confirmado es de terceros y no
+                                    // hay autorización vigente, el titular lo declara.
+<span class="nc bnc" id="L398" title="All 2 branches missed.">                                    val payoutThirdParty = destinations.firstOrNull {</span>
+<span class="nc bnc" id="L399" title="All 4 branches missed.">                                        it.id == op.destinationId &amp;&amp; it.thirdParty</span>
+                                    } != null
+<span class="nc bnc" id="L401" title="All 4 branches missed.">                                    if (payoutThirdParty &amp;&amp; op.thirdPartyApprovedBy == null &amp;&amp;</span>
+<span class="nc bnc" id="L402" title="All 2 branches missed.">                                        op.thirdPartyDeclaredBy == null) {</span>
+<span class="nc" id="L403">                                        TcSecondaryButton(onClick = { showThirdPartyDeclare = true }) {</span>
+<span class="nc bnc" id="L404" title="All 2 branches missed.">                                            Text(stringResource(R.string.declarar_cuenta_de_terceros))</span>
+<span class="nc" id="L405">                                        }</span>
+                                    }
+                                }
+<span class="nc bnc" id="L408" title="All 4 branches missed.">                                if (me.can(Capability.VERIFICAR) &amp;&amp; op.thirdPartyDeclaredBy != null &amp;&amp;</span>
+<span class="nc bnc" id="L409" title="All 4 branches missed.">                                    op.thirdPartyApprovedBy == null &amp;&amp; op.thirdPartyRejectionReason == null) {</span>
+                                    // Revisión OPERACIONES de la declaración (D08).
+<span class="nc" id="L411">                                    TcSecondaryButton(onClick = {</span>
+<span class="nc bnc" id="L412" title="All 3 branches missed.">                                        vm.run {</span>
+<span class="nc bnc" id="L413" title="All 2 branches missed.">                                            opUC.reviewThirdPartyDestination(me, op.id, approve = true,</span>
+<span class="nc" id="L414">                                                expectedVersion = op.version)</span>
+<span class="nc" id="L415">                                        }</span>
+<span class="nc bnc" id="L416" title="All 2 branches missed.">                                    }) { Text(stringResource(R.string.aprobar_cuenta_de_terceros)) }</span>
+<span class="nc" id="L417">                                    TcSecondaryButton(onClick = {</span>
+<span class="nc bnc" id="L418" title="All 3 branches missed.">                                        vm.run {</span>
+<span class="nc bnc" id="L419" title="All 2 branches missed.">                                            opUC.reviewThirdPartyDestination(me, op.id, approve = false,</span>
+<span class="nc bnc" id="L420" title="All 2 branches missed.">                                                rejectionReason = reason.ifBlank { &quot;Declaración no procedente&quot; },</span>
+<span class="nc" id="L421">                                                expectedVersion = op.version)</span>
+<span class="nc" id="L422">                                        }</span>
+<span class="nc bnc" id="L423" title="All 2 branches missed.">                                    }) { Text(stringResource(R.string.rechazar_cuenta_de_terceros)) }</span>
+                                }
+<span class="nc bnc" id="L425" title="All 2 branches missed.">                                if (me.can(Capability.LIQUIDAR) &amp;&amp;</span>
+<span class="nc bnc" id="L426" title="All 2 branches missed.">                                    op.canTransitionTo(OperationStatus.EN_LIQUIDACION)) {</span>
+<span class="nc" id="L427">                                    TcSecondaryButton(onClick = {</span>
+<span class="nc" id="L428">                                        destPickerForOwner = false</span>
+<span class="nc" id="L429">                                        showDestPicker = true</span>
+<span class="nc bnc" id="L430" title="All 2 branches missed.">                                    }) { Text(stringResource(R.string.solicitar_liquidacion)) }</span>
+                                }
+                            }
+<span class="nc bnc" id="L433" title="All 2 branches missed.">                            op.status == OperationStatus.EN_LIQUIDACION -&gt; {</span>
+<span class="nc bnc" id="L434" title="All 4 branches missed.">                                if (me.can(Capability.OPERAR) &amp;&amp; op.ownerId == me.id &amp;&amp;</span>
+<span class="nc bnc" id="L435" title="All 2 branches missed.">                                    op.canTransitionTo(OperationStatus.FINALIZADA)) {</span>
+<span class="nc bnc" id="L436" title="All 5 branches missed.">                                    TcPrimaryButton(onClick = { vm.run { opUC.confirmReceipt(me, op.id, op.version) } }) {</span>
+<span class="nc bnc" id="L437" title="All 2 branches missed.">                                        Text(stringResource(R.string.confirmar_recepcion))</span>
+<span class="nc" id="L438">                                    }</span>
+                                }
+                            }
+                        }
+<span class="nc bnc" id="L442" title="All 6 branches missed.">                        if (!op.isTerminal &amp;&amp; op.canTransitionTo(OperationStatus.CANCELADA) &amp;&amp; me.can(Capability.OPERAR)) {</span>
+<span class="nc" id="L443">                            TcDangerButton(onClick = {</span>
+<span class="nc bnc" id="L444" title="All 5 branches missed.">                                vm.run { opUC.cancel(me, op.id, &quot;Cancelada por el usuario&quot;, op.version) }</span>
+<span class="nc bnc" id="L445" title="All 2 branches missed.">                            }) { Text(stringResource(R.string.cancelar_operacion)) }</span>
+                        }
+<span class="nc" id="L447">                    }</span>
+<span class="nc" id="L448">                }</span>
+<span class="nc" id="L449">            }</span>
+<span class="nc" id="L450">        }</span>
+
+<span class="nc bnc" id="L452" title="All 2 branches missed.">        if (showEditDraft) {</span>
+<span class="nc" id="L453">            item {</span>
+                // Diálogo con campo de texto: TcConfirmationDialog no admite
+                // contenido libre; campos y botones ya son Tc*.
+<span class="nc bnc" id="L456" title="All 2 branches missed.">                AlertDialog(</span>
+<span class="nc" id="L457">                    onDismissRequest = { showEditDraft = false },</span>
+<span class="nc" id="L458">                    containerColor = TcColor.SuperficiePrimaria,</span>
+<span class="nc bnc" id="L459" title="All 2 branches missed.">                    title = { Text(stringResource(R.string.editar_borrador), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },</span>
+<span class="nc" id="L460">                    text = {</span>
+<span class="nc bnc" id="L461" title="All 2 branches missed.">                        TcTextField(</span>
+<span class="nc" id="L462">                            value = draftAmount,</span>
+<span class="nc" id="L463">                            onValueChange = { draftAmount = it },</span>
+<span class="nc" id="L464">                            label = &quot;Monto (${op.sourceCurrencyCode})&quot;,</span>
+<span class="nc" id="L465">                            singleLine = true,</span>
+<span class="nc" id="L466">                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),</span>
+                        )
+<span class="nc" id="L468">                    },</span>
+<span class="nc" id="L469">                    confirmButton = {</span>
+<span class="nc bnc" id="L470" title="All 2 branches missed.">                        TcPrimaryButton(onClick = {</span>
+<span class="nc" id="L471">                            val m = Money.parseOrNull(op.sourceCurrencyCode, draftAmount)</span>
+<span class="nc bnc" id="L472" title="All 2 branches missed.">                            if (m != null) {</span>
+<span class="nc bnc" id="L473" title="All 5 branches missed.">                                vm.run { opUC.updateDraft(me, op.id, m, op.version) }</span>
+                            }
+<span class="nc" id="L475">                            showEditDraft = false</span>
+<span class="nc bnc" id="L476" title="All 2 branches missed.">                        }) { Text(stringResource(R.string.guardar)) }</span>
+<span class="nc" id="L477">                    },</span>
+<span class="nc bnc" id="L478" title="All 4 branches missed.">                    dismissButton = { TcTextButton(onClick = { showEditDraft = false }) { Text(stringResource(R.string.cancelar)) } },</span>
+                )
+<span class="nc" id="L480">            }</span>
+        }
+
+<span class="nc bnc" id="L483" title="All 2 branches missed.">        if (showDestPicker) {</span>
+<span class="nc" id="L484">            item {</span>
+<span class="nc bnc" id="L485" title="All 2 branches missed.">                AlertDialog(</span>
+<span class="nc" id="L486">                    onDismissRequest = { showDestPicker = false },</span>
+<span class="nc" id="L487">                    containerColor = TcColor.SuperficiePrimaria,</span>
+<span class="nc bnc" id="L488" title="All 2 branches missed.">                    title = { Text(stringResource(R.string.seleccionar_destino), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },</span>
+<span class="nc" id="L489">                    text = {</span>
+<span class="nc" id="L490">                        Column {</span>
+<span class="nc" id="L491">                            destinations.forEach { d -&gt;</span>
+<span class="nc" id="L492">                                TcTextButton(onClick = {</span>
+<span class="nc bnc" id="L493" title="All 4 branches missed.">                                    vm.run {</span>
+<span class="nc bnc" id="L494" title="All 2 branches missed.">                                        if (destPickerForOwner) {</span>
+<span class="nc bnc" id="L495" title="All 2 branches missed.">                                            opUC.confirmPayoutDestination(me, op.id, d.id, op.version)</span>
+                                        } else {
+<span class="nc bnc" id="L497" title="All 2 branches missed.">                                            opUC.requestLiquidation(me, op.id, d.id, op.version)</span>
+                                        }
+<span class="nc" id="L499">                                    }</span>
+<span class="nc" id="L500">                                    showDestPicker = false</span>
+<span class="nc" id="L501">                                }, modifier = Modifier.fillMaxWidth()) {</span>
+<span class="nc bnc" id="L502" title="All 2 branches missed.">                                    Text(&quot;${d.label} — ${d.institution} (${d.currencyCode})&quot; +</span>
+<span class="nc bnc" id="L503" title="All 2 branches missed.">                                        if (d.thirdParty) &quot; · cuenta de terceros&quot; else &quot;&quot;)</span>
+<span class="nc" id="L504">                                }</span>
+<span class="nc" id="L505">                            }</span>
+<span class="nc bnc" id="L506" title="All 2 branches missed.">                            if (destinations.isEmpty()) {</span>
+<span class="nc" id="L507">                                Text(&quot;No hay destinos vigentes para ${op.targetCurrencyCode}&quot;,</span>
+<span class="nc" id="L508">                                    style = TcType.Body01, color = TcColor.TextSecondary)</span>
+                            }
+<span class="nc" id="L510">                        }</span>
+<span class="nc" id="L511">                    },</span>
+<span class="nc bnc" id="L512" title="All 2 branches missed.">                    confirmButton = {},</span>
+<span class="nc bnc" id="L513" title="All 4 branches missed.">                    dismissButton = { TcTextButton(onClick = { showDestPicker = false }) { Text(stringResource(R.string.cerrar)) } },</span>
+                )
+<span class="nc" id="L515">            }</span>
+        }
+
+<span class="nc bnc" id="L518" title="All 2 branches missed.">        if (showThirdPartyDeclare) {</span>
+<span class="nc" id="L519">            item {</span>
+<span class="nc bnc" id="L520" title="All 2 branches missed.">                AlertDialog(</span>
+<span class="nc" id="L521">                    onDismissRequest = { showThirdPartyDeclare = false },</span>
+<span class="nc" id="L522">                    containerColor = TcColor.SuperficiePrimaria,</span>
+<span class="nc bnc" id="L523" title="All 2 branches missed.">                    title = { Text(stringResource(R.string.declarar_cuenta_de_terceros), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },</span>
+<span class="nc" id="L524">                    text = {</span>
+<span class="nc" id="L525">                        Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc" id="L526">                            Text(</span>
+<span class="nc" id="L527">                                stringResource(R.string.el_pago_se_dirige_a_una_cuenta_de_un_tercero_dec),</span>
+<span class="nc" id="L528">                                style = TcType.Body01,</span>
+<span class="nc" id="L529">                                color = TcColor.TextSecondary,</span>
+                            )
+<span class="nc" id="L531">                            TcTextField(</span>
+<span class="nc" id="L532">                                value = thirdPartyReason,</span>
+<span class="nc" id="L533">                                onValueChange = { thirdPartyReason = it },</span>
+<span class="nc" id="L534">                                label = stringResource(R.string.motivo_de_la_declaracion),</span>
+                            )
+<span class="nc" id="L536">                        }</span>
+<span class="nc" id="L537">                    },</span>
+<span class="nc" id="L538">                    confirmButton = {</span>
+<span class="nc bnc" id="L539" title="All 2 branches missed.">                        TcPrimaryButton(</span>
+<span class="nc bnc" id="L540" title="All 2 branches missed.">                            enabled = thirdPartyReason.isNotBlank(),</span>
+<span class="nc" id="L541">                            onClick = {</span>
+<span class="nc bnc" id="L542" title="All 3 branches missed.">                                vm.run {</span>
+<span class="nc bnc" id="L543" title="All 2 branches missed.">                                    opUC.declareThirdPartyDestination(me, op.id,</span>
+<span class="nc" id="L544">                                        thirdPartyReason, op.version)</span>
+<span class="nc" id="L545">                                }</span>
+<span class="nc" id="L546">                                thirdPartyReason = &quot;&quot;</span>
+<span class="nc" id="L547">                                showThirdPartyDeclare = false</span>
+<span class="nc" id="L548">                            },</span>
+<span class="nc bnc" id="L549" title="All 2 branches missed.">                        ) { Text(stringResource(R.string.declarar)) }</span>
+<span class="nc" id="L550">                    },</span>
+<span class="nc bnc" id="L551" title="All 4 branches missed.">                    dismissButton = { TcTextButton(onClick = { showThirdPartyDeclare = false }) { Text(stringResource(R.string.cancelar)) } },</span>
+                )
+<span class="nc" id="L553">            }</span>
+        }
+
+<span class="nc" id="L556">        item {</span>
+<span class="nc bnc" id="L557" title="All 2 branches missed.">            TcSection(title = &quot;Movimientos (${opMovements.size})&quot;) {</span>
+<span class="nc bnc" id="L558" title="All 2 branches missed.">                TcCard {</span>
+<span class="nc bnc" id="L559" title="All 2 branches missed.">                    if (opMovements.isEmpty()) {</span>
+<span class="nc" id="L560">                        Text(stringResource(R.string.sin_movimientos_asociados), style = TcType.Body01, color = TcColor.TextSecondary)</span>
+                    }
+<span class="nc" id="L562">                    opMovements.forEach { m -&gt;</span>
+<span class="nc" id="L563">                        Row(</span>
+<span class="nc" id="L564">                            Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space02 / 2),</span>
+<span class="nc" id="L565">                            horizontalArrangement = Arrangement.SpaceBetween,</span>
+<span class="nc" id="L566">                            verticalAlignment = Alignment.CenterVertically,</span>
+                        ) {
+<span class="nc" id="L568">                            Text(</span>
+<span class="nc bnc" id="L569" title="All 4 branches missed.">                                &quot;${m.operationRole?.label ?: &quot;&quot;} ${formatMoneyShort(m.amount)} — ${m.status.label}&quot;,</span>
+<span class="nc" id="L570">                                style = TcType.Body01,</span>
+<span class="nc" id="L571">                                color = TcColor.TextPrimary,</span>
+                            )
+<span class="nc" id="L573">                            TcStatusChip(label = m.status.label, color = tcStatusTone(m.status.name))</span>
+<span class="nc" id="L574">                        }</span>
+<span class="nc" id="L575">                    }</span>
+<span class="nc" id="L576">                }</span>
+<span class="nc" id="L577">            }</span>
+<span class="nc" id="L578">        }</span>
+
+<span class="nc" id="L580">        item {</span>
+<span class="nc bnc" id="L581" title="All 2 branches missed.">            TcSection(title = &quot;Evidencias (${opEvidences.size})&quot;) {</span>
+<span class="nc bnc" id="L582" title="All 2 branches missed.">                TcCard {</span>
+<span class="nc" id="L583">                    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {</span>
+<span class="nc" id="L584">                        opEvidences.forEach { e -&gt;</span>
+<span class="nc" id="L585">                            Row(</span>
+<span class="nc" id="L586">                                Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space02 / 2),</span>
+<span class="nc" id="L587">                                horizontalArrangement = Arrangement.SpaceBetween,</span>
+<span class="nc" id="L588">                                verticalAlignment = Alignment.CenterVertically,</span>
+                            ) {
+<span class="nc" id="L590">                                Column(Modifier.weight(1f)) {</span>
+<span class="nc" id="L591">                                    Text(e.fileName, style = TcType.Body01, color = TcColor.TextPrimary)</span>
+<span class="nc" id="L592">                                    Text(e.reviewStatus.label, style = TcType.Label01, color = TcColor.TextSecondary)</span>
+<span class="nc" id="L593">                                }</span>
+<span class="nc" id="L594">                                TcStatusChip(label = e.reviewStatus.label, color = tcStatusTone(e.reviewStatus.name))</span>
+<span class="nc" id="L595">                            }</span>
+<span class="nc" id="L596">                        }</span>
+<span class="nc bnc" id="L597" title="All 2 branches missed.">                        if (me.can(Capability.OPERAR)) {</span>
+<span class="nc" id="L598">                            TcSecondaryButton(onClick = {</span>
+<span class="nc" id="L599">                                evidencePicker.launch(arrayOf(&quot;image/*&quot;, &quot;application/pdf&quot;))</span>
+<span class="nc bnc" id="L600" title="All 2 branches missed.">                            }) { Text(stringResource(R.string.adjuntar_comprobante)) }</span>
+                        }
+<span class="nc" id="L602">                    }</span>
+<span class="nc" id="L603">                }</span>
+<span class="nc" id="L604">            }</span>
+<span class="nc" id="L605">        }</span>
+
+<span class="nc bnc" id="L607" title="All 4 branches missed.">        if (opIncidences.isNotEmpty()) {</span>
+<span class="nc" id="L608">            item {</span>
+<span class="nc bnc" id="L609" title="All 2 branches missed.">                TcSection(title = stringResource(R.string.incidencias)) {</span>
+<span class="nc bnc" id="L610" title="All 2 branches missed.">                    TcCard {</span>
+<span class="nc" id="L611">                        opIncidences.forEach { inc -&gt;</span>
+<span class="nc" id="L612">                            Text(&quot;• ${inc.type.label}: ${inc.description} (${inc.status.label})&quot;,</span>
+<span class="nc" id="L613">                                style = TcType.Body01, color = TcColor.TextPrimary)</span>
+<span class="nc" id="L614">                        }</span>
+<span class="nc" id="L615">                    }</span>
+<span class="nc" id="L616">                }</span>
+<span class="nc" id="L617">            }</span>
+        }
+
+<span class="nc" id="L620">        item {</span>
+<span class="nc bnc" id="L621" title="All 2 branches missed.">            TcSection(title = &quot;Notas (${notes.size})&quot;) {</span>
+<span class="nc bnc" id="L622" title="All 2 branches missed.">                TcCard {</span>
+<span class="nc" id="L623">                    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {</span>
+<span class="nc bnc" id="L624" title="All 2 branches missed.">                        if (pendingInfo) {</span>
+<span class="nc" id="L625">                            Text(stringResource(R.string.hay_una_solicitud_de_informacion_pendiente),</span>
+<span class="nc" id="L626">                                style = TcType.Label01,</span>
+<span class="nc" id="L627">                                color = TcColor.Info)</span>
+                        }
+<span class="nc" id="L629">                        notes.takeLast(20).forEach { n -&gt;</span>
+<span class="nc" id="L630">                            Column(Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space02 / 2)) {</span>
+<span class="nc" id="L631">                                Text(&quot;${formatInstant(n.createdAt)} — ${n.kind.label} · ${n.authorRole} ${n.authorId.take(8)}&quot;,</span>
+<span class="nc" id="L632">                                    style = TcType.Label01,</span>
+<span class="nc" id="L633">                                    color = TcColor.TextSecondary)</span>
+<span class="nc" id="L634">                                Text(n.body, style = TcType.Body01, color = TcColor.TextPrimary)</span>
+<span class="nc" id="L635">                            }</span>
+<span class="nc" id="L636">                        }</span>
+<span class="nc bnc" id="L637" title="All 2 branches missed.">                        if (me.can(Capability.OPERAR)) {</span>
+<span class="nc" id="L638">                            Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {</span>
+<span class="nc" id="L639">                                noteKinds.forEach { k -&gt;</span>
+<span class="nc" id="L640">                                    TcFilterChip(</span>
+<span class="nc bnc" id="L641" title="All 2 branches missed.">                                        selected = noteKind == k,</span>
+<span class="nc" id="L642">                                        onClick = { noteKind = k },</span>
+<span class="nc" id="L643">                                        label = k.label,</span>
+                                    )
+<span class="nc" id="L645">                                }</span>
+<span class="nc" id="L646">                            }</span>
+<span class="nc" id="L647">                            TcTextField(noteBody, { noteBody = it },</span>
+<span class="nc" id="L648">                                label = stringResource(R.string.agregar_nota))</span>
+<span class="nc bnc" id="L649" title="All 2 branches missed.">                            TcSecondaryButton(enabled = noteBody.isNotBlank(), onClick = {</span>
+<span class="nc" id="L650">                                scope.launch {</span>
+<span class="nc" id="L651">                                    vm.noteUC.addNote(me, op.id, noteKind, noteBody)</span>
+<span class="nc" id="L652">                                    noteBody = &quot;&quot;</span>
+<span class="nc" id="L653">                                }</span>
+<span class="nc bnc" id="L654" title="All 2 branches missed.">                            }) { Text(stringResource(R.string.agregar)) }</span>
+                        }
+<span class="nc" id="L656">                    }</span>
+<span class="nc" id="L657">                }</span>
+<span class="nc" id="L658">            }</span>
+<span class="nc" id="L659">        }</span>
+
+<span class="nc" id="L661">        item {</span>
+<span class="nc bnc" id="L662" title="All 2 branches missed.">            TcSection(title = &quot;Auditoría (${auditEvents.size})&quot;) {</span>
+<span class="nc bnc" id="L663" title="All 2 branches missed.">                TcCard {</span>
+<span class="nc" id="L664">                    auditEvents.takeLast(15).forEach { ev -&gt;</span>
+<span class="nc" id="L665">                        Text(&quot;${formatInstant(ev.at)} — ${ev.action} (${ev.actorId})&quot;,</span>
+<span class="nc" id="L666">                            style = TcType.Label01,</span>
+<span class="nc" id="L667">                            color = TcColor.TextSecondary)</span>
+<span class="nc" id="L668">                    }</span>
+<span class="nc" id="L669">                }</span>
+<span class="nc" id="L670">            }</span>
+<span class="nc" id="L671">        }</span>
+<span class="nc" id="L672">    }</span>
+<span class="nc bnc" id="L673" title="All 6 branches missed.">}</span>
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

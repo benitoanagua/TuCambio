@@ -1,0 +1,251 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SyncBackfill.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.application</a> &gt; <span class="el_source">SyncBackfill.kt</span></div><h1>SyncBackfill.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.application
+
+import com.tucambio.app.data.local.SeedMarkers
+import com.tucambio.app.domain.model.*
+import com.tucambio.app.domain.repository.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/**
+ * Backfill idempotente de sincronización inicial (ADR-019, H1).
+ *
+ * Encola en el outbox los datos preexistentes que nunca pasaron por el
+ * `OutboxRecorder` (creados antes de activar la sincronización o por
+ * flujos que no registran comandos): monedas, pares, tasas, operaciones,
+ * movimientos, asociaciones movimiento↔operación y las transiciones de
+ * movimiento necesarias para alcanzar su estado actual.
+ *
+ * Reglas:
+ * - Se ejecuta solo con la organización verificada (la llama el
+ *   dispatcher tras `requireSharedContext` o la acción ADMIN de
+ *   re-escaneo); las entradas se crean ya con esa `organizationId`.
+ * - Idempotente por `idempotencyKey`: si la clave ya existe en el outbox
+ *   (cualquier estado, incluido DISCARDED) no se vuelve a encolar. Para
+ *   transiciones se comparan los `targetStatus` ya presentes por
+ *   movimiento, de modo que nunca se duplican ni se saltan pasos.
+ * - Los datos demo del seed (`SeedMarkers`) no se suben; un padre demo
+ *   solo se encola cuando un registro real depende de él (p.ej. una
+ *   operación real sobre un par del seed).
+ * - No inventa comandos: las operaciones se crean siempre en su estado
+ *   inicial remoto y su progresión llega por los movimientos.
+ */
+<span class="nc" id="L33">class SyncBackfill(</span>
+<span class="nc" id="L34">    private val outbox: OutboxRepository,</span>
+<span class="nc" id="L35">    private val catalog: CatalogRepository,</span>
+<span class="nc" id="L36">    private val rates: RateRepository,</span>
+<span class="nc" id="L37">    private val operations: OperationRepository,</span>
+<span class="nc" id="L38">    private val movements: MovementRepository,</span>
+<span class="nc" id="L39">    private val settlements: SettlementRepository,</span>
+<span class="nc" id="L40">    private val evidences: EvidenceRepository,</span>
+) {
+
+    /**
+     * Encola lo que falte para [organizationId]. Devuelve el número de
+     * entradas nuevas creadas (las ya existentes no cuentan).
+     */
+<span class="nc" id="L47">    suspend fun run(organizationId: String, actorProfileId: String): Int {</span>
+<span class="nc" id="L48">        val now = System.currentTimeMillis()</span>
+        // Estado actual del outbox: dedupe por clave y por transición.
+<span class="nc" id="L50">        val allEntries = outbox.all()</span>
+<span class="nc" id="L51">        val byKey = allEntries.associateBy { it.idempotencyKey }.toMutableMap()</span>
+<span class="nc" id="L52">        val transitionEntriesByMovement = allEntries</span>
+<span class="nc bnc" id="L53" title="All 4 branches missed.">            .filter { it.commandType == &quot;transition-movement&quot; &amp;&amp; it.status != OutboxStatus.DISCARDED }</span>
+<span class="nc" id="L54">            .groupBy({ it.endpoint.removePrefix(&quot;movements/&quot;).removeSuffix(&quot;/transitions&quot;) }) { it }</span>
+<span class="nc" id="L55">            .mapValues { it.value.toMutableList() }</span>
+<span class="nc" id="L56">            .toMutableMap()</span>
+<span class="nc" id="L57">        fun transitionTarget(entry: OutboxEntry): String? = runCatching {</span>
+<span class="nc" id="L58">            Json.parseToJsonElement(entry.payloadJson).jsonObject[&quot;targetStatus&quot;]</span>
+<span class="nc bnc" id="L59" title="All 4 branches missed.">                ?.jsonPrimitive?.content</span>
+<span class="nc bnc" id="L60" title="All 2 branches missed.">        }.getOrNull()</span>
+<span class="nc" id="L61">        var enqueued = 0</span>
+
+        suspend fun enqueue(command: SyncCommand?): Boolean {
+<span class="nc bnc" id="L64" title="All 4 branches missed.">            if (command == null || byKey.containsKey(command.idempotencyKey)) return false</span>
+<span class="nc" id="L65">            val entry = OutboxEntry(</span>
+<span class="nc" id="L66">                id = Ids.newId(&quot;obx&quot;),</span>
+<span class="nc" id="L67">                commandType = command.commandType,</span>
+<span class="nc" id="L68">                endpoint = command.endpoint,</span>
+<span class="nc" id="L69">                payloadJson = command.payloadJson,</span>
+<span class="nc" id="L70">                idempotencyKey = command.idempotencyKey,</span>
+<span class="nc" id="L71">                organizationId = organizationId,</span>
+<span class="nc" id="L72">                status = OutboxStatus.PENDING,</span>
+<span class="nc" id="L73">                attempts = 0,</span>
+<span class="nc" id="L74">                lastError = null,</span>
+<span class="nc" id="L75">                createdAt = now,</span>
+<span class="nc" id="L76">                updatedAt = now,</span>
+<span class="nc" id="L77">                dependsOnKeys = command.dependsOnKeys,</span>
+<span class="nc" id="L78">                resourceEntityType = command.resourceEntityType,</span>
+<span class="nc" id="L79">                resourceLocalId = command.resourceLocalId,</span>
+<span class="nc" id="L80">                actorProfileId = actorProfileId,</span>
+            )
+<span class="nc" id="L82">            byKey[command.idempotencyKey] = outbox.enqueue(entry)</span>
+<span class="nc" id="L83">            enqueued++</span>
+<span class="nc" id="L84">            return true</span>
+        }
+
+        // ── Movimientos reales (los del seed nunca se suben) ──
+<span class="nc bnc" id="L88" title="All 2 branches missed.">        val realMovements = movements.movements().filter { !it.isSeed() }</span>
+<span class="nc" id="L89">        val realOpsById = operations.operations()</span>
+<span class="nc bnc" id="L90" title="All 2 branches missed.">            .filter { !it.isSeed() }</span>
+<span class="nc" id="L91">            .associateBy { it.id }</span>
+        // Operaciones padre de movimientos reales (una op seed referenciada
+        // por un movimiento real sí se necesita como padre remoto).
+<span class="nc" id="L94">        val neededOps = realOpsById + realMovements</span>
+<span class="nc" id="L95">            .mapNotNull { it.operationId }</span>
+<span class="nc" id="L96">            .mapNotNull { opId -&gt; operations.operation(opId) }</span>
+<span class="nc bnc" id="L97" title="All 2 branches missed.">            .filter { !realOpsById.containsKey(it.id) }</span>
+<span class="nc" id="L98">            .associateBy { it.id }</span>
+<span class="nc" id="L99">        val opsToSync = realOpsById + neededOps</span>
+
+        // Pares y tasas: los pares seed solo se encolan si una operación o
+        // tasa real los referencia.
+<span class="nc" id="L103">        val ratesByPair = mutableMapOf&lt;String, List&lt;ExchangeRate&gt;&gt;()</span>
+<span class="nc" id="L104">        val neededPairIds = linkedSetOf&lt;String&gt;()</span>
+<span class="nc" id="L105">        opsToSync.values.forEach { neededPairIds += it.pairId }</span>
+        // Tasas reales de todos los pares: sus pairId también exige el par.
+<span class="nc" id="L107">        catalog.pairs().forEach { pair -&gt;</span>
+<span class="nc" id="L108">            ratesByPair[pair.id] = rates.ratesForPair(pair.id)</span>
+<span class="nc bnc" id="L109" title="All 2 branches missed.">                .filter { it.publishedBy != SeedMarkers.RATE_PUBLISHED_BY }</span>
+<span class="nc bnc" id="L110" title="All 4 branches missed.">            if (ratesByPair[pair.id]!!.isNotEmpty()) neededPairIds += pair.id</span>
+<span class="nc" id="L111">        }</span>
+<span class="nc" id="L112">        val pairsToSync = catalog.pairs().filter { pair -&gt;</span>
+<span class="nc bnc" id="L113" title="All 4 branches missed.">            pair.id in neededPairIds || !SeedMarkers.PAIR_IDS.contains(pair.id)</span>
+        }
+        // Monedas: las del seed solo si un par a sincronizar las usa.
+<span class="nc" id="L116">        val neededCodes = pairsToSync.flatMap { listOf(it.baseCurrencyCode, it.quoteCurrencyCode) }</span>
+<span class="nc" id="L117">            .toSet()</span>
+<span class="nc" id="L118">        val currenciesToSync = catalog.currencies().filter { c -&gt;</span>
+<span class="nc bnc" id="L119" title="All 4 branches missed.">            !SeedMarkers.CURRENCY_CODES.contains(c.code) || c.code in neededCodes</span>
+        }
+
+<span class="nc" id="L122">        currenciesToSync.forEach { enqueue(SyncPayloads.createCurrency(it)) }</span>
+<span class="nc" id="L123">        pairsToSync.forEach { enqueue(SyncPayloads.createCurrencyPair(it)) }</span>
+<span class="nc" id="L124">        pairsToSync.forEach { pair -&gt;</span>
+<span class="nc bnc" id="L125" title="All 2 branches missed.">            ratesByPair[pair.id].orEmpty().forEach { enqueue(SyncPayloads.createCurrencyRate(it)) }</span>
+<span class="nc" id="L126">        }</span>
+<span class="nc" id="L127">        opsToSync.values.forEach { enqueue(SyncPayloads.createOperation(it)) }</span>
+<span class="nc" id="L128">        realMovements.forEach { enqueue(SyncPayloads.createMovement(it)) }</span>
+
+        suspend fun enqueueTransitions(m: Movement) {
+            // Pasos remotos requeridos para el estado local actual, en orden.
+<span class="nc bnc" id="L132" title="All 4 branches missed.">            val required = when (m.status) {</span>
+<span class="nc" id="L133">                MovementStatus.DECLARADO -&gt; emptyList()</span>
+<span class="nc" id="L134">                MovementStatus.EN_VERIFICACION -&gt; listOf(&quot;IN_VERIFICATION&quot;)</span>
+<span class="nc" id="L135">                MovementStatus.CONFIRMADO -&gt; listOf(&quot;IN_VERIFICATION&quot;, &quot;CONFIRMED&quot;)</span>
+<span class="nc" id="L136">                MovementStatus.NO_CONFIRMADO -&gt; listOf(&quot;IN_VERIFICATION&quot;, &quot;NOT_CONFIRMED&quot;)</span>
+            }
+<span class="nc bnc" id="L138" title="All 2 branches missed.">            val covered = transitionEntriesByMovement[m.id].orEmpty()</span>
+<span class="nc" id="L139">                .mapNotNull { transitionTarget(it) }</span>
+<span class="nc" id="L140">                .toMutableSet()</span>
+<span class="nc" id="L141">            var previousKey: String? = null</span>
+<span class="nc" id="L142">            required.forEach { remote -&gt;</span>
+<span class="nc bnc" id="L143" title="All 2 branches missed.">                if (remote in covered) {</span>
+                    // El paso ya existe: su clave encadena el siguiente paso.
+<span class="nc bnc" id="L145" title="All 4 branches missed.">                    previousKey = transitionEntriesByMovement[m.id].orEmpty()</span>
+<span class="nc bnc" id="L146" title="All 2 branches missed.">                        .firstOrNull { transitionTarget(it) == remote }?.idempotencyKey</span>
+<span class="nc" id="L147">                        ?: previousKey</span>
+<span class="nc" id="L148">                    return@forEach</span>
+                }
+<span class="nc" id="L150">                val localStatus = when (remote) {</span>
+<span class="nc bnc" id="L151" title="All 2 branches missed.">                    &quot;IN_VERIFICATION&quot; -&gt; MovementStatus.EN_VERIFICACION</span>
+<span class="nc bnc" id="L152" title="All 2 branches missed.">                    &quot;CONFIRMED&quot; -&gt; MovementStatus.CONFIRMADO</span>
+<span class="nc" id="L153">                    else -&gt; MovementStatus.NO_CONFIRMADO</span>
+                }
+<span class="nc bnc" id="L155" title="All 2 branches missed.">                val command = SyncPayloads.transitionMovement(m, localStatus)</span>
+<span class="nc" id="L156">                    ?: return@forEach</span>
+<span class="nc bnc" id="L157" title="All 2 branches missed.">                val deps = listOfNotNull(previousKey ?: &quot;sync-mov-${m.id}&quot;)</span>
+<span class="nc" id="L158">                val chained = command.copy(dependsOnKeys = deps)</span>
+<span class="nc bnc" id="L159" title="All 2 branches missed.">                if (enqueue(chained)) {</span>
+<span class="nc" id="L160">                    covered += remote</span>
+<span class="nc" id="L161">                    previousKey = chained.idempotencyKey</span>
+                    // Registra el paso recién encolado para el encadenado
+                    // de los siguientes pasos del mismo movimiento.
+<span class="nc" id="L164">                    transitionEntriesByMovement.getOrPut(m.id) { mutableListOf() }</span>
+<span class="nc" id="L165">                        .add(</span>
+<span class="nc" id="L166">                            OutboxEntry(</span>
+<span class="nc" id="L167">                                id = chained.idempotencyKey, commandType = chained.commandType,</span>
+<span class="nc" id="L168">                                endpoint = chained.endpoint, payloadJson = chained.payloadJson,</span>
+<span class="nc" id="L169">                                idempotencyKey = chained.idempotencyKey,</span>
+<span class="nc" id="L170">                                organizationId = organizationId, status = OutboxStatus.PENDING,</span>
+<span class="nc" id="L171">                                attempts = 0, lastError = null, createdAt = now, updatedAt = now,</span>
+<span class="nc" id="L172">                                dependsOnKeys = chained.dependsOnKeys,</span>
+                            )
+                        )
+                }
+<span class="nc" id="L176">            }</span>
+<span class="nc" id="L177">        }</span>
+
+        // Asociaciones y transiciones por movimiento real.
+<span class="nc" id="L180">        realMovements.forEach { m -&gt;</span>
+<span class="nc" id="L181">            val opId = m.operationId</span>
+<span class="nc" id="L182">            val role = m.operationRole</span>
+<span class="nc bnc" id="L183" title="All 6 branches missed.">            if (opId != null &amp;&amp; role != null &amp;&amp; opsToSync.containsKey(opId)) {</span>
+<span class="nc" id="L184">                enqueue(SyncPayloads.associateMovement(m, role))</span>
+            }
+<span class="nc" id="L186">            enqueueTransitions(m)</span>
+<span class="nc" id="L187">        }</span>
+
+        // Pagos de destino y finalizaciones preexistentes (ADR-023/024).
+        // El create/associate del movimiento ya quedó cubierto arriba;
+        // aquí solo se encolan pay-settlement (individuales),
+        // pay-settlement-batch (lotes, un solo comando por lote) y, si la
+        // operación está FINALIZADA, finalize-settlement.
+<span class="nc" id="L194">        val allPayouts = settlements.payouts()</span>
+<span class="nc" id="L195">        val batchesById = settlements.batches().associateBy { it.id }</span>
+<span class="nc bnc" id="L196" title="All 2 branches missed.">        allPayouts.filter { it.batchId == null }.forEach { payout -&gt;</span>
+<span class="nc bnc" id="L197" title="All 2 branches missed.">            val op = operations.operation(payout.operationId)</span>
+<span class="nc bnc" id="L198" title="All 6 branches missed.">                ?.takeIf { !it.isSeed() } ?: return@forEach</span>
+<span class="nc bnc" id="L199" title="All 4 branches missed.">            val mov = movements.movement(op.destinationMovementId ?: &quot;&quot;)</span>
+<span class="nc bnc" id="L200" title="All 6 branches missed.">                ?.takeIf { !it.isSeed() } ?: return@forEach</span>
+<span class="nc" id="L201">            enqueue(SyncPayloads.paySettlement(payout, mov))</span>
+<span class="nc bnc" id="L202" title="All 2 branches missed.">            if (op.status == OperationStatus.FINALIZADA) {</span>
+<span class="nc" id="L203">                enqueue(SyncPayloads.finalizeSettlement(op, payout, mov))</span>
+            }
+<span class="nc" id="L205">        }</span>
+        // Lotes: un comando por lote con los ítems no-seed. Los payouts de
+        // lote no encolan pay-settlement individual (el batch los cubre).
+<span class="nc bnc" id="L208" title="All 2 branches missed.">        allPayouts.filter { it.batchId != null }</span>
+<span class="nc" id="L209">            .groupBy { it.batchId!! }</span>
+<span class="nc" id="L210">            .forEach { (batchId, payouts) -&gt;</span>
+<span class="nc bnc" id="L211" title="All 2 branches missed.">                val batch = batchesById[batchId] ?: return@forEach</span>
+<span class="nc" id="L212">                val items = payouts.mapNotNull { payout -&gt;</span>
+<span class="nc bnc" id="L213" title="All 2 branches missed.">                    val op = operations.operation(payout.operationId)</span>
+<span class="nc bnc" id="L214" title="All 6 branches missed.">                        ?.takeIf { !it.isSeed() } ?: return@mapNotNull null</span>
+<span class="nc" id="L215">                    payout to op</span>
+                }
+<span class="nc bnc" id="L217" title="All 2 branches missed.">                if (items.isEmpty()) return@forEach</span>
+<span class="nc" id="L218">                SyncPayloads.paySettlementBatch(</span>
+<span class="nc" id="L219">                    batch, items.map { it.first }, items.map { it.second },</span>
+<span class="nc bnc" id="L220" title="All 2 branches missed.">                )?.let { enqueue(it) }</span>
+<span class="nc" id="L221">                items.forEach { (payout, op) -&gt;</span>
+<span class="nc bnc" id="L222" title="All 2 branches missed.">                    if (op.status == OperationStatus.FINALIZADA) {</span>
+<span class="nc bnc" id="L223" title="All 4 branches missed.">                        val mov = movements.movement(op.destinationMovementId ?: &quot;&quot;)</span>
+<span class="nc bnc" id="L224" title="All 6 branches missed.">                            ?.takeIf { !it.isSeed() } ?: return@forEach</span>
+<span class="nc" id="L225">                        enqueue(SyncPayloads.finalizeSettlement(op, payout, mov))</span>
+                    }
+<span class="nc" id="L227">                }</span>
+<span class="nc" id="L228">            }</span>
+
+        // Evidencias preexistentes (ADR-025): subida + vínculos. Los
+        // destinos seed no generan vínculo remoto (nunca se subirían).
+<span class="nc" id="L232">        evidences.evidences().forEach { evidence -&gt;</span>
+<span class="nc bnc" id="L233" title="All 2 branches missed.">            if (evidence.id.startsWith(SeedMarkers.EVIDENCE_ID_PREFIX)) return@forEach</span>
+<span class="nc" id="L234">            enqueue(SyncPayloads.uploadEvidence(evidence))</span>
+<span class="nc" id="L235">            evidence.operationId</span>
+<span class="nc bnc" id="L236" title="All 8 branches missed.">                ?.takeIf { opId -&gt; operations.operation(opId)?.isSeed() == false }</span>
+<span class="nc bnc" id="L237" title="All 2 branches missed.">                ?.let { enqueue(SyncPayloads.linkEvidence(evidence, &quot;OPERATION&quot;, it)) }</span>
+<span class="nc" id="L238">            evidence.movementId</span>
+<span class="nc bnc" id="L239" title="All 8 branches missed.">                ?.takeIf { movId -&gt; movements.movement(movId)?.isSeed() == false }</span>
+<span class="nc bnc" id="L240" title="All 2 branches missed.">                ?.let { enqueue(SyncPayloads.linkEvidence(evidence, &quot;MOVEMENT&quot;, it)) }</span>
+<span class="nc" id="L241">        }</span>
+<span class="nc" id="L242">        return enqueued</span>
+    }
+
+    private fun Movement.isSeed() =
+<span class="nc bnc" id="L246" title="All 2 branches missed.">        id.startsWith(SeedMarkers.MOVEMENT_ID_PREFIX) ||</span>
+<span class="nc bnc" id="L247" title="All 6 branches missed.">            idempotencyKey?.startsWith(SeedMarkers.MOVEMENT_KEY_PREFIX) == true</span>
+
+<span class="nc" id="L249">    private fun Operation.isSeed() = id.startsWith(SeedMarkers.OPERATION_ID_PREFIX)</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

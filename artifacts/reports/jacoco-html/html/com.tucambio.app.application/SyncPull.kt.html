@@ -1,0 +1,293 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SyncPull.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.application</a> &gt; <span class="el_source">SyncPull.kt</span></div><h1>SyncPull.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.application
+
+import com.tucambio.app.domain.model.*
+import com.tucambio.app.domain.repository.*
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.math.BigDecimal
+import java.time.Instant
+
+/**
+ * Pull mínimo de solo lectura (C4/ADR-026).
+ *
+ * Descarga del servidor (autoridad sobre hechos compartidos):
+ * - catálogo: monedas y pares (`GET /catalog`, query_tenant_catalog);
+ * - tasas (`GET /currency-rates`, historial inmutable);
+ * - estado CONFIRMED de movimientos y FINALIZED de operaciones
+ *   (`GET /movements?status=CONFIRMED`, `GET /operations?status=FINALIZED`).
+ *
+ * Reglas (fail-safe, nunca last-write-wins):
+ * - Catálogo: inserta lo ausente; nunca sobrescribe datos locales
+ *   (nombres/flags locales se conservan).
+ * - Tasas: inserta las que no existen localmente (misma pareja, misma
+ *   ventana y mismos importes); el historial es inmutable.
+ * - Operaciones/movimientos: solo se reconcilian las entidades con
+ *   mapeo local→remoto (`remote_id_map`). Un hecho confirmado en
+ *   servidor que la app aún no registró se aplica (misma dirección,
+ *   nunca downgrade); una contradicción (p.ej. NO_CONFIRMADO local vs
+ *   CONFIRMED remoto) se reporta como incidencia ABIERTA y NO se
+ *   sobrescribe.
+ * - Las entidades remotas sin contraparte local NO se insertan: los
+ *   reads no exponen campos locales obligatorios (direction del
+ *   movimiento, type de la operación) y fabricarlos violaría &quot;no
+ *   inventar&quot;. Se cuentan como `remoteOnly` en el informe.
+ *
+ * Todo el pull es best-effort: cualquier colección que falle devuelve
+ * null y esa parte se omite; el informe refleja lo aplicado.
+ */
+<span class="nc" id="L40">class SyncPull(</span>
+<span class="nc" id="L41">    private val outbox: OutboxRepository,</span>
+<span class="nc" id="L42">    private val catalog: CatalogRepository,</span>
+<span class="nc" id="L43">    private val rates: RateRepository,</span>
+<span class="nc" id="L44">    private val operations: OperationRepository,</span>
+<span class="nc" id="L45">    private val movements: MovementRepository,</span>
+<span class="nc" id="L46">    private val incidences: IncidenceRepository,</span>
+<span class="nc" id="L47">    private val audit: AuditRepository,</span>
+<span class="nc" id="L48">    private val txRunner: suspend (suspend () -&gt; Unit) -&gt; Unit,</span>
+) {
+
+<span class="nc" id="L51">    data class PullReport(</span>
+<span class="nc" id="L52">        val currenciesAdded: Int = 0,</span>
+<span class="nc" id="L53">        val pairsAdded: Int = 0,</span>
+<span class="nc" id="L54">        val pairsMapped: Int = 0,</span>
+<span class="nc" id="L55">        val ratesAdded: Int = 0,</span>
+<span class="nc" id="L56">        val movementsSynced: Int = 0,</span>
+<span class="nc" id="L57">        val movementsUpdated: Int = 0,</span>
+<span class="nc" id="L58">        val operationsSynced: Int = 0,</span>
+<span class="nc" id="L59">        val conflicts: Int = 0,</span>
+<span class="nc" id="L60">        val remoteOnly: Int = 0,</span>
+<span class="nc" id="L61">        val failedSections: List&lt;String&gt; = emptyList(),</span>
+<span class="nc" id="L62">    ) {</span>
+        val applied: Boolean get() =
+<span class="nc bnc" id="L64" title="All 2 branches missed.">            currenciesAdded + pairsAdded + pairsMapped + ratesAdded +</span>
+<span class="nc" id="L65">                movementsSynced + movementsUpdated + operationsSynced +</span>
+<span class="nc" id="L66">                conflicts + remoteOnly &gt; 0</span>
+    }
+
+    /**
+     * Ejecuta el pull. `fetchCatalog` devuelve el JsonObject de
+     * `/catalog`; `fetchCollection` devuelve los items de una ruta de
+     * lectura paginada (null = fallo). Devuelve null si el catálogo
+     * falla (sin catálogo no tiene sentido reconciliar referencias).
+     */
+<span class="nc" id="L75">    suspend fun run(</span>
+        actor: UserProfile,
+        organizationId: String,
+        fetchCatalog: suspend () -&gt; JsonObject?,
+        fetchCollection: suspend (path: String) -&gt; List&lt;JsonObject&gt;?,
+    ): PullReport? {
+<span class="nc bnc" id="L81" title="All 2 branches missed.">        val catalogJson = fetchCatalog() ?: return null</span>
+
+<span class="nc" id="L83">        var currenciesAdded = 0</span>
+<span class="nc" id="L84">        var pairsAdded = 0</span>
+<span class="nc" id="L85">        var pairsMapped = 0</span>
+<span class="nc" id="L86">        var ratesAdded = 0</span>
+<span class="nc" id="L87">        var movementsSynced = 0</span>
+<span class="nc" id="L88">        var movementsUpdated = 0</span>
+<span class="nc" id="L89">        var operationsSynced = 0</span>
+<span class="nc" id="L90">        var conflicts = 0</span>
+<span class="nc" id="L91">        var remoteOnly = 0</span>
+<span class="nc" id="L92">        val failed = mutableListOf&lt;String&gt;()</span>
+
+        // Par remoto (uuid) → id local de par, resuelto vía remote_id_map
+        // o por coincidencia de monedas; si el par no existe localmente
+        // se crea con el uuid remoto como id local (identidad).
+<span class="nc" id="L97">        suspend fun localPairId(remotePairId: String, base: String, quote: String): String? {</span>
+<span class="nc" id="L98">            outbox.localIdForRemote(SyncEntityTypes.PAIR, remotePairId, organizationId)</span>
+<span class="nc bnc" id="L99" title="All 2 branches missed.">                ?.let { return it }</span>
+<span class="nc" id="L100">            catalog.pairs().firstOrNull {</span>
+<span class="nc bnc" id="L101" title="All 4 branches missed.">                it.baseCurrencyCode == base &amp;&amp; it.quoteCurrencyCode == quote</span>
+<span class="nc bnc" id="L102" title="All 2 branches missed.">            }?.let { existing -&gt;</span>
+<span class="nc" id="L103">                outbox.recordRemoteMapping(</span>
+<span class="nc" id="L104">                    RemoteIdMapping(SyncEntityTypes.PAIR, existing.id, organizationId, remotePairId))</span>
+<span class="nc" id="L105">                pairsMapped++</span>
+<span class="nc" id="L106">                return existing.id</span>
+            }
+<span class="nc" id="L108">            val created = CurrencyPair.directed(remotePairId, base, quote)</span>
+<span class="nc" id="L109">            catalog.upsertPair(created)</span>
+<span class="nc" id="L110">            catalog.upsertPairConfiguration(PairConfiguration(pairId = remotePairId))</span>
+<span class="nc" id="L111">            outbox.recordRemoteMapping(</span>
+<span class="nc" id="L112">                RemoteIdMapping(SyncEntityTypes.PAIR, remotePairId, organizationId, remotePairId))</span>
+<span class="nc" id="L113">            pairsAdded++</span>
+<span class="nc" id="L114">            return remotePairId</span>
+        }
+
+        // 1) Catálogo: monedas y pares (insert-only).
+<span class="nc bnc" id="L118" title="All 4 branches missed.">        catalogJson[&quot;currencies&quot;]?.jsonArray?.forEach { el -&gt;</span>
+<span class="nc" id="L119">            val o = el.jsonObject</span>
+<span class="nc bnc" id="L120" title="All 6 branches missed.">            val code = o[&quot;code&quot;]?.jsonPrimitive?.content ?: return@forEach</span>
+<span class="nc bnc" id="L121" title="All 2 branches missed.">            if (catalog.currency(code) == null) {</span>
+<span class="nc" id="L122">                catalog.upsertCurrency(Currency(</span>
+<span class="nc" id="L123">                    code = code,</span>
+<span class="nc bnc" id="L124" title="All 6 branches missed.">                    name = o[&quot;name&quot;]?.jsonPrimitive?.content ?: code,</span>
+<span class="nc" id="L125">                    symbol = code,</span>
+<span class="nc bnc" id="L126" title="All 8 branches missed.">                    decimalPlaces = o[&quot;decimalPlaces&quot;]?.jsonPrimitive?.content?.toIntOrNull() ?: 2,</span>
+<span class="nc bnc" id="L127" title="All 6 branches missed.">                    enabled = o[&quot;status&quot;]?.jsonPrimitive?.content != &quot;inactive&quot;,</span>
+                ))
+<span class="nc" id="L129">                currenciesAdded++</span>
+            }
+<span class="nc" id="L131">        }</span>
+<span class="nc bnc" id="L132" title="All 4 branches missed.">        catalogJson[&quot;pairs&quot;]?.jsonArray?.forEach { el -&gt;</span>
+<span class="nc" id="L133">            val o = el.jsonObject</span>
+<span class="nc bnc" id="L134" title="All 6 branches missed.">            val remoteId = o[&quot;id&quot;]?.jsonPrimitive?.content ?: return@forEach</span>
+<span class="nc bnc" id="L135" title="All 6 branches missed.">            val base = o[&quot;base_currency_code&quot;]?.jsonPrimitive?.content ?: return@forEach</span>
+<span class="nc bnc" id="L136" title="All 6 branches missed.">            val quote = o[&quot;quote_currency_code&quot;]?.jsonPrimitive?.content ?: return@forEach</span>
+<span class="nc" id="L137">            localPairId(remoteId, base, quote)</span>
+<span class="nc" id="L138">        }</span>
+
+        // 2) Tasas: historial inmutable, dedupe por ventana+importes.
+<span class="nc" id="L141">        val rateItems = fetchCollection(&quot;currency-rates&quot;)</span>
+<span class="nc bnc" id="L142" title="All 2 branches missed.">        if (rateItems == null) failed += &quot;currency-rates&quot; else {</span>
+<span class="nc" id="L143">            txRunner {</span>
+<span class="nc" id="L144">                rateItems.forEach { o -&gt;</span>
+<span class="nc bnc" id="L145" title="All 6 branches missed.">                    val remoteRateId = o[&quot;id&quot;]?.jsonPrimitive?.content ?: return@forEach</span>
+<span class="nc bnc" id="L146" title="All 6 branches missed.">                    val remotePairId = o[&quot;pair_id&quot;]?.jsonPrimitive?.content ?: return@forEach</span>
+<span class="nc bnc" id="L147" title="All 6 branches missed.">                    val base = o[&quot;base_currency_code&quot;]?.jsonPrimitive?.content ?: return@forEach</span>
+<span class="nc bnc" id="L148" title="All 6 branches missed.">                    val quote = o[&quot;quote_currency_code&quot;]?.jsonPrimitive?.content ?: return@forEach</span>
+<span class="nc bnc" id="L149" title="All 2 branches missed.">                    val localPair = localPairId(remotePairId, base, quote) ?: return@forEach</span>
+<span class="nc bnc" id="L150" title="All 2 branches missed.">                    val validFrom = runCatching {</span>
+<span class="nc" id="L151">                        Instant.parse(o[&quot;valid_from&quot;]!!.jsonPrimitive.content).toEpochMilli()</span>
+<span class="nc bnc" id="L152" title="All 2 branches missed.">                    }.getOrNull() ?: return@forEach</span>
+<span class="nc bnc" id="L153" title="All 2 branches missed.">                    val buy = runCatching {</span>
+<span class="nc" id="L154">                        BigDecimal(o[&quot;buy_rate&quot;]!!.jsonPrimitive.content)</span>
+<span class="nc bnc" id="L155" title="All 2 branches missed.">                    }.getOrNull() ?: return@forEach</span>
+<span class="nc bnc" id="L156" title="All 2 branches missed.">                    val sell = runCatching {</span>
+<span class="nc" id="L157">                        BigDecimal(o[&quot;sell_rate&quot;]!!.jsonPrimitive.content)</span>
+<span class="nc bnc" id="L158" title="All 2 branches missed.">                    }.getOrNull() ?: return@forEach</span>
+<span class="nc bnc" id="L159" title="All 4 branches missed.">                    val validUntil = o[&quot;valid_until&quot;]?.jsonPrimitive?.content</span>
+<span class="nc bnc" id="L160" title="All 4 branches missed.">                        ?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }</span>
+<span class="nc" id="L161">                    val duplicate = rates.ratesForPair(localPair).any {</span>
+<span class="nc bnc" id="L162" title="All 4 branches missed.">                        it.validFrom == validFrom &amp;&amp; it.buy.compareTo(buy) == 0 &amp;&amp;</span>
+<span class="nc bnc" id="L163" title="All 2 branches missed.">                            it.sell.compareTo(sell) == 0</span>
+                    }
+<span class="nc bnc" id="L165" title="All 2 branches missed.">                    if (!duplicate) {</span>
+<span class="nc" id="L166">                        rates.publishRate(ExchangeRate(</span>
+<span class="nc" id="L167">                            id = remoteRateId, pairId = localPair, buy = buy, sell = sell,</span>
+<span class="nc" id="L168">                            validFrom = validFrom, validUntil = validUntil,</span>
+<span class="nc" id="L169">                            publishedAt = runCatching {</span>
+<span class="nc" id="L170">                                Instant.parse(o[&quot;created_at&quot;]!!.jsonPrimitive.content).toEpochMilli()</span>
+<span class="nc bnc" id="L171" title="All 2 branches missed.">                            }.getOrDefault(validFrom),</span>
+<span class="nc" id="L172">                            publishedBy = &quot;sync-pull&quot;,</span>
+<span class="nc" id="L173">                        ), closeOpenWindows = false)</span>
+<span class="nc" id="L174">                        outbox.recordRemoteMapping(RemoteIdMapping(</span>
+<span class="nc" id="L175">                            SyncEntityTypes.RATE, remoteRateId, organizationId, remoteRateId))</span>
+<span class="nc" id="L176">                        ratesAdded++</span>
+                    }
+<span class="nc" id="L178">                }</span>
+<span class="nc" id="L179">            }</span>
+        }
+
+        // 3) Movimientos CONFIRMED: reconciliación de mapeados.
+<span class="nc" id="L183">        val movementItems = fetchCollection(&quot;movements?status=CONFIRMED&quot;)</span>
+<span class="nc bnc" id="L184" title="All 2 branches missed.">        if (movementItems == null) failed += &quot;movements&quot; else {</span>
+<span class="nc" id="L185">            txRunner {</span>
+<span class="nc" id="L186">                movementItems.forEach { o -&gt;</span>
+<span class="nc bnc" id="L187" title="All 6 branches missed.">                    val remoteId = o[&quot;id&quot;]?.jsonPrimitive?.content ?: return@forEach</span>
+<span class="nc" id="L188">                    val localId = outbox.localIdForRemote(</span>
+<span class="nc" id="L189">                        SyncEntityTypes.MOVEMENT, remoteId, organizationId)</span>
+<span class="nc bnc" id="L190" title="All 2 branches missed.">                    if (localId == null) {</span>
+<span class="nc" id="L191">                        remoteOnly++</span>
+<span class="nc" id="L192">                        return@forEach</span>
+                    }
+<span class="nc bnc" id="L194" title="All 2 branches missed.">                    val local = movements.movement(localId) ?: run {</span>
+<span class="nc" id="L195">                        remoteOnly++</span>
+<span class="nc" id="L196">                        return@forEach</span>
+                    }
+<span class="nc bnc" id="L198" title="All 3 branches missed.">                    when (local.status) {</span>
+<span class="nc" id="L199">                        MovementStatus.CONFIRMADO -&gt; movementsSynced++</span>
+                        MovementStatus.NO_CONFIRMADO -&gt; {
+                            // Contradicción: servidor CONFIRMED vs local
+                            // NO_CONFIRMADO. Incidencia visible, sin overwrite.
+<span class="nc" id="L203">                            reportConflict(actor, organizationId, &quot;MOVEMENT&quot;, local.id,</span>
+<span class="nc" id="L204">                                &quot;El servidor confirma el movimiento ${local.id} &quot; +</span>
+                                    &quot;pero localmente está NO_CONFIRMADO&quot;)
+<span class="nc" id="L206">                            conflicts++</span>
+                        }
+                        else -&gt; {
+                            // Hecho confirmado nuevo para la app: aplicar
+                            // (nunca un downgrade: solo hacia CONFIRMADO).
+<span class="nc" id="L211">                            movements.upsertMovement(local.copy(</span>
+<span class="nc" id="L212">                                status = MovementStatus.CONFIRMADO,</span>
+<span class="nc bnc" id="L213" title="All 2 branches missed.">                                verifiedAt = runCatching {</span>
+<span class="nc" id="L214">                                    Instant.parse(o[&quot;updated_at&quot;]!!.jsonPrimitive.content)</span>
+<span class="nc" id="L215">                                        .toEpochMilli()</span>
+<span class="nc bnc" id="L216" title="All 2 branches missed.">                                }.getOrNull() ?: System.currentTimeMillis(),</span>
+<span class="nc" id="L217">                                verifiedBy = null,</span>
+                            ))
+<span class="nc" id="L219">                            movementsUpdated++</span>
+                        }
+                    }
+<span class="nc" id="L222">                }</span>
+<span class="nc" id="L223">            }</span>
+        }
+
+        // 4) Operaciones FINALIZED: reconciliación de mapeados.
+<span class="nc" id="L227">        val operationItems = fetchCollection(&quot;operations?status=FINALIZED&quot;)</span>
+<span class="nc bnc" id="L228" title="All 2 branches missed.">        if (operationItems == null) failed += &quot;operations&quot; else {</span>
+<span class="nc" id="L229">            txRunner {</span>
+<span class="nc" id="L230">                operationItems.forEach { o -&gt;</span>
+<span class="nc bnc" id="L231" title="All 6 branches missed.">                    val remoteId = o[&quot;id&quot;]?.jsonPrimitive?.content ?: return@forEach</span>
+<span class="nc" id="L232">                    val localId = outbox.localIdForRemote(</span>
+<span class="nc" id="L233">                        SyncEntityTypes.OPERATION, remoteId, organizationId)</span>
+<span class="nc bnc" id="L234" title="All 2 branches missed.">                    if (localId == null) {</span>
+<span class="nc" id="L235">                        remoteOnly++</span>
+<span class="nc" id="L236">                        return@forEach</span>
+                    }
+<span class="nc bnc" id="L238" title="All 2 branches missed.">                    val local = operations.operation(localId) ?: run {</span>
+<span class="nc" id="L239">                        remoteOnly++</span>
+<span class="nc" id="L240">                        return@forEach</span>
+                    }
+<span class="nc bnc" id="L242" title="All 2 branches missed.">                    if (local.status == OperationStatus.FINALIZADA) {</span>
+<span class="nc" id="L243">                        operationsSynced++</span>
+                    } else {
+                        // El servidor finalizó (p.ej. otro dispositivo) pero
+                        // la app no tiene los hechos locales de liquidación:
+                        // no se fabrica FINALIZADA; se reporta incidencia.
+<span class="nc" id="L248">                        reportConflict(actor, organizationId, &quot;OPERATION&quot;, local.id,</span>
+<span class="nc" id="L249">                            &quot;La operación ${local.id} está FINALIZED en el &quot; +</span>
+<span class="nc" id="L250">                                &quot;servidor pero ${local.status.label} en local&quot;)</span>
+<span class="nc" id="L251">                        conflicts++</span>
+                    }
+<span class="nc" id="L253">                }</span>
+<span class="nc" id="L254">            }</span>
+        }
+
+<span class="nc" id="L257">        val report = PullReport(</span>
+<span class="nc" id="L258">            currenciesAdded, pairsAdded, pairsMapped, ratesAdded,</span>
+<span class="nc" id="L259">            movementsSynced, movementsUpdated, operationsSynced,</span>
+<span class="nc" id="L260">            conflicts, remoteOnly, failed,</span>
+        )
+<span class="nc" id="L262">        audit.audit(&quot;Sync&quot;, organizationId, &quot;SYNC_PULL&quot;, actor,</span>
+<span class="nc" id="L263">            &quot;currencies=+$currenciesAdded pairs=+$pairsAdded(mapped $pairsMapped) &quot; +</span>
+<span class="nc" id="L264">                &quot;rates=+$ratesAdded mov=~$movementsSynced/+$movementsUpdated &quot; +</span>
+<span class="nc" id="L265">                &quot;ops=~$operationsSynced conflicts=$conflicts remoteOnly=$remoteOnly&quot; +</span>
+<span class="nc bnc" id="L266" title="All 2 branches missed.">                if (failed.isEmpty()) &quot;&quot; else &quot; failed=${failed.joinToString()}&quot;)</span>
+<span class="nc" id="L267">        return report</span>
+    }
+
+<span class="nc" id="L270">    private suspend fun reportConflict(</span>
+        actor: UserProfile, organizationId: String,
+        entityType: String, entityId: String, description: String,
+    ) {
+<span class="nc" id="L274">        val marker = &quot;sync-pull:&quot;</span>
+<span class="nc" id="L275">        val alreadyOpen = incidences.openIncidencesFor(entityType, entityId)</span>
+<span class="nc" id="L276">            .any { it.description.startsWith(marker) }</span>
+<span class="nc bnc" id="L277" title="All 2 branches missed.">        if (alreadyOpen) return</span>
+<span class="nc" id="L278">        incidences.upsertIncidence(Incidence(</span>
+<span class="nc" id="L279">            id = Ids.newId(&quot;inc&quot;),</span>
+<span class="nc" id="L280">            type = IncidenceType.VERIFICACION,</span>
+<span class="nc" id="L281">            entityType = entityType,</span>
+<span class="nc" id="L282">            entityId = entityId,</span>
+<span class="nc" id="L283">            description = &quot;$marker $description&quot;,</span>
+<span class="nc" id="L284">            status = IncidenceStatus.ABIERTA,</span>
+<span class="nc" id="L285">            resolution = null,</span>
+<span class="nc" id="L286">            createdBy = actor.id,</span>
+<span class="nc" id="L287">            createdAt = System.currentTimeMillis(),</span>
+<span class="nc" id="L288">            resolvedBy = null,</span>
+<span class="nc" id="L289">            resolvedAt = null,</span>
+        ))
+<span class="nc" id="L291">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

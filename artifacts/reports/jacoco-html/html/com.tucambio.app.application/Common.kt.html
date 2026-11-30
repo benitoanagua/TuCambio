@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Common.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.application</a> &gt; <span class="el_source">Common.kt</span></div><h1>Common.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.application
+
+import com.tucambio.app.domain.model.*
+import com.tucambio.app.domain.repository.*
+import java.util.UUID
+
+object Ids {
+<span class="nc" id="L8">    fun newId(prefix: String): String = &quot;$prefix-${UUID.randomUUID()}&quot;</span>
+}
+
+/** Guardia de capacidad: lanza si el actor no tiene el permiso requerido. */
+fun UserProfile.require(capability: Capability) {
+<span class="nc bnc" id="L13" title="All 2 branches missed.">    require(can(capability)) { &quot;El perfil ${role.label} no tiene capacidad: ${capability.label}&quot; }</span>
+<span class="nc" id="L14">}</span>
+
+/**
+ * G-OPS-01: un SOCIO solo opera sobre operaciones de las que es titular.
+ * Los roles de gestión (OPERACIONES/TASAS/ADMIN) no están restringidos.
+ */
+fun UserProfile.requireOperationOwnership(operation: Operation) {
+<span class="nc bnc" id="L21" title="All 2 branches missed.">    if (role == Role.SOCIO) {</span>
+<span class="nc bnc" id="L22" title="All 2 branches missed.">        require(operation.ownerId == id) {</span>
+<span class="nc" id="L23">            &quot;Un socio solo puede operar sobre sus propias operaciones&quot;</span>
+        }
+    }
+<span class="nc" id="L26">}</span>
+
+/** Redondeo según la política configurada en ajustes. */
+fun AppSettings.rounding(): java.math.RoundingMode =
+<span class="nc" id="L30">    runCatching { java.math.RoundingMode.valueOf(roundingModeName) }</span>
+<span class="nc bnc" id="L31" title="All 2 branches missed.">        .getOrDefault(java.math.RoundingMode.HALF_EVEN)</span>
+
+/** Registra un evento de auditoría de forma uniforme. */
+<span class="nc" id="L34">suspend fun AuditRepository.audit(</span>
+    entityType: String,
+    entityId: String,
+    action: String,
+    actor: UserProfile,
+<span class="nc" id="L39">    detail: String? = null,</span>
+<span class="nc" id="L40">    correlationId: String? = null,</span>
+) {
+<span class="nc" id="L42">    append(</span>
+<span class="nc" id="L43">        AuditEvent(</span>
+<span class="nc" id="L44">            id = Ids.newId(&quot;evt&quot;),</span>
+<span class="nc" id="L45">            entityType = entityType,</span>
+<span class="nc" id="L46">            entityId = entityId,</span>
+<span class="nc" id="L47">            action = action,</span>
+<span class="nc" id="L48">            actorId = actor.id,</span>
+<span class="nc" id="L49">            actorRole = actor.role.name,</span>
+<span class="nc" id="L50">            at = System.currentTimeMillis(),</span>
+<span class="nc" id="L51">            detail = detail,</span>
+<span class="nc" id="L52">            correlationId = correlationId,</span>
+        )
+    )
+<span class="nc" id="L55">}</span>
+
+<span class="nc" id="L57">suspend fun NotificationRepository.notify(</span>
+    title: String,
+    body: String,
+<span class="nc" id="L60">    entityType: String? = null,</span>
+<span class="nc" id="L61">    entityId: String? = null,</span>
+) {
+<span class="nc" id="L63">    upsert(</span>
+<span class="nc" id="L64">        NotificationEntry(</span>
+<span class="nc" id="L65">            id = Ids.newId(&quot;ntf&quot;),</span>
+<span class="nc" id="L66">            title = title,</span>
+<span class="nc" id="L67">            body = body,</span>
+<span class="nc" id="L68">            entityType = entityType,</span>
+<span class="nc" id="L69">            entityId = entityId,</span>
+<span class="nc" id="L70">            createdAt = System.currentTimeMillis(),</span>
+        )
+    )
+<span class="nc" id="L73">}</span>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

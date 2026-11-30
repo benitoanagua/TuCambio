@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EvidenceCleanupWorker.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.work</a> &gt; <span class="el_source">EvidenceCleanupWorker.kt</span></div><h1>EvidenceCleanupWorker.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.work
+
+import android.content.Context
+import androidx.work.CoroutineWorker
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.tucambio.app.TuCambioApplication
+import kotlinx.coroutines.CancellationException
+import java.util.concurrent.TimeUnit
+
+/**
+ * G-EVI-03: limpieza diaria de archivos de evidencia huérfanos antiguos.
+ * Solo borra archivos sin referencia en Room; los referenciados se conservan
+ * (el historial de evidencias es inmutable).
+ */
+<span class="nc" id="L17">class EvidenceCleanupWorker(</span>
+    appContext: Context,
+    params: WorkerParameters,
+<span class="nc" id="L20">) : CoroutineWorker(appContext, params) {</span>
+
+    override suspend fun doWork(): Result {
+<span class="nc bnc" id="L23" title="All 4 branches missed.">        val app = applicationContext as? TuCambioApplication</span>
+<span class="nc" id="L24">            ?: return Result.failure()</span>
+<span class="nc" id="L25">        return try {</span>
+<span class="nc" id="L26">            app.container.evidenceUseCases.cleanupOrphanedFiles()</span>
+<span class="nc" id="L27">            Result.success()</span>
+<span class="nc" id="L28">        } catch (cancelled: CancellationException) {</span>
+<span class="nc" id="L29">            throw cancelled</span>
+<span class="nc" id="L30">        } catch (e: Exception) {</span>
+<span class="nc" id="L31">            Result.retry()</span>
+        }
+    }
+
+    companion object {
+        const val UNIQUE_WORK_NAME = &quot;tucambio-evidence-cleanup&quot;
+    }
+}
+
+object EvidenceCleanupScheduler {
+    fun schedule(context: Context) {
+<span class="nc" id="L42">        val work = PeriodicWorkRequestBuilder&lt;EvidenceCleanupWorker&gt;(24, TimeUnit.HOURS).build()</span>
+<span class="nc" id="L43">        WorkManager.getInstance(context).enqueueUniquePeriodicWork(</span>
+<span class="nc" id="L44">            EvidenceCleanupWorker.UNIQUE_WORK_NAME,</span>
+<span class="nc" id="L45">            androidx.work.ExistingPeriodicWorkPolicy.KEEP,</span>
+<span class="nc" id="L46">            work,</span>
+        )
+<span class="nc" id="L48">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

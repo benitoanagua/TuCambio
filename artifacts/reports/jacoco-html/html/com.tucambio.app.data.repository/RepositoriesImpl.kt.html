@@ -1,0 +1,305 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RepositoriesImpl.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.data.repository</a> &gt; <span class="el_source">RepositoriesImpl.kt</span></div><h1>RepositoriesImpl.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.data.repository
+
+import androidx.room.withTransaction
+import com.tucambio.app.data.local.*
+import com.tucambio.app.domain.model.*
+import com.tucambio.app.domain.repository.*
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import java.math.BigDecimal
+import java.math.RoundingMode
+
+<span class="nc" id="L12">class CatalogRepositoryImpl(</span>
+<span class="nc" id="L13">    private val currencyDao: CurrencyDao,</span>
+<span class="nc" id="L14">    private val pairDao: PairDao,</span>
+<span class="nc" id="L15">    private val pairConfigDao: PairConfigurationDao,</span>
+<span class="nc" id="L16">    private val settingsDao: AppSettingsDao,</span>
+) : CatalogRepository {
+
+<span class="nc" id="L19">    override fun observeCurrencies() = currencyDao.observeAll().map { l -&gt; l.map { it.toDomain() } }</span>
+<span class="nc" id="L20">    override suspend fun currencies() = currencyDao.all().map { it.toDomain() }</span>
+<span class="nc bnc" id="L21" title="All 2 branches missed.">    override suspend fun currency(code: String) = currencyDao.byCode(Currency.codeOf(code))?.toDomain()</span>
+<span class="nc" id="L22">    override suspend fun upsertCurrency(currency: Currency) = currencyDao.upsert(currency.toEntity())</span>
+    override suspend fun setCurrencyEnabled(code: String, enabled: Boolean) =
+<span class="nc" id="L24">        currencyDao.setEnabled(Currency.codeOf(code), enabled)</span>
+
+<span class="nc" id="L26">    override fun observePairs() = pairDao.observeAll().map { l -&gt; l.map { it.toDomain() } }</span>
+<span class="nc" id="L27">    override suspend fun pairs() = pairDao.all().map { it.toDomain() }</span>
+<span class="nc bnc" id="L28" title="All 2 branches missed.">    override suspend fun pair(id: String) = pairDao.byId(id)?.toDomain()</span>
+    override suspend fun pairByCurrencies(first: String, second: String) =
+<span class="nc bnc" id="L30" title="All 2 branches missed.">        pairDao.byCurrencies(Currency.codeOf(first), Currency.codeOf(second))?.toDomain()</span>
+<span class="nc" id="L31">    override suspend fun upsertPair(pair: CurrencyPair) = pairDao.upsert(pair.toEntity())</span>
+<span class="nc" id="L32">    override suspend fun setPairEnabled(id: String, enabled: Boolean) = pairDao.setEnabled(id, enabled)</span>
+
+    override fun observePairConfigurations() =
+<span class="nc" id="L35">        pairConfigDao.observeAll().map { l -&gt; l.map { it.toDomain() } }</span>
+<span class="nc" id="L36">    override suspend fun pairConfigurations() =</span>
+<span class="nc" id="L37">        pairConfigDao.all().map { it.toDomain() }</span>
+    override suspend fun pairConfiguration(pairId: String) =
+<span class="nc bnc" id="L39" title="All 2 branches missed.">        pairConfigDao.byPair(pairId)?.toDomain()</span>
+    override suspend fun upsertPairConfiguration(config: PairConfiguration) =
+<span class="nc" id="L41">        pairConfigDao.upsert(config.toEntity())</span>
+
+    override fun observeSettings(): Flow&lt;AppSettings&gt; =
+<span class="nc" id="L44">        settingsDao.observe().map { it?.toDomain() ?: AppSettings() }</span>
+<span class="nc bnc" id="L45" title="All 4 branches missed.">    override suspend fun settings() = settingsDao.get()?.toDomain() ?: AppSettings()</span>
+    override suspend fun updateSettings(transform: (AppSettings) -&gt; AppSettings) {
+<span class="nc" id="L47">        settingsDao.upsert(transform(settings()).toEntity())</span>
+<span class="nc" id="L48">    }</span>
+}
+
+<span class="nc" id="L51">class RateRepositoryImpl(private val dao: ExchangeRateDao) : RateRepository {</span>
+<span class="nc" id="L52">    override fun observeRates(pairId: String) = dao.observeForPair(pairId).map { l -&gt; l.map { it.toDomain() } }</span>
+<span class="nc" id="L53">    override suspend fun ratesForPair(pairId: String) = dao.forPair(pairId).map { it.toDomain() }</span>
+<span class="nc bnc" id="L54" title="All 2 branches missed.">    override suspend fun rateAt(pairId: String, instant: Long) = dao.at(pairId, instant)?.toDomain()</span>
+    override suspend fun publishRate(rate: ExchangeRate, closeOpenWindows: Boolean) =
+<span class="nc" id="L56">        dao.publish(rate.toEntity(), closeOpenWindows)</span>
+}
+
+<span class="nc" id="L59">class OperationRepositoryImpl(private val dao: OperationDao) : OperationRepository {</span>
+<span class="nc" id="L60">    override fun observeOperations() = dao.observeAll().map { l -&gt; l.map { it.toDomain() } }</span>
+<span class="nc" id="L61">    override fun observeOperation(id: String) = dao.observeById(id).map { it?.toDomain() }</span>
+<span class="nc" id="L62">    override suspend fun operations() = dao.all().map { it.toDomain() }</span>
+<span class="nc bnc" id="L63" title="All 2 branches missed.">    override suspend fun operation(id: String) = dao.byId(id)?.toDomain()</span>
+<span class="nc" id="L64">    override suspend fun upsertOperation(operation: Operation) {</span>
+        // La versión optimista la gestiona la persistencia: cada escritura
+        // incrementa el contador para detectar contexto obsoleto.
+<span class="nc" id="L67">        val current = dao.byId(operation.id)</span>
+<span class="nc bnc" id="L68" title="All 2 branches missed.">        val next = if (current == null) {</span>
+<span class="nc" id="L69">            operation.copy(version = 1)</span>
+        } else {
+<span class="nc" id="L71">            operation.copy(version = current.version + 1)</span>
+        }
+        // Las altas nuevas usan ABORT: un idempotencyKey duplicado nunca debe
+        // reemplazar (borrar) la operación original.
+<span class="nc bnc" id="L75" title="All 2 branches missed.">        if (current == null) dao.insert(next.toEntity()) else dao.upsert(next.toEntity())</span>
+<span class="nc" id="L76">    }</span>
+<span class="nc" id="L77">    override suspend fun operationsByStatus(statuses: Set&lt;OperationStatus&gt;) =</span>
+<span class="nc" id="L78">        dao.byStatuses(statuses.map { it.name }).map { it.toDomain() }</span>
+<span class="nc" id="L79">    override suspend fun operationsForOwner(ownerId: String) =</span>
+<span class="nc" id="L80">        dao.forOwner(ownerId).map { it.toDomain() }</span>
+    override suspend fun findByIdempotencyKey(key: String) =
+<span class="nc bnc" id="L82" title="All 2 branches missed.">        dao.byIdempotencyKey(key)?.toDomain()</span>
+<span class="nc" id="L83">    override suspend fun operationsUsingRate(rateId: String) =</span>
+<span class="nc" id="L84">        dao.usingRate(rateId).map { it.toDomain() }</span>
+<span class="nc" id="L85">    override suspend fun countOperations() = dao.all().size.toLong()</span>
+}
+
+<span class="nc" id="L88">class MovementRepositoryImpl(private val dao: MovementDao) : MovementRepository {</span>
+<span class="nc" id="L89">    override fun observeMovements() = dao.observeAll().map { l -&gt; l.map { it.toDomain() } }</span>
+    override fun observeUnassociatedMovements() =
+<span class="nc" id="L91">        dao.observeUnassociated().map { l -&gt; l.map { it.toDomain() } }</span>
+<span class="nc" id="L92">    override fun observeMovement(id: String) = dao.observeById(id).map { it?.toDomain() }</span>
+<span class="nc" id="L93">    override suspend fun movements() = dao.all().map { it.toDomain() }</span>
+<span class="nc bnc" id="L94" title="All 2 branches missed.">    override suspend fun movement(id: String) = dao.byId(id)?.toDomain()</span>
+<span class="nc" id="L95">    override suspend fun movementsForOperation(operationId: String) =</span>
+<span class="nc" id="L96">        dao.forOperation(operationId).map { it.toDomain() }</span>
+<span class="nc" id="L97">    override suspend fun unassociatedMovements() = dao.unassociated().map { it.toDomain() }</span>
+<span class="nc" id="L98">    override suspend fun upsertMovement(movement: Movement) = dao.upsert(movement.toEntity())</span>
+<span class="nc bnc" id="L99" title="All 2 branches missed.">    override suspend fun findByIdempotencyKey(key: String) = dao.byIdempotencyKey(key)?.toDomain()</span>
+
+    override suspend fun balancesByCurrency(): Map&lt;String, BigDecimal&gt; {
+<span class="nc" id="L102">        val result = mutableMapOf&lt;String, BigDecimal&gt;()</span>
+<span class="nc bnc" id="L103" title="All 2 branches missed.">        for (entity in dao.confirmed()) {</span>
+<span class="nc" id="L104">            val m = entity.toDomain()</span>
+<span class="nc bnc" id="L105" title="All 2 branches missed.">            val signed = if (m.direction == MovementDirection.INGRESO) m.amount.amount else m.amount.amount.negate()</span>
+<span class="nc bnc" id="L106" title="All 2 branches missed.">            result[m.currencyCode] = (result[m.currencyCode] ?: BigDecimal.ZERO).add(signed)</span>
+        }
+<span class="nc" id="L108">        return result</span>
+    }
+}
+
+<span class="nc" id="L112">class EvidenceRepositoryImpl(private val dao: EvidenceDao) : EvidenceRepository {</span>
+<span class="nc" id="L113">    override fun observeEvidences() = dao.observeAll().map { l -&gt; l.map { it.toDomain() } }</span>
+<span class="nc" id="L114">    override fun observeEvidence(id: String) = dao.observeById(id).map { it?.toDomain() }</span>
+<span class="nc" id="L115">    override suspend fun evidences() = dao.all().map { it.toDomain() }</span>
+<span class="nc bnc" id="L116" title="All 2 branches missed.">    override suspend fun evidence(id: String) = dao.byId(id)?.toDomain()</span>
+<span class="nc" id="L117">    override suspend fun evidencesForOperation(operationId: String) =</span>
+<span class="nc" id="L118">        dao.forOperation(operationId).map { it.toDomain() }</span>
+<span class="nc" id="L119">    override suspend fun evidencesForMovement(movementId: String) =</span>
+<span class="nc" id="L120">        dao.forMovement(movementId).map { it.toDomain() }</span>
+<span class="nc" id="L121">    override suspend fun upsertEvidence(evidence: Evidence) = dao.upsert(evidence.toEntity())</span>
+<span class="nc" id="L122">    override suspend fun findBySha256(sha256: String) = dao.bySha256(sha256).map { it.toDomain() }</span>
+    override suspend fun confirmedMovementIdsUsingSha256(sha256: String) =
+<span class="nc" id="L124">        dao.confirmedMovementIdsWithSha256(sha256).filterNotNull().toSet()</span>
+}
+
+<span class="nc" id="L127">class DestinationRepositoryImpl(private val dao: DestinationDao) : DestinationRepository {</span>
+<span class="nc" id="L128">    override fun observeDestinations() = dao.observeAll().map { l -&gt; l.map { it.toDomain() } }</span>
+<span class="nc" id="L129">    override suspend fun destinations() = dao.all().map { it.toDomain() }</span>
+<span class="nc bnc" id="L130" title="All 2 branches missed.">    override suspend fun destination(id: String) = dao.byId(id)?.toDomain()</span>
+<span class="nc" id="L131">    override suspend fun upsertDestination(destination: Destination) = dao.upsert(destination.toEntity())</span>
+<span class="nc" id="L132">    override suspend fun usableDestinationsFor(currencyCode: String, instant: Long) =</span>
+<span class="nc" id="L133">        dao.all().map { it.toDomain() }</span>
+<span class="nc bnc" id="L134" title="All 4 branches missed.">            .filter { it.currencyCode == Currency.codeOf(currencyCode) &amp;&amp; it.isUsableAt(instant) }</span>
+}
+
+<span class="nc" id="L137">class IncidenceRepositoryImpl(private val dao: IncidenceDao) : IncidenceRepository {</span>
+<span class="nc" id="L138">    override fun observeIncidences() = dao.observeAll().map { l -&gt; l.map { it.toDomain() } }</span>
+<span class="nc" id="L139">    override suspend fun incidences() = dao.all().map { it.toDomain() }</span>
+<span class="nc" id="L140">    override suspend fun openIncidencesFor(entityType: String, entityId: String) =</span>
+<span class="nc" id="L141">        dao.all().map { it.toDomain() }</span>
+<span class="nc bnc" id="L142" title="All 8 branches missed.">            .filter { it.entityType == entityType &amp;&amp; it.entityId == entityId &amp;&amp; it.status != IncidenceStatus.RESUELTA &amp;&amp; it.status != IncidenceStatus.DESCARTADA }</span>
+<span class="nc" id="L143">    override suspend fun upsertIncidence(incidence: Incidence) = dao.upsert(incidence.toEntity())</span>
+}
+
+<span class="nc" id="L146">class SettlementRepositoryImpl(private val dao: SettlementDao) : SettlementRepository {</span>
+<span class="nc" id="L147">    override fun observeBatches() = dao.observeAll().map { l -&gt; l.map { it.toDomain() } }</span>
+<span class="nc" id="L148">    override suspend fun batches() = dao.all().map { it.toDomain() }</span>
+<span class="nc bnc" id="L149" title="All 2 branches missed.">    override suspend fun batch(id: String) = dao.batchById(id)?.toDomain()</span>
+<span class="nc" id="L150">    override suspend fun upsertBatch(batch: SettlementBatch) = dao.upsertBatch(batch.toEntity())</span>
+<span class="nc" id="L151">    override suspend fun itemsForBatch(batchId: String) = dao.itemsFor(batchId).map { it.toDomain() }</span>
+<span class="nc" id="L152">    override suspend fun upsertItem(item: SettlementBatchItem) = dao.upsertItem(item.toEntity())</span>
+<span class="nc bnc" id="L153" title="All 2 branches missed.">    override suspend fun findItemByIdempotencyKey(key: String) = dao.itemByKey(key)?.toDomain()</span>
+<span class="nc" id="L154">    override suspend fun payoutsForOperation(operationId: String) =</span>
+<span class="nc" id="L155">        dao.payoutsForOperation(operationId).map { it.toDomain() }</span>
+<span class="nc bnc" id="L156" title="All 2 branches missed.">    override suspend fun findPayoutByIdempotencyKey(key: String) = dao.payoutByKey(key)?.toDomain()</span>
+<span class="nc" id="L157">    override suspend fun upsertPayout(payout: PayoutRecord) = dao.upsertPayout(payout.toEntity())</span>
+<span class="nc" id="L158">    override suspend fun payouts() = dao.allPayouts().map { it.toDomain() }</span>
+}
+
+<span class="nc" id="L161">class AuditRepositoryImpl(private val dao: AuditDao) : AuditRepository {</span>
+<span class="nc" id="L162">    override suspend fun append(event: AuditEvent) = dao.append(event.toEntity())</span>
+    override fun observeEvents(entityType: String, entityId: String) =
+<span class="nc" id="L164">        dao.observeFor(entityType, entityId).map { l -&gt; l.map { it.toDomain() } }</span>
+<span class="nc" id="L165">    override suspend fun eventsFor(entityType: String, entityId: String) =</span>
+<span class="nc" id="L166">        dao.forEntity(entityType, entityId).map { it.toDomain() }</span>
+<span class="nc bnc" id="L167" title="All 2 branches missed.">    override suspend fun hasActorHistory(actorId: String) = dao.countByActor(actorId) &gt; 0</span>
+}
+
+<span class="nc" id="L170">class NotificationRepositoryImpl(private val dao: NotificationDao) : NotificationRepository {</span>
+    /** Publicador opcional de notificaciones del sistema (G-AUX-01). */
+<span class="nc" id="L172">    var systemPoster: ((NotificationEntry) -&gt; Unit)? = null</span>
+<span class="nc" id="L173">    override fun observeNotifications() = dao.observeAll().map { l -&gt; l.map { it.toDomain() } }</span>
+<span class="nc" id="L174">    override suspend fun notifications() = dao.all().map { it.toDomain() }</span>
+    override suspend fun upsert(notification: NotificationEntry) {
+<span class="nc" id="L176">        dao.upsert(notification.toEntity())</span>
+<span class="nc bnc" id="L177" title="All 2 branches missed.">        runCatching { systemPoster?.invoke(notification) }</span>
+<span class="nc" id="L178">    }</span>
+<span class="nc" id="L179">    override suspend fun markRead(id: String) = dao.markRead(id)</span>
+<span class="nc" id="L180">    override suspend fun markAllRead() = dao.markAllRead()</span>
+}
+
+<span class="nc" id="L183">class CajaRepositoryImpl(private val dao: CajaClosingDao) : CajaRepository {</span>
+<span class="nc" id="L184">    override fun observeClosings() = dao.observeAll().map { l -&gt; l.map { it.toDomain() } }</span>
+<span class="nc" id="L185">    override suspend fun closings() = dao.all().map { it.toDomain() }</span>
+<span class="nc" id="L186">    override suspend fun upsertClosing(closing: CajaClosing) = dao.upsert(closing.toEntity())</span>
+}
+
+<span class="nc" id="L189">class OperationNoteRepositoryImpl(private val dao: OperationNoteDao) : OperationNoteRepository {</span>
+    override fun observeNotesForOperation(operationId: String) =
+<span class="nc" id="L191">        dao.observeForOperation(operationId).map { l -&gt; l.map { it.toDomain() } }</span>
+<span class="nc" id="L192">    override suspend fun notesForOperation(operationId: String) =</span>
+<span class="nc" id="L193">        dao.forOperation(operationId).map { it.toDomain() }</span>
+<span class="nc" id="L194">    override suspend fun addNote(note: OperationNote) = dao.insert(note.toEntity())</span>
+}
+
+<span class="nc" id="L197">class CounterpartyRepositoryImpl(private val dao: CounterpartyDao) : CounterpartyRepository {</span>
+    override fun observeCounterparties() =
+<span class="nc" id="L199">        dao.observeAll().map { l -&gt; l.map { it.toDomain() } }</span>
+<span class="nc" id="L200">    override suspend fun counterparties() = dao.all().map { it.toDomain() }</span>
+<span class="nc bnc" id="L201" title="All 2 branches missed.">    override suspend fun counterparty(id: String) = dao.byId(id)?.toDomain()</span>
+    override suspend fun upsertCounterparty(counterparty: Counterparty) =
+<span class="nc" id="L203">        dao.upsert(counterparty.toEntity())</span>
+}
+
+<span class="nc" id="L206">class OutboxRepositoryImpl(</span>
+<span class="nc" id="L207">    private val db: TuCambioDatabase,</span>
+) : OutboxRepository {
+<span class="nc" id="L209">    private val dao get() = db.outboxDao()</span>
+<span class="nc" id="L210">    private val remoteIdDao get() = db.remoteIdMapDao()</span>
+
+<span class="nc" id="L212">    override suspend fun pending() = dao.pending().map { it.toDomain() }</span>
+<span class="nc" id="L213">    override suspend fun pendingForOrganization(organizationId: String) =</span>
+<span class="nc" id="L214">        dao.pendingForOrg(organizationId).map { it.toDomain() }</span>
+    override fun observeAll(): Flow&lt;List&lt;OutboxEntry&gt;&gt; =
+<span class="nc" id="L216">        dao.observeAll().map { l -&gt; l.map { it.toDomain() } }</span>
+<span class="nc" id="L217">    override suspend fun all() = dao.all().map { it.toDomain() }</span>
+<span class="nc bnc" id="L218" title="All 2 branches missed.">    override suspend fun byId(id: String) = dao.byId(id)?.toDomain()</span>
+    override suspend fun findByIdempotencyKey(key: String) =
+<span class="nc bnc" id="L220" title="All 2 branches missed.">        dao.byIdempotencyKey(key)?.toDomain()</span>
+<span class="nc" id="L221">    override suspend fun entriesDependingOn(idempotencyKey: String) =</span>
+<span class="nc" id="L222">        dao.dependingOn(&quot;%\&quot;$idempotencyKey\&quot;%&quot;).map { it.toDomain() }</span>
+    override suspend fun remoteId(entityType: String, localId: String, organizationId: String) =
+<span class="nc bnc" id="L224" title="All 2 branches missed.">        remoteIdDao.find(entityType, localId, organizationId)?.remoteId</span>
+    override suspend fun localIdForRemote(entityType: String, remoteId: String, organizationId: String) =
+<span class="nc bnc" id="L226" title="All 2 branches missed.">        remoteIdDao.findByRemote(entityType, remoteId, organizationId)?.localId</span>
+    override suspend fun recordRemoteMapping(mapping: RemoteIdMapping) =
+<span class="nc" id="L228">        remoteIdDao.upsert(mapping.toEntity())</span>
+
+    override suspend fun enqueue(entry: OutboxEntry): OutboxEntry {
+<span class="nc bnc" id="L231" title="All 4 branches missed.">        require(entry.idempotencyKey.isNotBlank()) { &quot;El comando requiere clave de idempotencia&quot; }</span>
+<span class="nc bnc" id="L232" title="All 2 branches missed.">        dao.byIdempotencyKey(entry.idempotencyKey)?.let { existing -&gt;</span>
+<span class="nc bnc" id="L233" title="All 2 branches missed.">            require(</span>
+<span class="nc bnc" id="L234" title="All 2 branches missed.">                existing.commandType == entry.commandType &amp;&amp;</span>
+<span class="nc bnc" id="L235" title="All 2 branches missed.">                    existing.endpoint == entry.endpoint &amp;&amp;</span>
+<span class="nc bnc" id="L236" title="All 2 branches missed.">                    existing.payloadJson == entry.payloadJson &amp;&amp;</span>
+<span class="nc bnc" id="L237" title="All 2 branches missed.">                    existing.organizationId == entry.organizationId</span>
+<span class="nc" id="L238">            ) { &quot;La clave de idempotencia ya fue utilizada con otro contenido&quot; }</span>
+<span class="nc" id="L239">            return existing.toDomain()</span>
+        }
+<span class="nc" id="L241">        dao.insert(entry.toEntity())</span>
+<span class="nc" id="L242">        return entry</span>
+    }
+
+    override suspend fun markSent(id: String, remoteMapping: RemoteIdMapping?) {
+<span class="nc bnc" id="L246" title="All 2 branches missed.">        val entry = dao.byId(id) ?: return</span>
+<span class="nc" id="L247">        db.withTransaction {</span>
+<span class="nc" id="L248">            dao.updateState(id, OutboxStatus.SENT.name,</span>
+<span class="nc" id="L249">                entry.attempts, null, System.currentTimeMillis())</span>
+<span class="nc bnc" id="L250" title="All 2 branches missed.">            if (remoteMapping != null) {</span>
+<span class="nc" id="L251">                remoteIdDao.upsert(remoteMapping.toEntity())</span>
+            }
+<span class="nc" id="L253">        }</span>
+<span class="nc" id="L254">    }</span>
+
+    override suspend fun markRetry(id: String, attempts: Int, lastError: String?) =
+<span class="nc bnc" id="L257" title="All 2 branches missed.">        dao.updateState(id, OutboxStatus.PENDING.name, attempts, lastError?.take(500), System.currentTimeMillis())</span>
+
+    override suspend fun markFailed(id: String, lastError: String?) =
+<span class="nc bnc" id="L260" title="All 2 branches missed.">        dao.updateState(id, OutboxStatus.FAILED.name, Int.MAX_VALUE, lastError?.take(500), System.currentTimeMillis())</span>
+
+    override suspend fun markBlocked(id: String, lastError: String?) =
+<span class="nc" id="L263">        dao.updateState(id, OutboxStatus.BLOCKED.name,</span>
+<span class="nc bnc" id="L264" title="All 4 branches missed.">            dao.byId(id)?.attempts ?: 0, lastError?.take(500), System.currentTimeMillis())</span>
+
+    override suspend fun markDiscarded(id: String, reason: String) =
+<span class="nc" id="L267">        dao.updateState(id, OutboxStatus.DISCARDED.name,</span>
+<span class="nc" id="L268">            Int.MAX_VALUE, reason.take(500), System.currentTimeMillis())</span>
+
+    override suspend fun markDiscardedCascade(id: String, reason: String, cascadeOfKey: String) =
+<span class="nc" id="L271">        dao.markCascadeDiscarded(id, reason.take(500), cascadeOfKey, System.currentTimeMillis())</span>
+
+    override suspend fun restoreDiscarded(id: String) =
+<span class="nc" id="L274">        dao.restoreDiscarded(id, System.currentTimeMillis())</span>
+
+    override suspend fun adoptUnassigned(actorProfileId: String, organizationId: String): Int =
+<span class="nc" id="L277">        dao.adoptUnassigned(organizationId, actorProfileId, System.currentTimeMillis())</span>
+
+    override suspend fun editPayloadIfUnsent(idempotencyKey: String, newPayloadJson: String): PayloadEditResult {
+<span class="nc bnc" id="L280" title="All 2 branches missed.">        val entry = dao.byIdempotencyKey(idempotencyKey) ?: return PayloadEditResult.NOT_FOUND</span>
+        // DISCARDED nunca se enviará: equivale a &quot;sin entrada&quot; para la
+        // edición local (el cambio queda solo local, como antes del envío).
+<span class="nc bnc" id="L283" title="All 2 branches missed.">        if (entry.status == OutboxStatus.DISCARDED.name) return PayloadEditResult.NOT_FOUND</span>
+<span class="nc bnc" id="L284" title="All 2 branches missed.">        val editable = entry.status in setOf(</span>
+<span class="nc" id="L285">            OutboxStatus.PENDING.name, OutboxStatus.BLOCKED.name, OutboxStatus.FAILED.name,</span>
+<span class="nc bnc" id="L286" title="All 2 branches missed.">        ) &amp;&amp; entry.attempts == 0</span>
+<span class="nc bnc" id="L287" title="All 2 branches missed.">        if (!editable) return PayloadEditResult.LOCKED</span>
+<span class="nc" id="L288">        dao.updatePayload(</span>
+<span class="nc" id="L289">            entry.id, newPayloadJson,</span>
+<span class="nc bnc" id="L290" title="All 2 branches missed.">            if (entry.status == OutboxStatus.FAILED.name) OutboxStatus.PENDING.name else entry.status,</span>
+<span class="nc" id="L291">            System.currentTimeMillis(),</span>
+        )
+<span class="nc" id="L293">        return PayloadEditResult.REPLACED</span>
+    }
+
+    override suspend fun retry(id: String) =
+<span class="nc" id="L297">        dao.updateState(id, OutboxStatus.PENDING.name, 0, null, System.currentTimeMillis())</span>
+
+<span class="nc" id="L299">    override suspend fun unblockDependents(idempotencyKey: String) {</span>
+<span class="nc" id="L300">        entriesDependingOn(idempotencyKey)</span>
+<span class="nc bnc" id="L301" title="All 2 branches missed.">            .filter { it.status == OutboxStatus.BLOCKED }</span>
+<span class="nc" id="L302">            .forEach { retry(it.id) }</span>
+<span class="nc" id="L303">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

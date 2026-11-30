@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Evidence.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">com.tucambio.app.domain.model</a> &gt; <span class="el_source">Evidence.kt</span></div><h1>Evidence.kt</h1><pre class="source lang-java linenums">package com.tucambio.app.domain.model
+
+/**
+ * Evidencia: prueba documental de un hecho (spec §8–14).
+ *
+ * Ciclo de revisión independiente del movimiento: PRESENTADA → EN_REVISION
+ * → VALIDA | OBSERVADA. Una evidencia VALIDADA no se modifica ni se borra;
+ * la corrección es presentar otra evidencia (historial conservado).
+ * El archivo se almacena localmente; `sha256` permite detectar reutilización.
+ */
+<span class="fc" id="L11">data class Evidence(</span>
+<span class="pc" id="L12">    val id: String,</span>
+<span class="pc" id="L13">    val kind: EvidenceKind,</span>
+<span class="pc" id="L14">    val fileName: String,</span>
+<span class="pc" id="L15">    val mimeType: String,</span>
+<span class="pc" id="L16">    val sizeBytes: Long,</span>
+<span class="pc" id="L17">    val sha256: String,</span>
+    /** Ruta relativa dentro del almacenamiento privado de evidencias. */
+<span class="pc" id="L19">    val storagePath: String,</span>
+<span class="pc" id="L20">    val reviewStatus: EvidenceReviewStatus,</span>
+<span class="pc" id="L21">    val operationId: String?,</span>
+<span class="pc" id="L22">    val movementId: String?,</span>
+<span class="pc" id="L23">    val notes: String?,</span>
+<span class="pc" id="L24">    val uploadedBy: String,</span>
+<span class="pc" id="L25">    val uploadedAt: Long,</span>
+<span class="pc" id="L26">    val reviewedBy: String?,</span>
+<span class="pc" id="L27">    val reviewedAt: Long?,</span>
+<span class="pc" id="L28">    val reviewNote: String?,</span>
+) {
+<span class="fc" id="L30">    init {</span>
+<span class="pc bpc" id="L31" title="2 of 4 branches missed.">        require(sizeBytes &gt; 0) { &quot;La evidencia no puede estar vacía&quot; }</span>
+<span class="pc bpc" id="L32" title="1 of 2 branches missed.">        require(sha256.matches(Regex(&quot;^[a-f0-9]{64}$&quot;))) { &quot;SHA-256 inválido&quot; }</span>
+<span class="fc" id="L33">    }</span>
+
+<span class="fc bfc" id="L35" title="All 3 branches covered.">    fun canTransitionTo(target: EvidenceReviewStatus): Boolean = when (reviewStatus) {</span>
+<span class="fc" id="L36">        EvidenceReviewStatus.PRESENTADA -&gt; target in setOf(</span>
+<span class="fc" id="L37">            EvidenceReviewStatus.EN_REVISION, EvidenceReviewStatus.OBSERVADA</span>
+        )
+<span class="fc" id="L39">        EvidenceReviewStatus.EN_REVISION -&gt; target in setOf(</span>
+<span class="fc" id="L40">            EvidenceReviewStatus.VALIDA, EvidenceReviewStatus.OBSERVADA</span>
+        )
+<span class="fc" id="L42">        EvidenceReviewStatus.VALIDA, EvidenceReviewStatus.OBSERVADA -&gt; false</span>
+<span class="fc" id="L43">    }</span>
+}
+
+<span class="pc" id="L46">enum class EvidenceKind(val label: String) {</span>
+<span class="fc" id="L47">    COMPROBANTE_BANCARIO(&quot;Comprobante bancario&quot;),</span>
+<span class="fc" id="L48">    COMPROBANTE_QR(&quot;Comprobante QR&quot;),</span>
+<span class="fc" id="L49">    CAPTURA(&quot;Captura&quot;),</span>
+<span class="fc" id="L50">    DOCUMENTO(&quot;Documento&quot;),</span>
+<span class="fc" id="L51">    OTRO(&quot;Otro&quot;),</span>
+}
+
+<span class="pc" id="L54">enum class EvidenceReviewStatus(val label: String) {</span>
+<span class="fc" id="L55">    PRESENTADA(&quot;Presentada&quot;),</span>
+<span class="fc" id="L56">    EN_REVISION(&quot;En revisión&quot;),</span>
+<span class="fc" id="L57">    VALIDA(&quot;Válida&quot;),</span>
+<span class="fc" id="L58">    OBSERVADA(&quot;Observada&quot;),</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>
