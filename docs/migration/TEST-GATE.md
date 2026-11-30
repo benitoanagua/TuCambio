@@ -122,3 +122,19 @@ Se añadió AuthPort, vínculo de identidad remota en DataStore, proveedor Supab
 - Validación de extremo a extremo contra backend+Supabase reales (PR-33, opcional y manual): requiere `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TUCAMBIO_API_URL` y fixtures de identidad/tenant. Los tests usan sender/gateway simulados con el contrato verificado por vectores; no se simuló una ejecución real.
 - Run de CI remoto: pendiente de confirmar en GitHub Actions los runs de `android-app-ci` y `backend-ci` sobre HEAD `4076a23ac27aa384df27f2194f8fbdf67d511d91` de `feat/sync-hardening` (push por SSH OK); no se da por verde sin URL/SHA/resultado.
 - Ratificación formal de los ADR-007 a ADR-022.
+
+## Reejecución — liquidación remota individual C1 (rama `feat/pay-settlement`, 2026-11-30)
+
+- Migración SQL nueva: `supabase/migrations/20261130000100_settlement_commands.sql` (`settlement_payments` + `command_pay_settlement`/`command_finalize_settlement`, RLS, grants solo a `tucambio_backend`). Assert nuevo: `supabase/tests/assert_settlement_commands.sql` (**escrito, no ejecutado**: requiere Supabase local/PostgreSQL — pendiente de PR-33).
+- Sin cambios de esquema Room (sigue v17; `17.json` ya versionado).
+- Comando ejecutado: `cd app && ./gradlew --no-daemon :app:testDebugUnitTest :app:testReleaseUnitTest :app:lintDebug :app:assembleDebug` → **BUILD SUCCESSFUL**.
+- Tests reales contados desde `app/build/test-results/testDebugUnitTest` y `testReleaseUnitTest`: **211 tests en cada variante, 0 fallos, 0 errores** (1 skipped por assumption de variante en debug). Backend: `gradle test --rerun-tasks` (Gradle 8.13 vía wrapper dist) → **BUILD SUCCESSFUL, 60 tests, 0 fallos**.
+- Nuevos tests: `SyncContractTest` (app y backend) con los vectores `pay-settlement`/`finalize-settlement`; `FinancialCommandServiceTest` con deserialización/validación de `PaySettlementRequest`/`FinalizeSettlementRequest`; `SyncHardeningTest` con encolado de `create-movement`+`associate-movement`+`pay-settlement` en `registerPayout`, `finalize-settlement` en `confirmReceipt` (vía `OperationUseCases`), backfill de payouts/finalizaciones y resolución de `operationId` local→remoto en el dispatcher.
+- Vectores `docs/migration/vectors/sync-contract.json`: 9 comandos (antes 7).
+
+### Pendiente de validación (no ejecutado)
+
+- `supabase/tests/assert_settlement_commands.sql` contra PostgreSQL/Supabase local (Docker): escrito pero no ejecutado en esta iteración.
+- Validación E2E contra backend+Supabase reales (PR-33, opcional y manual).
+- Run de CI remoto: pendiente de confirmar en GitHub Actions los runs de `android-app-ci` y `backend-ci` sobre el HEAD de `feat/pay-settlement`; no se da por verde sin URL/SHA/resultado.
+- Ratificación formal de los ADR-007 a ADR-023.

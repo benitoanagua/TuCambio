@@ -105,7 +105,7 @@ Rutas abreviadas en este documento:
 
 | ID | Área | Estado | Prioridad | PR | Falta |
 |---|---|---|---|---|---|
-| G-ARQ-01 | Arquitectura | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P0 | PR-03 | No hay fuente de verdad única ni verificación de que `ExchangeCalculator` (app) y `CurrencyAmount.kt`/SQL (servidor) produzcan lo mismo; el  |
+| G-ARQ-01 | Arquitectura | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P0 | PR-03, PR-34 | Paridad app/servidor ampliada: vectores `exchange-calculation.json` + `sync-contract.json` compartidos; comandos `pay-settlement`/`finalize-settlement` replican la regla de liquidación de la app (destino CONFIRMED, importe/moneda exactos, un pago por operación) — `settlement_commands` SQL + asserts escritos, validación SQL pendiente de Supabase local |
 | G-ARQ-02 | Arquitectura | RESUELTO Y VALIDADO (PR-01) | P1 | PR-01 | Esquemas v1–v16 versionados; `RoomSchemaMigrationTest` con `MigrationTestHelper` cubre la cadena completa y casos puntuales (incluido v15→v16); el worker reutiliza la base del contenedor |
 | G-ARQ-03 | Arquitectura | CERRADO en versión nueva | — | PR-02 | — |
 | G-ARQ-04 | Arquitectura | RESUELTO Y VALIDADO (PR-00) | P2 | PR-00 | `lintDebug`, `assembleDebug` y tests debug/release en verde en cada gate; caché Robolectric fijada a Maven Central |
@@ -163,7 +163,7 @@ Rutas abreviadas en este documento:
 | G-SYN-02 | Sincronización | RESUELTO Y VALIDADO (PR-31/ADR-020) | P2 | PR-31 | Entradas sin organización adoptadas solo para su perfil (o legado), nunca reasignadas; `SyncHardeningTest` (`entrada sin organizacion se adopta solo para su perfil`) |
 | G-SYN-03 | Sincronización | RESUELTO Y VALIDADO (PR-31/ADR-021) | P2 | PR-31 | Descarte en cascada transitivo con restauración; BLOCKED descartable; `SyncHardeningTest` (`descarte en cascada transitivo…`, `padre descartado no envia hijos…`) |
 | G-SYN-04 | Sincronización | RESUELTO Y VALIDADO (PR-31/ADR-022) | P2 | PR-31 | Payload reemplazado solo si nunca pudo llegar al servidor; ediciones post-envío rechazadas; `SyncHardeningTest` (`edicion antes del envio…`, `edicion tras sent…`, `edicion de movimiento declarado…`) |
-| G-SYN-05 | Sincronización | PARCIAL — decisión documentada (ADR-022/H5) | P3 | PR-31 | Limitaciones explícitas: sin pull, sin desasociación remota, evidencias/liquidaciones sin comando remoto, servidor sin comandos de edición |
+| G-SYN-05 | Sincronización | PARCIAL — decisión documentada (ADR-022/023/H5) | P3 | PR-31, PR-34 | Limitaciones explícitas: sin pull, sin desasociación remota, evidencias y liquidación por lote sin comando remoto, servidor sin comandos de edición. La liquidación individual ya tiene comandos remotos con paridad de reglas (ADR-023); la exigencia local de evidencia mínima no es verificable en el servidor hasta la sincronización de evidencias |
 
 ### 5.2 Detalle
 
@@ -176,7 +176,7 @@ Rutas abreviadas en este documento:
 | Flujo origen | (transversal) |
 | Estado destino | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN |
 | Evidencia origen | `docs/architecture/overview.md`, `ADR-009-offline-first.md` (un solo dominio compartido por app y backend) |
-| Evidencia destino | `docs/migration/vectors/exchange-calculation.json` (31 vectores) compartido app/backend; `ExchangeParityVectorTest` en `:app:testDebugUnitTest` y suite del backend en verde; la app Room queda como fuente de verdad offline |
+| Evidencia destino | `docs/migration/vectors/exchange-calculation.json` (31 vectores) y `sync-contract.json` compartidos app/backend; `ExchangeParityVectorTest`/`SyncContractTest` en ambos módulos en verde; la app Room queda como fuente de verdad offline. Liquidación individual con paridad de reglas (ADR-023): `command_pay_settlement`/`command_finalize_settlement` en `supabase/migrations/20261130000100_settlement_commands.sql` (destino CONFIRMED exigido al finalizar, importe/moneda exactos, un pago por operación, sin pagos sintéticos), `assert_settlement_commands.sql`, DTOs/servicio/rutas en backend y encolado en la app (`SyncPayloads`, `SettlementUseCases`, `SyncBackfill`) |
 | Comportamiento faltante | Marcar explícitamente los comandos 'solo local' en la matriz de paridad para F8 |
 | Impacto | Divergencia silenciosa de reglas financieras al introducir sincronización o un segundo cliente |
 | Prioridad | P0 — Bloquea integridad financiera futura: dos implementaciones de la misma regla sin pruebas cruzadas. |
@@ -1276,10 +1276,10 @@ Rutas abreviadas en este documento:
 | ID | G-SYN-05 |
 | Área | Sincronización |
 | Flujo origen | (transversal) |
-| Estado destino | PARCIAL — decisión documentada (ADR-022/H5) |
+| Estado destino | PARCIAL — decisión documentada (ADR-022/023/H5) |
 | Evidencia origen | Alcance de sincronización por comandos |
-| Evidencia destino | Limitaciones explícitas: sin pull, sin sincronización de desasociación, evidencias y liquidaciones sin comando remoto, servidor sin comandos de edición; las ediciones post-envío divergen (servidor = autoridad) |
-| Comportamiento faltante | Pull, desasociación remota, evidencias/liquidaciones remotas, edición remota |
+| Evidencia destino | Limitaciones explícitas: sin pull, sin sincronización de desasociación, evidencias y liquidación por lote sin comando remoto, servidor sin comandos de edición; las ediciones post-envío divergen (servidor = autoridad). Liquidación individual remota con paridad de reglas (ADR-023, PR-34); la regla local de evidencia mínima/incidencias abiertas no es verificable en el servidor hasta la sincronización de evidencias |
+| Comportamiento faltante | Pull, desasociación remota, evidencias/liquidación por lote remotas, edición remota |
 | Impacto | Divergencias locales↔remotas documentadas; no bloquea la operación offline |
 | Prioridad | P3 |
 | Dependencias | ADR-022, trabajo futuro de backend |
@@ -1429,7 +1429,7 @@ Limitaciones: el crédito 0,5 de PARCIAL es una convención; los pesos son juici
 | Cobertura sin ponderar (solo RESUELTO Y VALIDADO) | 89.5 % |
 | Cobertura de gaps de prioridad alta (P0/P1) | 97.2 % |
 
-Gaps no resueltos del corte: G-ARQ-01 y G-AUX-02 (implementados, pendientes de validación), G-IDP-03 (parcial: roles configurables), G-ARQ-05 (implementado, pendiente de validación contra backend real), G-MON-06 (decisión documentada en ADR-016), G-SYN-05 (PARCIAL: limitaciones H5 documentadas — sin pull, sin desasociación remota, evidencias/liquidaciones sin comando remoto, servidor sin comandos de edición). **Esta cifra mide cobertura de la matriz de gaps con validación simulada, no "% de migración terminada" ni paridad funcional del origen.**
+Gaps no resueltos del corte: G-ARQ-01 y G-AUX-02 (implementados, pendientes de validación), G-IDP-03 (parcial: roles configurables), G-ARQ-05 (implementado, pendiente de validación contra backend real), G-MON-06 (decisión documentada en ADR-016), G-SYN-05 (PARCIAL: limitaciones H5 documentadas — sin pull, sin desasociación remota, evidencias/liquidación por lote sin comando remoto, servidor sin comandos de edición; la liquidación individual ya es remota con paridad, ADR-023). **Esta cifra mide cobertura de la matriz de gaps con validación simulada, no "% de migración terminada" ni paridad funcional del origen.**
 
 ## 13. Revisión final
 
