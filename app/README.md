@@ -53,7 +53,7 @@ arranca vacía.
 
 Toda la operación es offline-first: ningún flujo requiere red,
 Docker ni Supabase. Los datos viven en Room (`tucambio.db`, versión
-15, migraciones registradas y probadas con `MigrationTestHelper`).
+16, migraciones registradas y probadas con `MigrationTestHelper`).
 
 La sincronización por comandos (PR-31, ADR-004) es opcional y
 fail-closed. Para habilitarla hay que compilar con:
@@ -65,12 +65,36 @@ fail-closed. Para habilitarla hay que compilar con:
   -PTUCAMBIO_API_URL=https://<backend>
 ```
 
-(o las variables de entorno equivalentes). Sin esas variables el
+(o las variables de entorno equivalentes `SUPABASE_URL`,
+`SUPABASE_ANON_KEY`, `TUCAMBIO_API_URL`). Sin esas variables el
 outbox sigue encolando comandos localmente y el dispatcher no envía
 nada. El envío además exige sesión Supabase remota y membresía
 verificada en el servidor (`my_tenant_memberships`); nunca se usa
 `service_role` ni se marcan comandos como enviados sin confirmación
 del backend.
+
+### Pantalla "Sincronización" (Más → Sincronización)
+
+Visible para ADMIN y OPERACIONES (lectura); las acciones son solo de
+ADMIN y quedan auditadas:
+
+- **Resumen**: conteos por estado (pendiente, enviado, fallido,
+  bloqueado, descartado), fecha del último intento y el motivo cuando
+  la sincronización está inactiva (sin configuración, sin sesión o
+  membresía no verificada).
+- **Lista de comandos**: tipo, recurso, estado, intentos y último
+  error. Los comandos "bloqueados" esperan a que sus dependencias
+  (moneda → par → operación/movimiento) se sincronicen; nunca se
+  envían antes que su padre.
+- **Reintentar** (una entrada fallida o bloqueada) y **Reintentar
+  fallidos**: vuelven a pendiente y desbloquean a sus hijos.
+- **Descartar**: solo entradas fallidas, exige motivo; conserva la
+  entrada y el cambio local (nunca borra datos).
+- **Sincronizar ahora**: ejecuta el dispatcher una vez; si la
+  sincronización no está configurada muestra el motivo.
+
+Sin red ni configuración la app funciona igual: la pantalla solo
+muestra el estado y el motivo de inactividad.
 
 ## Estructura
 

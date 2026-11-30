@@ -47,7 +47,9 @@
 
 ## Estado de integración (2026-11-28)
 
-Los cambios anteriores se están integrando directamente en `main`. El workflow `android-app-ci` se añadió para ejecutar `:app:testDebugUnitTest` y `:app:assembleDebug`; considerar los cambios validados solo cuando el run más reciente termine en success.\n\n## Orden recomendado
+Los cambios anteriores se están integrando directamente en `main`. El workflow `android-app-ci` se añadió para ejecutar `:app:testDebugUnitTest` y `:app:assembleDebug`; considerar los cambios validados solo cuando el run más reciente termine en success.
+
+## Orden recomendado
 PR-0.1 → PR-0.2 → PR-1.1 → PR-1.2 → PR-1.3 → PR-2.1 → PR-2.2 → PR-3.1 → PR-3.2 → PR-3.3 → PR-4.x.
 
 ## Integración y aceptación
@@ -107,20 +109,16 @@ Este addendum **sustituye el orden y alcance operativo anteriores**. La referenc
 | PR-28 — Accesibilidad y log | Resuelto y validado | `StatusChip`, headings semánticos, `LocalErrorLog` rotativo; `LocalErrorLogTest` en verde; validación TalkBack en dispositivo pendiente. |
 | PR-29 — OCR estructurado | Resuelto y validado (D12/ADR-012) | `OcrSuggestions` on-device: monto/fecha/referencia/institución como sugerencias editables en `EvidencesScreen`; nunca auto-confirma; `OcrSuggestionsTest` en verde. |
 | PR-30 — Puerto PaymentVerifier | Validado por CI | `PaymentVerifier`, `ManualVerifier` y `PaymentVerifierFactory`; fallback manual seguro, sin confirmación automática. Cinco tests. Commit `6acd140`; corrección de alcance de `ReleaseSeedTest` en `dcf5d91`; run 75 exitoso: tests debug/release, lintDebug y assembleDebug. |
-| PR-31 — Outbox y autoridad de comandos | Implementado; pendiente de validación contra backend/Supabase reales | Outbox Room v15 (`outbox_entries`), encolado en la misma transacción que el cambio local para los 7 comandos con paridad en `FinancialCommands.kt` (create-currency, create-currency-pair, create-currency-rate, create-operation, create-movement, associate-movement, transition-movement); `CommandDispatcher` + `CommandSyncWorker` (15 min, red requerida, backoff) fail-closed sin config/sesión/membresía verificada; verificador real vía RPC `my_tenant_memberships`; `CommandSyncTest` cubre idempotencia, reintento sin duplicar, rechazo de payload distinto con misma clave y bloqueo por membresía revocada. |
+| PR-31 — Outbox y autoridad de comandos | Implementado; pendiente de validación contra backend/Supabase reales | Outbox Room v16 (`outbox_entries` con `dependsOnKeys`, `resourceEntityType`/`resourceLocalId` y estados PENDING/SENT/FAILED/BLOCKED/DISCARDED), `remote_id_map` para el mapeo local→remoto (ADR-017), contrato de payloads fijado por vectores compartidos (`docs/migration/vectors/sync-contract.json`, enums traducidos explícitamente, nunca `enum.name`); `CommandDispatcher` + `CommandSyncWorker` fail-closed sin config/sesión/membresía; referencias resueltas a ids remotos en el envío; dependencias padre→hijo con bloqueo; pantalla "Sincronización" con reintento/descarte auditado y "Sincronizar ahora" (ADR-018). Tests: `CommandSyncTest`, `CommandSyncDependencyTest`, `SyncContractTest` (app y backend). |
 | PR-32 — Adaptador Supabase Auth | Resuelto y validado (código); validación remota real pendiente de proyecto Supabase | `AuthPort`, proveedor REST con sesión cifrada (Keystore), `accessToken()` para RPC/API; `AuthPortTest` en verde. La prueba contra un proyecto Supabase real requiere credenciales de prueba. |
 | PR-33 — Integración Supabase local | Opcional, no implementado como test automático | Queda como verificación manual/opcional contra Supabase local; nunca requisito de CI ni de los flujos offline. |
 
 ### Siguiente secuencia
 
-1. Todos los PRs F0–F8 están implementados o resueltos; el gate Android completo pasa sobre `main` (179 tests debug/release + lint + assembleDebug; 53 tests backend).
-2. Pendiente de validación externa: sincronización real contra backend+Supabase configurados (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TUCAMBIO_API_URL`) con fixtures de identidad/tenant; prueba TalkBack en dispositivo; ratificación formal de los ADR-007 a ADR-016.
+1. Todos los PRs F0–F8 están implementados; el gate Android completo y los tests de backend pasan sobre la rama de trabajo (cifras reales en `TEST-GATE.md`).
+2. Pendiente de validación externa: sincronización real de extremo a extremo contra backend+Supabase configurados (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TUCAMBIO_API_URL`) con fixtures de identidad/tenant (PR-33, opcional y manual — nunca requisito de CI); validación TalkBack en dispositivo; ratificación formal de los ADR-007 a ADR-018.
 3. Las políticas P no resueltas conservan el comportamiento seguro documentado en ADR-016; no se inventan.
-
-2. Con CI verde, marcar PR-30 validado y actualizar su evidencia en esta tabla y en `gap-analysis.md`.
-3. PR-31 puede avanzar con el contrato y el outbox; el dispatcher financiero permanece fail-closed hasta que `RemoteMembershipVerifier` tenga adaptador real y se sincronice la caché de membresías (D02/ADR-006). PR-32 ya tiene el adaptador Auth implementado y queda pendiente de CI/configuración; PR-29 sigue bloqueado por D12.
-4. D02 (contexto de organización) quedó implementado de forma fail-closed (ADR-006): identidad remota vía AuthPort, caché Room v13 y `requireSharedContext` deny-all. Para habilitar el dispatcher falta el verificador remoto real, la sincronización de membresías y la decisión residual de contraparte para PR-19/PR-20.
-5. No hay otro entregable de código F8 independiente de esas decisiones en el alcance actual. Mantener la app offline-first y no crear una sincronización implícita.
+4. Mantener la app offline-first y no crear una sincronización implícita: el despacho financiero permanece fail-closed hasta que haya configuración, sesión remota y membresía verificada.
 
 Las pruebas aún no ejecutadas no se describen como aprobadas. Las políticas P01–P22 no se deben inferir ni codificar sin decisión; los cambios provisionales requieren ADR y ratificación pendiente.
 

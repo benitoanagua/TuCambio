@@ -70,3 +70,13 @@ La serialización será canónica y versionada. Los importes se transportarán c
 - Pruebas de duplicado idempotente, clave con payload distinto, error de red, conflicto de versión, orden por agregado y no-confirmación antes del ACK.
 - Prueba de round-trip contra backend para al menos un comando soportado, solo cuando exista actor y tenant de prueba válidos.
 - Ninguna sincronización financiera activa en builds hasta resolver D02 y habilitar explícitamente el dispatcher.
+
+## Actualización 2026-11-30 — implementación PR-31 (v2)
+
+La implementación materializó esta decisión con dos precisiones registradas en ADRs propios:
+
+- **ADR-017** concreta el mapeo de ids local→remoto (`remote_id_map`, Room v16) y el orden por dependencia (`dependsOnKeys`, estados BLOCKED/DISCARDED): los `resourceId` devueltos por `FinancialCommandResponse` se persisten en la misma transacción que marca SENT; las referencias del payload y del endpoint se resuelven a ids remotos en el momento del envío; un padre FAILED deja a sus hijos BLOCKED hasta su reintento.
+- **ADR-018** añade la pantalla "Sincronización" (lectura ADMIN/OPERACIONES; reintento, reintento masivo, descarte con motivo y "Sincronizar ahora" solo ADMIN, todo auditado) y la persistencia del último `DispatchReport` en DataStore.
+- El contrato de payloads quedó fijado por vectores compartidos (`docs/migration/vectors/sync-contract.json`) verificados en app (`SyncContractTest`) y backend (`SyncContractTest`): enums traducidos explícitamente (`ORIGIN`/`DESTINATION`, `IN_VERIFICATION`/`CONFIRMED`/`NOT_CONFIRMED`), nunca `enum.name`; `DECLARADO` no genera comando de transición.
+- La máquina de estados real es PENDING/SENT/FAILED/BLOCKED/DISCARDED (más simple que la lista conceptual PENDING/IN_FLIGHT/ACKNOWLEDGED/REJECTED/CONFLICT: SENT equivale a ACKNOWLEDGED terminal para el comando, FAILED a REJECTED permanente y BLOCKED cubre la espera por dependencia; los conflictos de versión siguen siendo responsabilidad del backend, que responde 4xx → FAILED).
+- Sigue pendiente la validación de extremo a extremo contra backend+Supabase reales (PR-33, opcional y manual): los tests usan sender/gateway simulados con contrato verificado por vectores.

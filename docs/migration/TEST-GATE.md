@@ -93,3 +93,18 @@ Se añadió AuthPort, vínculo de identidad remota en DataStore, proveedor Supab
 - Sincronización real de comandos contra un backend + Supabase configurados (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TUCAMBIO_API_URL`): requiere credenciales y fixtures de identidad/tenant; PR-33 queda como verificación opcional manual, nunca requisito de CI.
 - Validación TalkBack en dispositivo físico.
 - Ratificación formal de los ADR-007 a ADR-016 (estado provisional).
+
+## Reejecución — contrato de sincronización, ids remotos y UI (rama `feat/sync-contract-ids`, 2026-11-30)
+
+- Esquemas Room **v1–v16** versionados; `RoomSchemaMigrationTest` valida la cadena completa hasta v16 con `MigrationTestHelper` y el caso puntual v15→v16 (`remote_id_map`, columnas `dependsOnKeys`/`resourceEntityType`/`resourceLocalId`).
+- Migración nueva: `MIGRATION_15_16` registrada en `AppContainer`. Sin `fallbackToDestructiveMigration`.
+- Comando ejecutado: `cd app && ./gradlew --no-daemon :app:testDebugUnitTest :app:testReleaseUnitTest :app:lintDebug :app:assembleDebug` → **BUILD SUCCESSFUL**.
+- Tests reales contados desde `app/build/test-results/testDebugUnitTest` y `testReleaseUnitTest`: **195 tests en cada variante, 0 fallos** (1 skipped por assumption de variante en `ReleaseSeedTest`). Backend: `gradle test` → **BUILD SUCCESSFUL, 59 tests, 0 fallos** (Gradle 8.13 vía wrapper dist; aviso de versión deprecada, no bloqueante).
+- Nuevos tests: `SyncContractTest` (app: payloads generados == vectores `docs/migration/vectors/sync-contract.json`; backend: deserialización en los Request DTO + enums permitidos leídos del SQL por regex + casos inválidos rechazados), `CommandSyncDependencyTest` (7 casos: mapeo tras éxito/replayed, referencias con ids remotos, BLOCKED por dependencia, padre FAILED→hijos BLOCKED, desbloqueo tras reintento, orden por dependencia, aislamiento por organización, sin red no cambia nada), `SyncUseCaseTest` (6 casos: permisos SOCIO/OPERACIONES, motivo de descarte, auditoría, reintento que resetea y desbloquea, "sincronizar ahora" con/sin configuración) y el caso de migración v15→v16.
+- Backend/supabase sin cambios de migraciones SQL en esta iteración.
+
+### Pendiente de validación (no ejecutado)
+
+- Validación de extremo a extremo de la sincronización contra backend+Supabase reales (PR-33, opcional y manual): requiere `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TUCAMBIO_API_URL` y fixtures de identidad/tenant. Los tests usan sender/gateway simulados con el contrato verificado por vectores; no se simuló una ejecución real.
+- Run de CI remoto sobre el HEAD de la rama: pendiente de push/confirmación (ver evidencia de CI más abajo).
+- Ratificación formal de los ADR-007 a ADR-018.

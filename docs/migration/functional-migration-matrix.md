@@ -1,6 +1,6 @@
 # Matriz de migración funcional — Tu-Pago-App → TuCambio
 
-Estado tras la ejecución del plan de migración en `main` (PR-00 a PR-33; D11 resuelta por ADR-004; decisiones D02–D12 resueltas por ADR-007 a ADR-016, pendientes solo de ratificación formal).
+Estado tras la ejecución del plan de migración en la rama `feat/sync-contract-ids` (PR-00 a PR-33; flujo 1 corregido: PIN local + AuthPort dual; D11 resuelta por ADR-004; decisiones D02–D12 resueltas por ADR-006 a ADR-016 y sincronización afinada por ADR-017/ADR-018, todas pendientes solo de ratificación formal).
 
 La app Android nueva vive en `app/` (proyecto Gradle independiente,
 paquete `com.tucambio.app`, offline-first con Room). El backend Ktor
@@ -34,7 +34,7 @@ existente en `backend/` no fue modificado.
 | 14 | Reportes e historial | `ReportExport` CSV con totales + `ReportsScreen` | Completo | 6 pestañas (operaciones, movimientos, pagos, incidencias, cierres, arqueo), búsqueda, filtros moneda/rango, totales por entidad, panel por rol en Home (PR-24). PDF no incluido. |
 | 15 | Notificaciones | Bandeja Room + notificaciones del sistema | Completo | Canal `tucambio-operaciones`, permiso runtime, `PendingIntent` al deep link de la operación; recordatorio WorkManager ≥24 h (PR-25). Push/FCM fuera del alcance offline. |
 | 16 | Widgets | `QuoteWidgetProvider` + `QuoteWidgetWorker` | Completo | Widget de cotización (RemoteViews) actualizado cada 30 min y al instalarse, leyendo tasas vigentes desde Room (PR-27). |
-| 17 | Sincronización Firebase/Supabase | Outbox de comandos + dispatcher fail-closed | Parcial | Outbox durable Room v15 con los 7 comandos de paridad backend; `CommandSyncWorker` envía solo con configuración, sesión remota y membresía verificada (`requireSharedContext` + RPC `my_tenant_memberships`); servidor autoritativo, sin last-write-wins (PR-31, ADR-004). Validación contra backend/Supabase reales pendiente de credenciales de prueba. |
+| 17 | Sincronización Firebase/Supabase | Outbox de comandos + dispatcher fail-closed + pantalla de estado | Parcial | Outbox durable Room v16 con los 7 comandos de paridad backend, contrato fijado por vectores (`sync-contract.json`, enums explícitos), `remote_id_map` local→remoto, dependencias padre→hijo con estados BLOCKED/DISCARDED (ADR-017); `CommandSyncWorker` envía solo con configuración, sesión remota y membresía verificada (`requireSharedContext` + RPC `my_tenant_memberships`); pantalla "Sincronización" con reintento/descarte auditado y "Sincronizar ahora" (ADR-018); servidor autoritativo, sin last-write-wins (PR-31, ADR-004). Validación contra backend/Supabase reales pendiente de credenciales de prueba. |
 | 18 | Deep link a operación | `tucambio://operation/{id}` | Completo | Ruta Navigation Compose, `singleTask`/`onNewIntent`, `DeepLinks.operationId` cubierto por `DeepLinkTest` (PR-25). |
 
 ## Reglas de negocio preservadas
@@ -65,11 +65,11 @@ La tabla de inventario anterior conserva la clasificación funcional del anális
 - **Liquidación por lote (flujo 10 / PR-08):** el lote registra un único `BatchPayment` externo, exige total igual a la suma de ítems y distribuye el pago por operación con claves idempotentes derivadas. Los reintentos son idempotentes y se manejan errores parciales. No se crean pagos sintéticos.
 - **Liquidación individual (flujo 9 / PR-07):** la confirmación exige movimiento de destino confirmado y asociado a la operación, con importe y moneda coincidentes; el registro del pago exige institución y referencia. La política de evidencia mínima y diferencias permanece pendiente de D07.
 - **Paridad de cálculo (PR-03):** existen 31 vectores JSON compartidos entre app y backend. No confundir existencia de vectores con validación del último commit.
-- **Room (PR-01):** esquemas v1–v13 versionados; `RoomSchemaMigrationTest` valida la cadena de migraciones hasta v13 con `MigrationTestHelper`; el worker reutiliza la instancia de base del contenedor.
+- **Room (PR-01):** esquemas v1–v16 versionados; `RoomSchemaMigrationTest` valida la cadena de migraciones hasta v16 con `MigrationTestHelper`; el worker reutiliza la instancia de base del contenedor.
 - **Seed release (PR-02):** `AppContainer.seed()` solo carga datos demo cuando `BuildConfig.DEBUG` es true. `ReleaseSeedTest` debe ejecutarse únicamente en la variante release; el run 74 reveló que el test también se ejecutaba en debug. Se añadió una assumption para limitar esa comprobación a release.
 - **PaymentVerifier (PR-30):** puerto, `ManualVerifier` y `PaymentVerifierFactory` con fallback manual seguro; validado por CI (run 75) y `PaymentVerifierTest`.
 - **CI:** el workflow `android-app-ci` ejecuta tests debug/release, lintDebug y assembleDebug; el run 75 sobre `dcf5d911684aedd8575f1fb5dd9c482e06328fe8` terminó en success. La ejecución local más reciente del gate completo (2026-11-30): 179 tests en `testDebugUnitTest` y `testReleaseUnitTest`, `lintDebug` y `assembleDebug` en verde; 53 tests backend en verde.
-- **Decisiones:** D11 resuelta por ADR-004 (outbox + comandos). D02–D12 resueltas provisionalmente por ADR-006 a ADR-016 con implementación y tests; PR-16 (terceros), PR-19/20 (saldos y conciliación por contraparte), PR-29 (OCR estructurado) y PR-31 (outbox + dispatcher fail-closed) implementados. PR-32 (Auth) implementado; PR-33 queda como verificación opcional no automática.
+- **Decisiones:** D11 resuelta por ADR-004 (outbox + comandos). D02–D12 resueltas provisionalmente por ADR-006 a ADR-016 con implementación y tests; PR-16 (terceros), PR-19/20 (saldos y conciliación por contraparte), PR-29 (OCR estructurado) y PR-31 (outbox + dispatcher fail-closed) implementados. PR-32 (Auth) implementado; PR-33 queda como verificación opcional no automática. ADR-017 (mapeo de ids y dependencias del outbox) y ADR-018 (pantalla de sincronización) registran la implementación de PR-31 v2.
 
 Esta nota actualiza la fotografía de implementación; no modifica reglas de negocio ni convierte decisiones pendientes en decisiones adoptadas.
 
@@ -80,6 +80,6 @@ D11 deja de estar pendiente: se adopta la opción B mediante [ADR-004](./ADR-004
 
 ## Actualización 2026-11-30 — decisiones D02–D12 y sincronización
 
-- Room v15 añade `counterparties`, `organization_settings` y `outbox_entries` (migraciones 13→14 y 14→15 registradas y cubiertas por `RoomSchemaMigrationTest`).
-- PR-16: cuentas de terceros con autorización por operación (ADR-009). PR-19/20: catálogo de contrapartes y saldos informativos derivados (ADR-007). PR-29: OCR estructurado como sugerencias editables (ADR-012). PR-31: outbox + dispatcher fail-closed (ADR-004).
+- Room v16 añade `counterparties`, `organization_settings`, `outbox_entries` (con `dependsOnKeys`, `resourceEntityType`/`resourceLocalId`) y `remote_id_map` (migraciones 13→14, 14→15 y 15→16 registradas y cubiertas por `RoomSchemaMigrationTest`, incluido el caso puntual v15→v16).
+- PR-16: cuentas de terceros con autorización por operación (ADR-009). PR-19/20: catálogo de contrapartes y saldos informativos derivados (ADR-007). PR-29: OCR estructurado como sugerencias editables (ADR-012). PR-31: outbox + dispatcher fail-closed (ADR-004) con contrato de payloads verificado por vectores compartidos `docs/migration/vectors/sync-contract.json` en app (`SyncContractTest`) y backend (`SyncContractTest`), mapeo local→remoto y dependencias (ADR-017), y pantalla "Sincronización" con acciones auditadas (ADR-018).
 - Los estados "Completo" se refieren a la existencia y cobertura de tests del flujo en el gate local; la sincronización remota real sigue pendiente de validación con credenciales de prueba (PR-31/PR-33).

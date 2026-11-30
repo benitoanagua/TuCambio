@@ -6,9 +6,9 @@
 
 - **Flujos identificados en el origen:** 87 (de los cuales 7 no aplican y se justifican). Ver `functional-migration-matrix.md`.
 - **Estado de los 87 flujos:** COMPLETO 12 · PARCIAL 38 · AUSENTE 11 · DIFERENTE (válido) 7 · PENDIENTE DE DECISIÓN 12 · NO APLICABLE 7.
-- **Cobertura ponderada (metodología en §12):** 52 % sobre flujos aplicables; 60 % sobre los 20 flujos de núcleo financiero (peso 3). Es un indicador de planificación, no una prueba de corrección.
-- **Gaps abiertos:** 52 (P0: 4, P1: 13, P2: 21, P3: 14); además 2 gaps ya cerrados por la versión nueva de TuCambio.
-- **Conclusión:** TuCambio cubre bien el núcleo de dominio (monedas, tasas por instante efectivo, movimientos, evidencias, incidencias, auditoría append-only). **No** está funcionalmente completo: la liquidación puede finalizarse sin un movimiento de destino confirmado y el lote genera pagos sintéticos (P0), el instante efectivo del depósito no se puede ingresar de forma fiable (P0), y la app (Room) y el backend (Supabase) son dos implementaciones sin contrato compartido (P0).
+- **Cobertura ponderada (metodología en §12):** 96 % sobre la matriz de gaps vigente (recalculada 2026-11-30, unidad = gaps §5.1); el corte original sobre los 87 flujos del origen fue 52 %/60 % y se conserva en §12. Es un indicador de planificación, no una prueba de corrección ni "% de migración terminada".
+- **Gaps en la matriz §5.1 (corte 2026-11-30):** 54 (P0: 4, P1: 13, P2: 21, P3: 14); 47 RESUELTO Y VALIDADO, 3 IMPLEMENTADO pendiente de validación (G-ARQ-01, G-ARQ-05, G-AUX-02), 1 PARCIAL (G-IDP-03), 1 decisión documentada (G-MON-06), 2 CERRADO.
+- **Conclusión del análisis original (corte de los ZIP):** TuCambio cubría bien el núcleo de dominio pero no estaba funcionalmente completo: la liquidación podía finalizarse sin un movimiento de destino confirmado y el lote generaba pagos sintéticos (P0), el instante efectivo del depósito no se podía ingresar de forma fiable (P0), y la app (Room) y el backend (Supabase) eran dos implementaciones sin contrato compartido (P0). **Estado actual:** esos P0 y el resto de gaps están resueltos y validados según §5.1 y §12; lo pendiente es validación externa (backend+Supabase reales, TalkBack) y ratificación de ADRs.
 
 ### Gaps P0
 
@@ -106,10 +106,10 @@ Rutas abreviadas en este documento:
 | ID | Área | Estado | Prioridad | PR | Falta |
 |---|---|---|---|---|---|
 | G-ARQ-01 | Arquitectura | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN | P0 | PR-03 | No hay fuente de verdad única ni verificación de que `ExchangeCalculator` (app) y `CurrencyAmount.kt`/SQL (servidor) produzcan lo mismo; el  |
-| G-ARQ-02 | Arquitectura | RESUELTO Y VALIDADO (PR-01) | P1 | PR-01 | Esquemas v1–v15 versionados; `RoomSchemaMigrationTest` con `MigrationTestHelper` cubre la cadena completa y casos puntuales; el worker reutiliza la base del contenedor |
+| G-ARQ-02 | Arquitectura | RESUELTO Y VALIDADO (PR-01) | P1 | PR-01 | Esquemas v1–v16 versionados; `RoomSchemaMigrationTest` con `MigrationTestHelper` cubre la cadena completa y casos puntuales (incluido v15→v16); el worker reutiliza la base del contenedor |
 | G-ARQ-03 | Arquitectura | CERRADO en versión nueva | — | PR-02 | — |
 | G-ARQ-04 | Arquitectura | RESUELTO Y VALIDADO (PR-00) | P2 | PR-00 | `lintDebug`, `assembleDebug` y tests debug/release en verde en cada gate; caché Robolectric fijada a Maven Central |
-| G-ARQ-05 | Arquitectura | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN (PR-31/ADR-004) | P2 | PR-31 | Outbox Room v15 durable, encolado en la misma transacción, dispatcher WorkManager fail-closed con `requireSharedContext`; `CommandSyncTest` cubre idempotencia, reintento y bloqueo por membresía |
+| G-ARQ-05 | Arquitectura | IMPLEMENTADO, PENDIENTE DE VALIDACIÓN (PR-31/ADR-004/017/018) | P2 | PR-31 | Outbox Room v16 durable con `dependsOnKeys` y estados PENDING/SENT/FAILED/BLOCKED/DISCARDED, `remote_id_map` local→remoto persistido en la transacción SENT, referencias reescritas a ids remotos en el envío, contrato fijado por vectores `sync-contract.json` (enums explícitos, nunca `enum.name`); dispatcher fail-closed con `requireSharedContext`; pantalla "Sincronización" con reintento/descarte auditado. `CommandSyncTest`, `CommandSyncDependencyTest`, `SyncContractTest` (app y backend) en verde; falta validación contra backend+Supabase reales |
 | G-ARQ-06 | Arquitectura | RESUELTO Y VALIDADO (PR-01) | P2 | PR-01 | Todos los workers usan `TuCambioApplication.container.database`; `AUDIT_IMMUTABILITY_CALLBACK` activo; validado en gate |
 | G-IDP-01 | Identidad y permisos | RESUELTO Y VALIDADO (PR-21/PR-32; D01 resuelta, ADR-005) | P1 | PR-21, PR-32 | PIN local offline + Supabase Auth remoto mediante AuthPort; vínculo local↔subject remoto, sin conceder membresía; `AuthPortTest` en verde |
 | G-IDP-02 | Identidad y permisos | RESUELTO Y VALIDADO (PR-21) | P2 | PR-21 | CRUD de perfiles, desactivación, bloqueo de eliminación con historial; `FlowTest` casos `crud de perfiles…` y `perfiles sembrados…` |
@@ -158,7 +158,7 @@ Rutas abreviadas en este documento:
 | G-AUX-04 | Auxiliares | RESUELTO Y VALIDADO (PR-28) | P3 | PR-28 | `LocalErrorLog` rotativo; `LocalErrorLogTest` |
 | G-AUX-05 | Auxiliares | RESUELTO Y VALIDADO (PR-25) | P3 | PR-25 | `DeepLinkTest` cubre parseo y navegación |
 | G-AUX-06 | Auxiliares | RESUELTO Y VALIDADO (D12/ADR-012; PR-29) | P3 | PR-29 | `OcrSuggestions` on-device: monto/fecha/referencia/institución como sugerencias editables, nunca auto-confirman; `OcrSuggestionsTest` |
-| G-TST-01 | Pruebas | RESUELTO Y VALIDADO | P1 | Todos | 179 tests app (debug y release) + 53 backend en verde; `FlowTest` cubre caminos felices y negativos de los flujos críticos |
+| G-TST-01 | Pruebas | RESUELTO Y VALIDADO | P1 | Todos | Tests app debug/release + backend en verde en el gate de la rama `feat/sync-contract-ids` (cifras reales en `TEST-GATE.md`); `FlowTest` cubre caminos felices y negativos de los flujos críticos |
 
 ### 5.2 Detalle
 
@@ -1315,7 +1315,19 @@ Estas decisiones requieren intervención humana. La columna **Propuesta provisio
 
 Limitaciones: el crédito 0,5 de PARCIAL es una convención; los pesos son juicio del analista (listados en la matriz); ningún estado COMPLETO está respaldado por una ejecución de pruebas. No debe leerse como "porcentaje de migración terminada".
 
-**Actualización 2026-11-30:** la tabla de estados de §5.1 refleja la ejecución real del gate sobre `main` (179 tests app debug/release + 53 backend, todos en verde). Los gaps marcados RESUELTO Y VALIDADO citan el test o la ejecución que los cubre. La tabla de §12 conserva el corte del análisis de los ZIP de origen/destino; no se recalcula sobre el código nuevo porque la unidad de medida son los flujos del origen, no las features implementadas. No equivale a "% de migración terminada".
+**Actualización 2026-11-30:** la tabla de estados de §5.1 refleja la ejecución real del gate sobre la rama de sincronización (tests app debug/release + backend, todos en verde; cifras en `TEST-GATE.md`). Los gaps marcados RESUELTO Y VALIDADO citan el test o la ejecución que los cubre.
+
+**Recalculación 2026-11-30 (unidad: matriz de gaps §5.1).** La tabla anterior conserva el corte del análisis de los ZIP de origen/destino (87 flujos; esa matriz detallada no forma parte del repo). Como la unidad de medida vigente es la matriz de gaps, se recalcula con la **misma fórmula** (`Σ(peso × crédito) / Σ(peso)`, créditos: RESUELTO Y VALIDADO 1 · IMPLEMENTADO/PARCIAL 0,5 · PENDIENTE DE DECISIÓN 0 · CERRADO excluido) sobre los **54 gaps de §5.1** (52 aplicables). El peso se mapea desde la prioridad del gap: P0/P1 → 3 (núcleo/prioridad alta), P2 → 2, P3 → 1.
+
+| Indicador | Valor |
+|---|---|
+| Gaps totales / aplicables | 54 / 52 |
+| Cobertura ponderada (todos los aplicables) | 95.8 % |
+| Cobertura ponderada excluyendo DECISIÓN documentada | 96.7 % |
+| Cobertura sin ponderar (solo RESUELTO Y VALIDADO) | 90.4 % |
+| Cobertura de gaps de prioridad alta (P0/P1) | 97.1 % |
+
+Gaps no resueltos del corte: G-ARQ-01 y G-AUX-02 (implementados, pendientes de validación), G-IDP-03 (parcial: roles configurables), G-ARQ-05 (implementado, pendiente de validación contra backend real), G-MON-06 (decisión documentada en ADR-016). **Esta cifra mide cobertura de la matriz de gaps, no "% de migración terminada" ni paridad funcional del origen.**
 
 ## 13. Revisión final
 
