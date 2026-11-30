@@ -14,6 +14,21 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 
 /**
+ * Identificadores de los datos de demostración que crea [DatabaseSeeder]
+ * (solo debug). El backfill de sincronización (ADR-019) los excluye para
+ * no subir datos demo; un padre demo solo se encola si un registro real
+ * (no demo) depende de él.
+ */
+object SeedMarkers {
+    val CURRENCY_CODES = setOf("USD", "EUR", "BOB", "ARS", "JPY")
+    val PAIR_IDS = setOf("pair-usd-bob", "pair-eur-usd", "pair-ars-bob", "pair-usd-jpy")
+    const val RATE_PUBLISHED_BY = "seed"
+    const val OPERATION_ID_PREFIX = "op-seed-"
+    const val MOVEMENT_ID_PREFIX = "mov-seed-"
+    const val MOVEMENT_KEY_PREFIX = "seed-mov-"
+}
+
+/**
  * Seed determinista e idempotente: solo se ejecuta si el catálogo está
  * vacío o `seedCompleted` es false. No duplica datos en reinicios.
  */

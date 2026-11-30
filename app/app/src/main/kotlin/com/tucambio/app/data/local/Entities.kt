@@ -430,6 +430,10 @@ data class OutboxEntryEntity(
     val resourceEntityType: String?,
     /** Id local del recurso materializado por el comando. */
     val resourceLocalId: String?,
+    /** Perfil local que originó el comando (ADR-020); null en entradas legadas. */
+    val actorProfileId: String?,
+    /** idempotencyKey del padre que la descartó en cascada (ADR-021). */
+    val discardedByCascadeOf: String?,
 )
 
 /**

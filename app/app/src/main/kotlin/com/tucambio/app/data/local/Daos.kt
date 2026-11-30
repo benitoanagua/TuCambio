@@ -289,6 +289,21 @@ interface OutboxDao {
     suspend fun insert(entity: OutboxEntryEntity)
     @Query("UPDATE outbox_entries SET status = :status, attempts = :attempts, lastError = :lastError, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updateState(id: String, status: String, attempts: Int, lastError: String?, updatedAt: Long)
+    /** ADR-020: adopta entradas sin organización del perfil verificado o legadas sin actor. Devuelve el conteo. */
+    @Query(
+        "UPDATE outbox_entries SET organizationId = :orgId, updatedAt = :updatedAt " +
+            "WHERE organizationId IS NULL AND (actorProfileId = :actorProfileId OR actorProfileId IS NULL)"
+    )
+    suspend fun adoptUnassigned(orgId: String, actorProfileId: String, updatedAt: Long): Int
+    /** ADR-022: reemplaza el payload conservando la clave de idempotencia. */
+    @Query("UPDATE outbox_entries SET payloadJson = :payloadJson, status = :status, lastError = NULL, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updatePayload(id: String, payloadJson: String, status: String, updatedAt: Long)
+    /** ADR-021: descarte en cascada con referencia al padre que la originó. */
+    @Query("UPDATE outbox_entries SET status = 'DISCARDED', lastError = :lastError, discardedByCascadeOf = :cascadeOfKey, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun markCascadeDiscarded(id: String, lastError: String, cascadeOfKey: String, updatedAt: Long)
+    /** ADR-021: restaura una entrada descartada (manual o en cascada). */
+    @Query("UPDATE outbox_entries SET status = 'PENDING', attempts = 0, lastError = NULL, discardedByCascadeOf = NULL, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun restoreDiscarded(id: String, updatedAt: Long)
 }
 
 // ── Mapa de ids locales → remotos (ADR-017) ──────────────────────────

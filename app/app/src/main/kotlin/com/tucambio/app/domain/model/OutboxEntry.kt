@@ -28,6 +28,10 @@ data class OutboxEntry(
     val dependsOnKeys: List<String> = emptyList(),
     val resourceEntityType: String? = null,
     val resourceLocalId: String? = null,
+    /** Perfil local que originó el comando (ADR-020); null en entradas legadas. */
+    val actorProfileId: String? = null,
+    /** idempotencyKey del padre que la descartó en cascada (ADR-021); null si fue manual. */
+    val discardedByCascadeOf: String? = null,
 )
 
 enum class OutboxStatus(val label: String) {

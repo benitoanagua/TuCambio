@@ -287,6 +287,19 @@ val MIGRATION_15_16 = object : Migration(15, 16) {
     }
 }
 
+/**
+ * Endurecimiento de sincronización (ADR-019 a ADR-022): perfil originador
+ * para la adopción de entradas sin organización y traza del padre que
+ * descartó una entrada en cascada. `status` sigue siendo TEXT, sin columna
+ * nueva para los estados.
+ */
+val MIGRATION_16_17 = object : Migration(16, 17) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE outbox_entries ADD COLUMN actorProfileId TEXT")
+        db.execSQL("ALTER TABLE outbox_entries ADD COLUMN discardedByCascadeOf TEXT")
+    }
+}
+
 @Database(
     entities = [
         CurrencyEntity::class,
@@ -314,7 +327,7 @@ val MIGRATION_15_16 = object : Migration(15, 16) {
         OutboxEntryEntity::class,
         RemoteIdMapEntity::class,
     ],
-    version = 16,
+    version = 17,
     exportSchema = true,
 )
 

@@ -257,8 +257,30 @@ interface OutboxRepository {
     suspend fun markBlocked(id: String, lastError: String?)
     /** Descarte manual auditado: conserva la entrada y el cambio local. */
     suspend fun markDiscarded(id: String, reason: String)
+    /** ADR-021: descarte en cascada con la clave del padre que la originó. */
+    suspend fun markDiscardedCascade(id: String, reason: String, cascadeOfKey: String)
+    /** ADR-021: restaura una entrada DISCARDED a PENDING con attempts=0. */
+    suspend fun restoreDiscarded(id: String)
+    /** ADR-020: adopta entradas sin organización del perfil verificado (o legadas sin actor). Devuelve el conteo. */
+    suspend fun adoptUnassigned(actorProfileId: String, organizationId: String): Int
+    /**
+     * ADR-022: reemplaza el payload solo si la entrada nunca llegó al
+     * servidor (PENDING/BLOCKED/FAILED con attempts == 0; FAILED vuelve a
+     * PENDING). La clave de idempotencia no cambia.
+     */
+    suspend fun editPayloadIfUnsent(idempotencyKey: String, newPayloadJson: String): PayloadEditResult
     /** Reintento manual: vuelve a PENDING con attempts=0. */
     suspend fun retry(id: String)
     /** Devuelve a PENDING los hijos BLOCKED que dependen de la clave dada. */
     suspend fun unblockDependents(idempotencyKey: String)
+}
+
+/** Resultado de intentar reemplazar el payload de una entrada del outbox (ADR-022). */
+enum class PayloadEditResult {
+    /** Payload reemplazado (o FAILED devuelto a PENDING). */
+    REPLACED,
+    /** No existe entrada con esa clave: la edición local procede sin tocar el outbox. */
+    NOT_FOUND,
+    /** SENT o attempts > 0: el servidor pudo haber recibido el comando. */
+    LOCKED,
 }

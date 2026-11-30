@@ -263,6 +263,32 @@ class OutboxRepositoryImpl(
         dao.updateState(id, OutboxStatus.DISCARDED.name,
             Int.MAX_VALUE, reason.take(500), System.currentTimeMillis())
 
+    override suspend fun markDiscardedCascade(id: String, reason: String, cascadeOfKey: String) =
+        dao.markCascadeDiscarded(id, reason.take(500), cascadeOfKey, System.currentTimeMillis())
+
+    override suspend fun restoreDiscarded(id: String) =
+        dao.restoreDiscarded(id, System.currentTimeMillis())
+
+    override suspend fun adoptUnassigned(actorProfileId: String, organizationId: String): Int =
+        dao.adoptUnassigned(organizationId, actorProfileId, System.currentTimeMillis())
+
+    override suspend fun editPayloadIfUnsent(idempotencyKey: String, newPayloadJson: String): PayloadEditResult {
+        val entry = dao.byIdempotencyKey(idempotencyKey) ?: return PayloadEditResult.NOT_FOUND
+        // DISCARDED nunca se enviará: equivale a "sin entrada" para la
+        // edición local (el cambio queda solo local, como antes del envío).
+        if (entry.status == OutboxStatus.DISCARDED.name) return PayloadEditResult.NOT_FOUND
+        val editable = entry.status in setOf(
+            OutboxStatus.PENDING.name, OutboxStatus.BLOCKED.name, OutboxStatus.FAILED.name,
+        ) && entry.attempts == 0
+        if (!editable) return PayloadEditResult.LOCKED
+        dao.updatePayload(
+            entry.id, newPayloadJson,
+            if (entry.status == OutboxStatus.FAILED.name) OutboxStatus.PENDING.name else entry.status,
+            System.currentTimeMillis(),
+        )
+        return PayloadEditResult.REPLACED
+    }
+
     override suspend fun retry(id: String) =
         dao.updateState(id, OutboxStatus.PENDING.name, 0, null, System.currentTimeMillis())
 

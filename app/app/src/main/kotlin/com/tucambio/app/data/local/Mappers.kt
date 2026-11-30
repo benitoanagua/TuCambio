@@ -454,6 +454,8 @@ fun OutboxEntryEntity.toDomain() = OutboxEntry(
     dependsOnKeys = decodeDependsOnKeys(dependsOnKeys),
     resourceEntityType = resourceEntityType,
     resourceLocalId = resourceLocalId,
+    actorProfileId = actorProfileId,
+    discardedByCascadeOf = discardedByCascadeOf,
 )
 fun OutboxEntry.toEntity() = OutboxEntryEntity(
     id, commandType, endpoint, payloadJson, idempotencyKey, organizationId,
@@ -461,6 +463,8 @@ fun OutboxEntry.toEntity() = OutboxEntryEntity(
     dependsOnKeys = encodeDependsOnKeys(dependsOnKeys),
     resourceEntityType = resourceEntityType,
     resourceLocalId = resourceLocalId,
+    actorProfileId = actorProfileId,
+    discardedByCascadeOf = discardedByCascadeOf,
 )
 
 // ── Mapa de ids remotos (ADR-017) ────────────────────────────────────
