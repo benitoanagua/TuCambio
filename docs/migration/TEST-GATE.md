@@ -184,3 +184,16 @@ Se añadió AuthPort, vínculo de identidad remota en DataStore, proveedor Supab
 - Validación E2E contra backend+Supabase reales (PR-33, opcional y manual).
 - Run de CI remoto: pendiente de confirmar en GitHub Actions los runs de `android-app-ci` y `backend-ci` sobre el HEAD de `feat/sync-missing-commands`; no se da por verde sin URL/SHA/resultado.
 - Ratificación formal de los ADR-007 a ADR-027.
+
+## Reejecución — validación SQL real PR-33/C6 (rama `feat/pr33-integration`)
+
+- Nuevo runner `supabase/tests/run_asserts.sh`: crea una base PostgreSQL desechable, aplica `bootstrap.sql` + las 26 migraciones en orden y ejecuta **todos** los `assert_*.sql`. Uso local: `ASSERT_PG_CONTAINER=<contenedor> supabase/tests/run_asserts.sh` o `DATABASE_URL=... supabase/tests/run_asserts.sh`. Manual, no requisito de los flujos offline.
+- `backend-ci.yml` ahora invoca el runner (la lista hardcodeada anterior dejaba fuera los asserts de liquidación, lote, catálogo, comandos faltantes y ciclo completo).
+- Resultado real: **16 asserts OK, 0 fallidos** contra PostgreSQL 17 en contenedor Docker (`tucambio-pg-test`), incluida la nueva `assert_full_business_cycle.sql` (ciclo completo crear → editar borrador → mover → verificar → liquidar → finalizar con replays idempotentes, eventos de dominio verificados).
+- El runner destapó 4 asserts escritos pero nunca ejecutados; corregidos en esta rama:
+  - `assert_settlement_commands.sql` / `assert_settlement_batch.sql`: cláusulas `exception when`/`when` duplicadas; los asserts verifican como rol postgres (los comandos son `security definer`) y reservan `set local role tucambio_backend` solo para las comprobaciones de denegación de DML.
+  - `assert_tenant_catalog_read.sql`: el fixture del rol B necesitaba la capability `financial.read` y la moneda EUR del tenant B.
+  - `assert_missing_sync_commands.sql`: lista de capabilities ajustada a las existentes.
+- Migración correctiva `20261203000100_operation_draft_amount_mutability.sql`: el trigger `protect_financial_operation_facts` declaraba `requested_amount` inmutable siempre; ahora solo es inmutable fuera del estado borrador (misma guarda que `command_update_financial_operation_draft`). Sin ella el comando C5 fallaba en Postgres real.
+- `bootstrap.sql` ahora es tolerante a roles ya existentes (necesario al reejecutar sobre el mismo cluster).
+- Pendiente: sync E2E real contra backend+Supabase con fixtures de identidad/tenant (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TUCAMBIO_API_URL`); CI remoto sin confirmar; ratificación formal de ADR-007 a ADR-027.

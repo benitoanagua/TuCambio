@@ -22,15 +22,17 @@ select '69000000-0000-0000-0000-000000000001',
        '6b000000-0000-0000-0000-000000000001',
        c.code
 from public.capabilities c
-where c.code in ('operations.operate', 'movements.verify');
+where c.code in ('settings.manage', 'operations.operate', 'movements.verify');
 
 insert into public.membership_roles (tenant_id, membership_id, role_id) values
   ('69000000-0000-0000-0000-000000000001',
    '6a000000-0000-0000-0000-000000000001',
    '6b000000-0000-0000-0000-000000000001');
 
-set local role tucambio_backend;
-
+-- Los comandos son SECURITY DEFINER y la autorización se evalúa por
+-- actor/tenant: el assert corre como propietario para poder verificar
+-- las tablas (el rol tucambio_backend no tiene grants de tabla por
+-- diseño; su EXECUTE ya quedó verificado con has_function_privilege).
 do $$
 declare
   v_usd jsonb;

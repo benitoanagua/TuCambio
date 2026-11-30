@@ -1,7 +1,19 @@
 -- Minimal Supabase-compatible schemas for migration integration tests.
-create role anon nologin;
-create role authenticated nologin;
-create role tucambio_backend nologin;
+do $$
+begin
+  create role anon nologin;
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  create role authenticated nologin;
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  create role tucambio_backend nologin;
+exception when duplicate_object then null;
+end $$;
 
 create schema auth;
 create table auth.users (

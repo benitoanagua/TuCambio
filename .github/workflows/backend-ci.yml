@@ -61,17 +61,7 @@ jobs:
             echo "Applying $migration"
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
           done
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/assert_identity_schema.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/assert_rls_policies.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/assert_my_memberships.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/assert_storage_evidence.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/assert_financial_domain.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/assert_financial_commands.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/assert_movement_verification.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/assert_source_rate_application.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/assert_evidence_review.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/assert_evidence_financial_links.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/assert_financial_reads.sql
+          bash supabase/tests/run_asserts.sh
           bash supabase/tests/assert_concurrency.sh
 
       - name: Set up JDK 21

@@ -31,8 +31,10 @@ insert into public.membership_roles (tenant_id, membership_id, role_id) values
    '6a000000-0000-0000-0000-000000000021',
    '6b000000-0000-0000-0000-000000000021');
 
-set local role tucambio_backend;
-
+-- Los comandos son SECURITY DEFINER y la autorización se evalúa por
+-- actor/tenant: el grueso del assert corre como propietario para poder
+-- verificar las tablas; el rol tucambio_backend (sin grants) se usa solo
+-- en la sección final de denegación de DML directo.
 do $$
 declare
   v_actor uuid := '68000000-0000-0000-0000-000000000021';
@@ -69,9 +71,9 @@ begin
   -- Escenario: USD→BOB tasa 6.96. op1=100 USD→696 BOB, op2=50 USD→348 BOB,
   -- op3=50 USD sin destino (ítem con error), op4=50 USD→348 BOB.
   perform public.command_create_tenant_currency(
-    v_actor, v_tenant, 'USD', 'Dólar', 2, 'bt-cur-usd', decode(repeat('e1', 32), 'hex'));
+    v_actor, v_tenant, 'USD', 'Dólar', 2::smallint, 'bt-cur-usd', decode(repeat('e1', 32), 'hex'));
   perform public.command_create_tenant_currency(
-    v_actor, v_tenant, 'BOB', 'Boliviano', 2, 'bt-cur-bob', decode(repeat('e2', 32), 'hex'));
+    v_actor, v_tenant, 'BOB', 'Boliviano', 2::smallint, 'bt-cur-bob', decode(repeat('e2', 32), 'hex'));
   v_pair := public.command_create_currency_pair(
     v_actor, v_tenant, 'USD', 'BOB', 'bt-pair', decode(repeat('e3', 32), 'hex'));
   perform public.command_create_currency_rate(
@@ -314,30 +316,34 @@ begin
     raise exception 'Cross-tenant batch settlement must be denied';
   end if;
 
-  -- La tabla de lotes no admite DML directo para el backend.
-  v_error := false;
-  begin
-    insert into public.settlement_batches (
-      tenant_id, amount, currency_code, paid_at,
-      external_reference, institution,
-      registered_by_membership_id, registered_by_user_id
-    ) values (
-      v_tenant, 1.00, 'BOB', now(), 'X', 'Y',
-      '6a000000-0000-0000-0000-000000000021', v_actor
-    );
-  exception when insufficient_privilege then
-    v_error := true;
-  end;
-  if not v_error then
-    raise exception 'Direct insert into settlement_batches must be denied';
-  end if;
-
   -- Eventos: un SETTLEMENT_PAYMENT_REGISTERED por ítem pagado.
   if (select count(*) from public.financial_domain_events
       where tenant_id = v_tenant
         and event_type = 'SETTLEMENT_PAYMENT_REGISTERED') <> 3 then
     raise exception 'Batch must emit one payment event per paid item';
   end if;
+end;
+$$;
+
+-- La tabla de lotes no admite DML directo para el rol backend.
+set local role tucambio_backend;
+
+do $$
+begin
+  begin
+    insert into public.settlement_batches (
+      tenant_id, amount, currency_code, paid_at,
+      external_reference, institution,
+      registered_by_membership_id, registered_by_user_id
+    ) values (
+      '69000000-0000-0000-0000-000000000021', 1.00, 'BOB', now(), 'X', 'Y',
+      '6a000000-0000-0000-0000-000000000021',
+      '68000000-0000-0000-0000-000000000021'
+    );
+    raise exception 'Direct insert into settlement_batches must be denied';
+  exception when insufficient_privilege then
+    null;
+  end;
 end;
 $$;
 

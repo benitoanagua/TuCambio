@@ -17,22 +17,26 @@ insert into public.tenant_memberships (id, tenant_id, user_id) values
 
 insert into public.tenant_roles (id, tenant_id, code, name) values
   ('84000000-0000-0000-0000-000000000001', '82000000-0000-0000-0000-000000000001', 'financial-reader', 'Financial Reader'),
-  ('84000000-0000-0000-0000-000000000002', '82000000-0000-0000-0000-000000000001', 'ordinary-member', 'Ordinary Member');
+  ('84000000-0000-0000-0000-000000000002', '82000000-0000-0000-0000-000000000001', 'ordinary-member', 'Ordinary Member'),
+  ('84000000-0000-0000-0000-000000000003', '82000000-0000-0000-0000-000000000002', 'financial-reader', 'Financial Reader');
 
 insert into public.tenant_role_capabilities (tenant_id, role_id, capability_code) values
   ('82000000-0000-0000-0000-000000000001', '84000000-0000-0000-0000-000000000001', 'financial.read'),
-  ('82000000-0000-0000-0000-000000000001', '84000000-0000-0000-0000-000000000002', 'operations.operate');
+  ('82000000-0000-0000-0000-000000000001', '84000000-0000-0000-0000-000000000002', 'operations.operate'),
+  ('82000000-0000-0000-0000-000000000002', '84000000-0000-0000-0000-000000000003', 'financial.read');
 
 insert into public.membership_roles (tenant_id, membership_id, role_id) values
   ('82000000-0000-0000-0000-000000000001', '83000000-0000-0000-0000-000000000001', '84000000-0000-0000-0000-000000000001'),
-  ('82000000-0000-0000-0000-000000000001', '83000000-0000-0000-0000-000000000003', '84000000-0000-0000-0000-000000000002');
+  ('82000000-0000-0000-0000-000000000001', '83000000-0000-0000-0000-000000000003', '84000000-0000-0000-0000-000000000002'),
+  ('82000000-0000-0000-0000-000000000002', '83000000-0000-0000-0000-000000000002', '84000000-0000-0000-0000-000000000003');
 
 insert into public.tenant_currencies (
   tenant_id, code, name, decimal_places, created_by_membership_id, created_by_user_id
 ) values
   ('82000000-0000-0000-0000-000000000001', 'USD', 'US Dollar', 2, '83000000-0000-0000-0000-000000000001', '81000000-0000-0000-0000-000000000001'),
   ('82000000-0000-0000-0000-000000000001', 'EUR', 'Euro', 2, '83000000-0000-0000-0000-000000000001', '81000000-0000-0000-0000-000000000001'),
-  ('82000000-0000-0000-0000-000000000002', 'USD', 'US Dollar', 2, '83000000-0000-0000-0000-000000000002', '81000000-0000-0000-0000-000000000002');
+  ('82000000-0000-0000-0000-000000000002', 'USD', 'US Dollar', 2, '83000000-0000-0000-0000-000000000002', '81000000-0000-0000-0000-000000000002'),
+  ('82000000-0000-0000-0000-000000000002', 'EUR', 'Euro', 2, '83000000-0000-0000-0000-000000000002', '81000000-0000-0000-0000-000000000002');
 
 insert into public.tenant_currency_pairs (
   id, tenant_id, base_currency_code, quote_currency_code,
@@ -55,11 +59,11 @@ begin
   assert (v_result -> 'pairs' -> 0 ->> 'base_currency_code') = 'USD', 'pair base';
   assert (v_result -> 'pairs' -> 0 ->> 'id') = '85000000-0000-0000-0000-000000000001', 'pair id';
 
-  -- Actor del tenant B: aislamiento — solo ve su par y su moneda.
+  -- Actor del tenant B: aislamiento — solo ve su par y sus monedas.
   v_result := public.query_tenant_catalog(
     '81000000-0000-0000-0000-000000000002',
     '82000000-0000-0000-0000-000000000002');
-  assert jsonb_array_length(v_result -> 'currencies') = 1, 'tenant B currencies';
+  assert jsonb_array_length(v_result -> 'currencies') = 2, 'tenant B currencies';
   assert jsonb_array_length(v_result -> 'pairs') = 1, 'tenant B pairs';
   assert (v_result -> 'pairs' -> 0 ->> 'id') = '85000000-0000-0000-0000-000000000002', 'tenant B pair id';
 

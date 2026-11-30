@@ -30,8 +30,11 @@ insert into public.membership_roles (tenant_id, membership_id, role_id) values
    '6a000000-0000-0000-0000-000000000011',
    '6b000000-0000-0000-0000-000000000011');
 
-set local role tucambio_backend;
-
+-- Los comandos son SECURITY DEFINER y la autorización se evalúa por
+-- actor/tenant, no por el rol de sesión: el grueso del assert corre como
+-- propietario para poder verificar las tablas. El rol tucambio_backend
+-- (sin grants de tabla por diseño) se usa solo en la sección final de
+-- denegación de DML directo.
 do $$
 declare
   v_actor uuid := '68000000-0000-0000-0000-000000000011';
@@ -74,9 +77,9 @@ begin
 
   -- Escenario base: USD→BOB, operación 100 USD, tasa 6.96 → destino 696 BOB.
   perform public.command_create_tenant_currency(
-    v_actor, v_tenant, 'USD', 'Dólar', 2, 'st-cur-usd', decode(repeat('a1', 32), 'hex'));
+    v_actor, v_tenant, 'USD', 'Dólar', 2::smallint, 'st-cur-usd', decode(repeat('a1', 32), 'hex'));
   perform public.command_create_tenant_currency(
-    v_actor, v_tenant, 'BOB', 'Boliviano', 2, 'st-cur-bob', decode(repeat('a2', 32), 'hex'));
+    v_actor, v_tenant, 'BOB', 'Boliviano', 2::smallint, 'st-cur-bob', decode(repeat('a2', 32), 'hex'));
   v_pair := public.command_create_currency_pair(
     v_actor, v_tenant, 'USD', 'BOB', 'st-pair', decode(repeat('a3', 32), 'hex'));
   perform public.command_create_currency_rate(
@@ -255,29 +258,13 @@ begin
   begin
     perform public.command_finalize_settlement(
       v_actor_b, v_tenant_b, v_op_id, 'st-fin-x', decode(repeat('d2', 32), 'hex'));
-  exception when sqlstate in ('23503', '42501') then
+  exception when sqlstate '23503' then
+    v_denied := true;
+  when sqlstate '42501' then
     v_denied := true;
   end;
   if not v_denied then
     raise exception 'Cross-tenant finalize_settlement must be denied';
-  end if;
-
-  -- La tabla no admite DML directo para el backend.
-  v_error := false;
-  begin
-    insert into public.settlement_payments (
-      tenant_id, operation_id, amount, currency_code, paid_at,
-      external_reference, institution,
-      registered_by_membership_id, registered_by_user_id
-    ) values (
-      v_tenant, v_op_id, 1.00, 'BOB', now(), 'X', 'Y',
-      '6a000000-0000-0000-0000-000000000011', v_actor
-    );
-  exception when insufficient_privilege then
-    v_error := true;
-  end;
-  if not v_error then
-    raise exception 'Direct insert into settlement_payments must be denied';
   end if;
 
   -- Eventos de auditoría emitidos.
@@ -286,6 +273,29 @@ begin
         and event_type in ('SETTLEMENT_PAYMENT_REGISTERED', 'OPERATION_FINALIZED')) <> 2 then
     raise exception 'Settlement commands must emit payment and finalization events';
   end if;
+end;
+$$;
+
+-- La tabla no admite DML directo para el rol backend (sin grants).
+set local role tucambio_backend;
+
+do $$
+begin
+  begin
+    insert into public.settlement_payments (
+      tenant_id, operation_id, amount, currency_code, paid_at,
+      external_reference, institution,
+      registered_by_membership_id, registered_by_user_id
+    ) values (
+      '69000000-0000-0000-0000-000000000011',
+      '00000000-0000-0000-0000-000000000000', 1.00, 'BOB', now(), 'X', 'Y',
+      '6a000000-0000-0000-0000-000000000011',
+      '68000000-0000-0000-0000-000000000011'
+    );
+    raise exception 'Direct insert into settlement_payments must be denied';
+  exception when insufficient_privilege then
+    null;
+  end;
 end;
 $$;
 
