@@ -17,7 +17,10 @@ class ExchangeParityVectorTest {
     fun `shared golden vectors match app calculator`() {
         val path = System.getProperty("tucambio.vectors")
             ?: error("Missing tucambio.vectors system property")
-        val vectors = Json.parseToJsonElement(File(path).readText())
+        // El contrato apunta al directorio contracts/vectors; los archivos se
+        // resuelven por nombre para que app y backend compartan el mismo set.
+        val vectorsFile = File(path, "exchange-calculation.json")
+        val vectors = Json.parseToJsonElement(vectorsFile.readText())
             .jsonObject.getValue("vectors").jsonArray
         assertEquals("Expected at least 30 shared vectors", true, vectors.size >= 30)
 

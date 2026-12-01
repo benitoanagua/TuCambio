@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "description": "Golden vectors for rate value parsing/normalization. Generalized from Tu-Pago-App ExchangeRateConverterTest. Semantics: parse a decimal rate from text (invalid -> null) and rescale to a fixed precision with an explicit rounding mode. Consumed by app and backend tests.",
+  "vectors": [
+    {"id": "rp-01", "op": "parse", "input": "6.96542", "expected": "6.96542"},
+    {"id": "rp-02", "op": "parse", "input": null, "expected": null},
+    {"id": "rp-03", "op": "parse", "input": "abc", "expected": null},
+    {"id": "rp-04", "op": "parse", "input": "", "expected": null},
+    {"id": "rp-05", "op": "parse", "input": "  1.5  ", "expected": "1.5"},
+    {"id": "rp-06", "op": "parse", "input": "0.000000", "expected": "0.0"},
+    {"id": "rp-07", "op": "parse", "input": "-1.234567", "expected": "-1.234567"},
+    {"id": "rp-08", "op": "parse", "input": "1.23E+2", "expected": "123"},
+    {"id": "rp-09", "op": "parse", "input": "123.456789012345", "expected": "123.456789012345"},
+    {"id": "rp-10", "op": "parse", "input": "NaN", "expected": null},
+    {"id": "rp-11", "op": "parse", "input": "Infinity", "expected": null},
+    {"id": "rp-12", "op": "parse", "input": "1,5", "expected": null},
+    {"id": "rp-s01", "op": "scale", "input": "6.96542123", "scale": 6, "roundingMode": "HALF_EVEN", "expected": "6.965421"},
+    {"id": "rp-s02", "op": "scale", "input": "6.96542123", "scale": 6, "roundingMode": "HALF_UP", "expected": "6.965421"},
+    {"id": "rp-s03", "op": "scale", "input": "6.9654255", "scale": 6, "roundingMode": "HALF_EVEN", "expected": "6.965426"},
+    {"id": "rp-s03b", "op": "scale", "input": "6.9654245", "scale": 6, "roundingMode": "HALF_EVEN", "expected": "6.965424"},
+    {"id": "rp-s04", "op": "scale", "input": "6.965425", "scale": 6, "roundingMode": "HALF_UP", "expected": "6.965425"},
+    {"id": "rp-s05", "op": "scale", "input": "6.965426", "scale": 6, "roundingMode": "HALF_EVEN", "expected": "6.965426"},
+    {"id": "rp-s06", "op": "scale", "input": "1.005", "scale": 2, "roundingMode": "HALF_EVEN", "expected": "1.00"},
+    {"id": "rp-s07", "op": "scale", "input": "2.675", "scale": 2, "roundingMode": "HALF_UP", "expected": "2.68"},
+    {"id": "rp-s08", "op": "scale", "input": "0.125", "scale": 2, "roundingMode": "HALF_EVEN", "expected": "0.12"},
+    {"id": "rp-s09", "op": "scale", "input": "0.375", "scale": 2, "roundingMode": "HALF_EVEN", "expected": "0.38"},
+    {"id": "rp-s10", "op": "scale", "input": "123456789.123456789", "scale": 4, "roundingMode": "HALF_UP", "expected": "123456789.1235"}
+  ]
+}

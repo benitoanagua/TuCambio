@@ -14,7 +14,8 @@ class ExchangeParityVectorTest {
     fun sharedGoldenVectorsMatchBackendCalculator() {
         val path = System.getProperty("tucambio.vectors")
             ?: error("Missing tucambio.vectors system property")
-        val vectors = Json.parseToJsonElement(File(path).readText())
+        val vectorsFile = File(path, "exchange-calculation.json")
+        val vectors = Json.parseToJsonElement(vectorsFile.readText())
             .jsonObject.getValue("vectors").jsonArray
         assertTrue(vectors.size >= 30, "Expected at least 30 shared vectors")
 

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "description": "Golden vectors for resolving a local date-time in an explicit IANA zone to an absolute instant. Generalized from Tu-Pago-App TransferTimeZoneTest: the zone is explicit per movement (spec §18), never derived per currency. result: resolved(epochMillis, zoneId) | nonexistent | ambiguous(earlier, later).",
+  "vectors": [
+    {"id": "ei-01", "local": "2026-08-20T13:02", "zone": "America/Argentina/Buenos_Aires", "result": {"kind": "resolved", "epochMillis": 1787241720000}},
+    {"id": "ei-02", "local": "2026-08-20T13:02", "zone": "America/La_Paz", "result": {"kind": "resolved", "epochMillis": 1787245320000}},
+    {"id": "ei-03", "local": "2026-08-20T13:02", "zone": "UTC", "result": {"kind": "resolved", "epochMillis": 1787230920000}},
+    {"id": "ei-04", "local": "2026-01-15T08:30", "zone": "America/New_York", "result": {"kind": "resolved", "epochMillis": 1768483800000}},
+    {"id": "ei-05", "local": "2026-03-08T02:30", "zone": "America/New_York", "result": {"kind": "nonexistent"}},
+    {"id": "ei-06", "local": "2026-11-01T01:30", "zone": "America/New_York", "result": {"kind": "ambiguous", "earlierEpochMillis": 1793511000000, "laterEpochMillis": 1793514600000}},
+    {"id": "ei-07", "local": "2026-03-29T02:30", "zone": "Europe/Madrid", "result": {"kind": "nonexistent"}},
+    {"id": "ei-08", "local": "2026-10-25T02:30", "zone": "Europe/Madrid", "result": {"kind": "ambiguous", "earlierEpochMillis": 1792888200000, "laterEpochMillis": 1792891800000}},
+    {"id": "ei-09", "local": "2026-12-31T23:59", "zone": "Pacific/Auckland", "result": {"kind": "resolved", "epochMillis": 1798714740000}},
+    {"id": "ei-10", "local": "2026-08-20T13:02", "zone": "Not/AZone", "result": {"kind": "invalid_zone"}}
+  ]
+}

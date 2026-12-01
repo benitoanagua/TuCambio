@@ -73,7 +73,7 @@ android {
             it.systemProperty("robolectric.dependency.repo.id", "mavenCentral")
             it.systemProperty(
                 "tucambio.vectors",
-                rootProject.projectDir.resolve("../contracts/vectors/exchange-calculation.json").absolutePath,
+                rootProject.projectDir.resolve("../contracts/vectors").absolutePath,
             )
             // Roborazzi: renderizado nativo para capturas Compose estables.
             it.systemProperty("robolectric.graphicsMode", "NATIVE")
