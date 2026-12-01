@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.roborazzi)
     id("jacoco")
     id("com.tucambio.tucambio-testing")
+    id("com.tucambio.quality-gate")
 }
 
 import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
