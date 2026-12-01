@@ -41,7 +41,7 @@ Regla: los goldens visuales **no se versionan**. En CI se restauran de
 
 | Suite | Nivel | Cobertura |
 |---|---|---|
-| `DomainTest`, `FlowTest`, `SyncHardeningTest`, `CommandSync*`, `RoomSchemaMigrationTest`, `SyncContractTest`, `ExchangeParityVectorTest`, `NavGraphTest`, etc. | JVM/Robolectric | Dominio financiero, máquina de estados, outbox, migraciones Room 1→17, contratos |
+| `DomainTest`, `FlowTest`, `SyncHardeningTest`, `CommandSync*`, `RoomSchemaMigrationTest`, `SyncContractTest`, `ContractVectorsTest`, `ExchangeContractVectorsTest`, `NavGraphTest`, etc. | JVM/Robolectric | Dominio financiero, máquina de estados, outbox, migraciones Room 1→17, contratos |
 | `PinHashTest` | JVM puro | Hash PIN salted |
 | `DataStoreStoresTest` | Robolectric | Theme/SyncStatus stores |
 | `AppViewModelTest` | Robolectric + `StandardTestDispatcher` | Estado, perfil, tasas, tema, errores, logout |

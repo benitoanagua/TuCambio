@@ -12,7 +12,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 
 /** Golden vectors shared with backend/src/test; divergences must be reviewed, not normalized away. */
-class ExchangeParityVectorTest {
+class ExchangeContractVectorsTest {
     @Test
     fun `shared golden vectors match app calculator`() {
         val path = System.getProperty("tucambio.vectors")

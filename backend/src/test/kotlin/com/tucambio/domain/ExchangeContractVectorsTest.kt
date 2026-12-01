@@ -9,7 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** Golden vectors shared with app/app/src/test; differences are financial contract failures. */
-class ExchangeParityVectorTest {
+class ExchangeContractVectorsTest {
     @Test
     fun sharedGoldenVectorsMatchBackendCalculator() {
         val path = System.getProperty("tucambio.vectors")

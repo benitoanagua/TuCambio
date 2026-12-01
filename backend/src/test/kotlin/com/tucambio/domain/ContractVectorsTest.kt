@@ -13,11 +13,11 @@ import kotlin.test.fail
 
 /**
  * Golden vectors compartidos con la app (contracts/vectors/). Cubre los
- * casos borde rescatados de Tu-Pago-App generalizados a pares arbitrarios:
+ * casos borde del dominio monetario generalizados a pares arbitrarios:
  * aritmética monetaria, parsing/escala de tasas, instante efectivo con zona
  * IANA y cálculo por tipo de operación. Divergencias = fallo de contrato.
  */
-class ParityVectorsTest {
+class ContractVectorsTest {
 
     private fun load(name: String): JsonArray {
         val dir = System.getProperty("tucambio.vectors")

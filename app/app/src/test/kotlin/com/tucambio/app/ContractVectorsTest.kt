@@ -25,7 +25,7 @@ import java.time.ZoneId
  * operación. Cualquier divergencia app/backend debe revisarse, no
  * normalizarse.
  */
-class ParityVectorsTest {
+class ContractVectorsTest {
 
     private fun vectorsDir(): File {
         val prop = System.getProperty("tucambio.vectors")
