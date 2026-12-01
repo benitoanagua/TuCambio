@@ -4,6 +4,10 @@ import com.tucambio.app.domain.model.*
 import com.tucambio.app.domain.repository.*
 import com.tucambio.app.domain.service.AvailabilityEvaluator
 import com.tucambio.app.domain.service.ExchangeCalculator
+import java.math.BigDecimal
+import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneOffset
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -629,6 +633,61 @@ class OperationUseCases(
                 "Origen verificado: tasa ${rate.id} aplicada; monto final " +
                     "${finalAmount.toPlainString()} ${finalAmount.currencyCode}")
         }
+        checkMonthlyChannelLimit(op, movement)
+    }
+
+    /**
+     * ADR-044: capacidad mensual del canal de depósito. Al aplicarse la
+     * tasa se acumulan los movimientos ORIGEN confirmados del mismo canal,
+     * moneda y mes (UTC del instante efectivo); superar `monthlyLimit`
+     * genera una incidencia informativa — nunca bloquea el hecho.
+     */
+    private suspend fun checkMonthlyChannelLimit(op: Operation, movement: Movement) {
+        val destId = op.depositDestinationId ?: return
+        val dest = destinations.destination(destId) ?: return
+        val limit = dest.monthlyLimit ?: return
+        if (limit.currencyCode != movement.amount.currencyCode) return
+
+        val month = YearMonth.from(
+            Instant.ofEpochMilli(movement.effectiveAt).atZone(ZoneOffset.UTC)
+        )
+        val monthStart = month.atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val monthEnd = month.plusMonths(1).atDay(1).atStartOfDay(ZoneOffset.UTC)
+            .toInstant().toEpochMilli()
+        val monthKey = month.toString()
+
+        var total = BigDecimal.ZERO
+        for (m in movements.movements()) {
+            if (m.status != MovementStatus.CONFIRMADO ||
+                m.operationRole != MovementOperationRole.ORIGEN ||
+                m.currencyCode != movement.amount.currencyCode ||
+                m.effectiveAt < monthStart || m.effectiveAt >= monthEnd
+            ) continue
+            val owner = m.operationId?.let { operations.operation(it) } ?: continue
+            if (owner.depositDestinationId == destId) total += m.amount.amount
+        }
+        if (total <= limit.amount) return
+
+        val alreadyOpen = incidences.openIncidencesFor("Destination", destId).any {
+            it.type == IncidenceType.LIMITE_MENSUAL_CANAL && it.description.startsWith(monthKey)
+        }
+        if (alreadyOpen) return
+
+        val inc = Incidence(
+            id = Ids.newId("inc"), type = IncidenceType.LIMITE_MENSUAL_CANAL,
+            entityType = "Destination", entityId = destId,
+            description = "$monthKey: el acumulado ${total.toPlainString()} " +
+                "${movement.amount.currencyCode} supera el límite mensual " +
+                "${limit.toPlainString()} de ${dest.label}",
+            status = IncidenceStatus.ABIERTA, resolution = null,
+            createdBy = "system", createdAt = System.currentTimeMillis(),
+            resolvedBy = null, resolvedAt = null,
+        )
+        incidences.upsertIncidence(inc)
+        audit.audit("Destination", destId, "INCIDENCE_RAISED", systemActor(),
+            "type=${inc.type.name} inc=${inc.id} op=${op.id}")
+        notifications.notify("Límite mensual de canal excedido",
+            "${dest.label}: acumulado $monthKey por encima del límite", "Destination", destId)
     }
 
     // ── Liquidación ───────────────────────────────────────────────────

@@ -41,6 +41,7 @@ enum class IncidenceType(val label: String) {
     SIN_TASA_APLICABLE("Sin tasa aplicable"),
     VERIFICACION("Problema de verificación"),
     LIMITE_CREDITO_EXCEDIDO("Límite de crédito excedido"),
+    LIMITE_MENSUAL_CANAL("Límite mensual de canal excedido"),
     POST_FINALIZACION("Problema posterior a finalización"),
     OTRO("Otro"),
 }

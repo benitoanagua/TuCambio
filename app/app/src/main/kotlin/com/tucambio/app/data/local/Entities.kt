@@ -206,6 +206,8 @@ data class DestinationEntity(
     val createdAt: Long,
     /** Cuenta de un tercero: exige autorización por operación (D08/ADR-009). */
     val thirdParty: Boolean = false,
+    /** Capacidad mensual del canal en `currencyCode` (ADR-044); null = sin límite. */
+    val monthlyLimitAmount: String? = null,
 )
 
 // ── Notas de operación (append-only) ─────────────────────────────────

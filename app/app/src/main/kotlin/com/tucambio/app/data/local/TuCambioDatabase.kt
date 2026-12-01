@@ -343,6 +343,16 @@ val MIGRATION_19_20 = object : Migration(19, 20) {
     }
 }
 
+/**
+ * Capacidad mensual por canal/destino (ADR-044): columna aditiva en
+ * `destinations`; null conserva el comportamiento actual (sin límite).
+ */
+val MIGRATION_20_21 = object : Migration(20, 21) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE destinations ADD COLUMN monthlyLimitAmount TEXT")
+    }
+}
+
 @Database(
     entities = [
         CurrencyEntity::class,
@@ -371,7 +381,7 @@ val MIGRATION_19_20 = object : Migration(19, 20) {
         OutboxEntryEntity::class,
         RemoteIdMapEntity::class,
     ],
-    version = 20,
+    version = 21,
     exportSchema = true,
 )
 

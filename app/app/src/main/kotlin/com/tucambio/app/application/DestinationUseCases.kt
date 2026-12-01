@@ -60,6 +60,7 @@ class DestinationUseCases(
         ownerId: String? = null,
         isDefault: Boolean = false,
         thirdParty: Boolean = false,
+        monthlyLimit: Money? = null,
     ): Destination {
         val isAdmin = actor.can(Capability.ADMINISTRAR)
         // Los canales de depósito son de la casa; los destinos de pago del
@@ -99,6 +100,7 @@ class DestinationUseCases(
             createdBy = actor.id,
             createdAt = System.currentTimeMillis(),
             thirdParty = thirdParty && direction == DestinationDirection.PAGO,
+            monthlyLimit = monthlyLimit,
         )
         if (isDefault) clearOtherDefaults(dest)
         destinations.upsertDestination(dest)
@@ -187,6 +189,10 @@ class DestinationUseCases(
         validUntil: Long?,
         isDefault: Boolean? = null,
         thirdParty: Boolean? = null,
+        /** Nuevo límite mensual; null conserva el vigente. */
+        monthlyLimit: Money? = null,
+        /** true elimina el límite mensual vigente (ADR-044). */
+        clearMonthlyLimit: Boolean = false,
     ): Destination {
         actor.require(Capability.ADMINISTRAR)
         val current = destinations.destination(id) ?: error("Destino inexistente")
@@ -206,6 +212,11 @@ class DestinationUseCases(
             validFrom = validFrom,
             validUntil = validUntil,
             thirdParty = thirdParty ?: current.thirdParty,
+            monthlyLimit = when {
+                clearMonthlyLimit -> null
+                monthlyLimit != null -> monthlyLimit
+                else -> current.monthlyLimit
+            },
         )
         if (updated.isDefault) clearOtherDefaults(updated)
         destinations.upsertDestination(updated)

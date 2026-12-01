@@ -30,3 +30,8 @@ Registra el problema y su resolución.
   el límite configurado por moneda. Es informativa: no bloquea el
   movimiento ni revierte el hecho; OPERACIONES la resuelve con motivo.
   Una sola incidencia abierta por contraparte.
+- **Límite mensual de canal excedido**: el acumulado mensual (mes natural
+  UTC del instante efectivo) de los movimientos origen confirmados de un
+  canal de depósito supera su `monthlyLimit` en la moneda del canal
+  (ADR-044). Es informativa y nunca bloquea; una sola incidencia abierta
+  por canal y mes.

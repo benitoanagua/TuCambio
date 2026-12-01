@@ -1783,4 +1783,72 @@ class FlowTest {
             .map { it.id }.toSet()
         assertEquals(setOf(op1.id, op2.id), suggestion)
     }
+
+    // ── ADR-044: límite mensual por canal ─────────────────────────────
+
+    private suspend fun opWithConfirmedDeposit(
+        amount: String, key: String,
+    ): Operation {
+        val now = System.currentTimeMillis()
+        val op = opUC.createOperation(
+            socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB",
+            Money.of("USD", amount),
+        )
+        opUC.submit(socio, op.id)
+        val mov = movUC.registerMovement(
+            socio, "USD", Money.of("USD", amount), MovementDirection.INGRESO,
+            effectiveAt = now - 60_000, institution = "Banco", reference = "REF-$key",
+            accountLabel = null, notes = null, idempotencyKey = "dep-$key",
+        )
+        movUC.associate(socio, mov.id, op.id, MovementOperationRole.ORIGEN)
+        movUC.setVerification(operaciones, mov.id, MovementStatus.CONFIRMADO)
+        return op
+    }
+
+    private suspend fun usdDepositChannelWithLimit(limit: String): Destination {
+        val now = System.currentTimeMillis()
+        val dest = Destination(
+            id = "dst-dep-usd", label = "Depósito USD", institution = "Banco Casa",
+            currencyCode = "USD", channelType = ChannelType.BANK_TRANSFER,
+            accountHolder = "Casa", accountNumber = "USD-1",
+            walletAddress = null, qrPayload = null,
+            verificationMethod = VerificationMethod.MANUAL,
+            direction = DestinationDirection.DEPOSITO, isDefault = true,
+            active = true, validFrom = now - 1000, validUntil = null,
+            createdBy = "test", createdAt = now,
+            monthlyLimit = Money.of("USD", limit),
+        )
+        destinations.upsertDestination(dest)
+        return dest
+    }
+
+    @Test
+    fun `limite mensual de canal genera una sola incidencia informativa`() = runTest {
+        seedCatalog()
+        val dest = usdDepositChannelWithLimit("150")
+
+        // Dos depósitos de 100 USD en el mismo mes: acumulado 200 > 150.
+        val op1 = opWithConfirmedDeposit("100", "m1")
+        val op2 = opWithConfirmedDeposit("100", "m2")
+
+        // El límite es informativo: ambas operaciones avanzan igual.
+        assertEquals(OperationStatus.EN_VERIFICACION, operations.operation(op1.id)!!.status)
+        assertEquals(OperationStatus.EN_VERIFICACION, operations.operation(op2.id)!!.status)
+
+        val open = incidences.openIncidencesFor("Destination", dest.id)
+            .filter { it.type == IncidenceType.LIMITE_MENSUAL_CANAL }
+        assertEquals(1, open.size)
+        assertTrue(open.single().description.contains("USD"))
+    }
+
+    @Test
+    fun `bajo el limite mensual no hay incidencia`() = runTest {
+        seedCatalog()
+        val dest = usdDepositChannelWithLimit("500")
+        opWithConfirmedDeposit("100", "m3")
+        assertTrue(
+            incidences.openIncidencesFor("Destination", dest.id)
+                .none { it.type == IncidenceType.LIMITE_MENSUAL_CANAL }
+        )
+    }
 }

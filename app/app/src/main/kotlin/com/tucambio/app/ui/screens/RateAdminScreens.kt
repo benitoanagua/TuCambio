@@ -798,6 +798,7 @@ private fun DestinationsAdmin(vm: AppViewModel) {
     var direction by remember { mutableStateOf(DestinationDirection.PAGO) }
     var thirdParty by remember { mutableStateOf(false) }
     var validUntilRaw by remember { mutableStateOf("") }
+    var monthlyLimitRaw by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
     fun openEditor(destination: Destination?) {
@@ -814,6 +815,7 @@ private fun DestinationsAdmin(vm: AppViewModel) {
         direction = destination?.direction ?: DestinationDirection.PAGO
         thirdParty = destination?.thirdParty ?: false
         validUntilRaw = destination?.validUntil?.toString().orEmpty()
+        monthlyLimitRaw = destination?.monthlyLimit?.amount?.toPlainString().orEmpty()
         showEditor = true
     }
 
@@ -836,7 +838,8 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                     }
                     Text("${d.direction.label} · ${d.institution} · ${d.currencyCode} · ${d.channelType.label}" +
                         (d.ownerId?.let { " · cliente" } ?: " · casa") +
-                        if (d.thirdParty) " · cuenta de terceros" else "",
+                        (if (d.thirdParty) " · cuenta de terceros" else "") +
+                        (d.monthlyLimit?.let { " · límite ${it.toPlainString()}/mes" } ?: ""),
                         style = TcType.Label01)
                     d.accountNumber?.let { Text("Cuenta: $it", style = TcType.Label01) }
                     d.walletAddress?.let { Text("Billetera: $it", style = TcType.Label01) }
@@ -908,15 +911,22 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                     }
                     TcTextField(validUntilRaw, { validUntilRaw = it.filter(Char::isDigit) },
                         label = stringResource(R.string.vence_epoch_ms_opcional), singleLine = true)
+                    TcTextField(monthlyLimitRaw, {
+                        monthlyLimitRaw = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }
+                    }, label = "Límite mensual (opcional, ${currency})", singleLine = true)
                 }
             },
             confirmButton = {
                 TcTextButton(
                     enabled = label.isNotBlank() && institution.isNotBlank() &&
                         currencies.any { it.enabled && it.code == currency } &&
-                        (validUntilRaw.isBlank() || (validUntilRaw.toLongOrNull() ?: 0L) > System.currentTimeMillis()),
+                        (validUntilRaw.isBlank() || (validUntilRaw.toLongOrNull() ?: 0L) > System.currentTimeMillis()) &&
+                        (monthlyLimitRaw.isBlank() ||
+                            Money.parseOrNull(currency, monthlyLimitRaw.replace(',', '.')) != null),
                     onClick = {
                         val validUntil = validUntilRaw.toLongOrNull()
+                        val parsedLimit = monthlyLimitRaw.trim().takeIf { it.isNotBlank() }
+                            ?.let { Money.parseOrNull(currency, it.replace(',', '.')) }
                         vm.run {
                             val existing = editing
                             if (existing == null) {
@@ -929,6 +939,7 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                                     validFrom = System.currentTimeMillis(), validUntil = validUntil,
                                     direction = direction,
                                     thirdParty = thirdParty,
+                                    monthlyLimit = parsedLimit,
                                 )
                             } else {
                                 destUC.update(
@@ -940,6 +951,8 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                                     validFrom = existing.validFrom, validUntil = validUntil,
                                     isDefault = null,
                                     thirdParty = thirdParty,
+                                    monthlyLimit = parsedLimit,
+                                    clearMonthlyLimit = parsedLimit == null,
                                 )
                             }
                         }

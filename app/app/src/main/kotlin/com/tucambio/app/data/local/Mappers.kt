@@ -290,6 +290,7 @@ fun DestinationEntity.toDomain() = Destination(
     createdBy = createdBy,
     createdAt = createdAt,
     thirdParty = thirdParty,
+    monthlyLimit = monthlyLimitAmount?.let { Money(currencyCode, java.math.BigDecimal(it)) },
 )
 
 fun Destination.toEntity() = DestinationEntity(
@@ -312,6 +313,7 @@ fun Destination.toEntity() = DestinationEntity(
     createdBy = createdBy,
     createdAt = createdAt,
     thirdParty = thirdParty,
+    monthlyLimitAmount = monthlyLimit?.amount?.toPlainString(),
 )
 
 // ── Incidencias ──────────────────────────────────────────────────────

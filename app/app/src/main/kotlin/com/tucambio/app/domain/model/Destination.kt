@@ -32,11 +32,20 @@ data class Destination(
     val createdAt: Long,
     /** Cuenta de un tercero (D08/ADR-009): exige autorización por operación. */
     val thirdParty: Boolean = false,
+    /**
+     * Capacidad mensual opcional del canal en su moneda (rescate de la app
+     * origen, ADR-044): null = sin límite. Al superarse el acumulado del mes
+     * se genera una incidencia informativa; nunca bloquea el hecho.
+     */
+    val monthlyLimit: Money? = null,
 ) {
     init {
         require(label.isNotBlank()) { "El destino requiere etiqueta" }
         require(institution.isNotBlank()) { "El destino requiere institución" }
         require(validUntil == null || validUntil > validFrom) { "Vigencia inválida" }
+        require(monthlyLimit == null || monthlyLimit.currencyCode == currencyCode) {
+            "El límite mensual debe estar en la moneda del destino"
+        }
     }
 
     fun isUsableAt(instant: Long): Boolean =
