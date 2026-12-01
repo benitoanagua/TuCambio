@@ -9,6 +9,7 @@
 | `design-system/` | Design system `Tc*`: tokens, componentes, patrones, UX, accesibilidad |
 | `adr/` | Decisiones de arquitectura (ADR-003 en adelante) |
 | `testing/` | Estrategia y flujos de testing |
+| `migration/` | Informes transitorios de migración (ADR-032): revisar y retirar tras aceptarlos |
 
 ## Notas
 
