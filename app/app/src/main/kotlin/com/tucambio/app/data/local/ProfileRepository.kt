@@ -87,6 +87,9 @@ class ProfileRepositoryImpl(
             require(duplicate == null) { "La identidad Supabase ya está vinculada a otro perfil local" }
             prefs[key] = canonicalId
         }
+        // ADR-041: la credencial recién vinculada es inicial; el primer
+        // ingreso remoto exige cambiarla antes de operar.
+        dao.byId(profileId)?.let { dao.upsert(it.copy(passwordChangeRequired = true)) }
     }
 
     override suspend fun remoteIdentityFor(profileId: String): String? =
@@ -97,6 +100,7 @@ class ProfileRepositoryImpl(
 
     override suspend fun unlinkRemoteIdentity(profileId: String) {
         store.edit { it.remove(stringPreferencesKey(REMOTE_ID_PREFIX + profileId)) }
+        dao.byId(profileId)?.let { dao.upsert(it.copy(passwordChangeRequired = false)) }
     }
 
     /** Siembra los 4 perfiles de desarrollo con PIN de desarrollo "1234". */

@@ -12,6 +12,11 @@ interface SupabaseAuthProvider {
     /** Access token de la sesión actual para llamadas API/RPC; null si no hay sesión. */
     suspend fun accessToken(): String?
     suspend fun signOut()
+    /**
+     * Cambia la contraseña de la cuenta autenticada (ADR-041).
+     * Requiere sesión activa; el servidor decide la política de seguridad.
+     */
+    suspend fun changePassword(newPassword: String)
 }
 
 interface AuthPort {
@@ -25,6 +30,8 @@ interface AuthPort {
     /** Access token Supabase de la sesión remota actual; null si no hay sesión. */
     suspend fun currentAccessToken(): String?
     suspend fun signOutRemote()
+    /** Cambia la contraseña de la sesión remota actual (PUT /auth/v1/user). */
+    suspend fun changeRemotePassword(newPassword: String)
 }
 
 class OfflineFirstAuthPort(
@@ -56,4 +63,10 @@ class OfflineFirstAuthPort(
     override suspend fun currentAccessToken(): String? =
         if (remoteAuthAvailable) remote?.accessToken() else null
     override suspend fun signOutRemote() { if (remoteAuthAvailable) remote?.signOut() }
+
+    override suspend fun changeRemotePassword(newPassword: String) {
+        require(remoteAuthAvailable) { "Supabase Auth no está configurado" }
+        require(newPassword.length >= 8) { "La contraseña debe tener al menos 8 caracteres" }
+        requireNotNull(remote).changePassword(newPassword)
+    }
 }

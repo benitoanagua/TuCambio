@@ -56,6 +56,20 @@ class AuthPortTest {
         }
     }
 
+    @Test
+    fun `remote password change delegates to provider and enforces minimum length`() = runBlocking {
+        val remote = FakeRemote(RemoteAuthIdentity("10000000-0000-0000-0000-000000000001", null))
+        val port = OfflineFirstAuthPort(FakeProfiles(), remote)
+        port.changeRemotePassword("nueva-clave-123")
+        assertEquals("nueva-clave-123", remote.changedPassword)
+        try {
+            port.changeRemotePassword("corta")
+            throw AssertionError("Expected short password to fail")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message!!.contains("8 caracteres"))
+        }
+    }
+
     private class FakeRemote(private val identity: RemoteAuthIdentity) : SupabaseAuthProvider {
         override val configured = true
         override suspend fun signIn(email: String, password: String) = identity
@@ -63,6 +77,8 @@ class AuthPortTest {
         override suspend fun currentIdentity() = identity
         override suspend fun accessToken(): String? = "test-token"
         override suspend fun signOut() = Unit
+        var changedPassword: String? = null
+        override suspend fun changePassword(newPassword: String) { changedPassword = newPassword }
     }
 
     private class FakeProfiles : ProfileRepository {

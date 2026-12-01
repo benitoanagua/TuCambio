@@ -345,6 +345,8 @@ data class UserProfileEntity(
     val pinHash: String?,
     /** Preferencia de agrupación de liquidaciones (D09/ADR-010). */
     val payoutPreference: String = "POR_DEPOSITO",
+    /** 1 = la credencial remota inicial debe cambiarse en el primer ingreso (ADR-041). */
+    val passwordChangeRequired: Boolean = false,
     val createdAt: Long,
     val updatedAt: Long,
 )

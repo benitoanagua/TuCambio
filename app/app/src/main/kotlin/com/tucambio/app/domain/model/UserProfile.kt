@@ -15,6 +15,11 @@ data class UserProfile(
     val pinHash: String? = null,
     /** Preferencia de agrupación de liquidaciones (D09/ADR-010). */
     val payoutPreference: PayoutPreference = PayoutPreference.POR_DEPOSITO,
+    /**
+     * ADR-041: la cuenta Supabase vinculada usa credencial inicial; el
+     * primer ingreso remoto exige cambiar la contraseña antes de operar.
+     */
+    val passwordChangeRequired: Boolean = false,
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
 ) {

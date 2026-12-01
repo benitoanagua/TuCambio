@@ -399,10 +399,11 @@ fun UserProfileEntity.toDomain() = UserProfile(
     id, displayName, Role.valueOf(role), active, pinHash,
     runCatching { PayoutPreference.valueOf(payoutPreference) }
         .getOrDefault(PayoutPreference.POR_DEPOSITO),
-    createdAt, updatedAt,
+    passwordChangeRequired, createdAt, updatedAt,
 )
 fun UserProfile.toEntity() = UserProfileEntity(
-    id, displayName, role.name, active, pinHash, payoutPreference.name, createdAt, updatedAt,
+    id, displayName, role.name, active, pinHash, payoutPreference.name,
+    passwordChangeRequired, createdAt, updatedAt,
 )
 
 // ── Organización remota y membresías (D02) ───────────────────────────

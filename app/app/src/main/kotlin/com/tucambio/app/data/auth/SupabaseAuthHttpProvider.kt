@@ -62,6 +62,16 @@ class SupabaseAuthHttpProvider(
         finally { sessionStore.clear() }
     }
 
+    /** PUT /auth/v1/user con la sesión actual (ADR-041: cambio de contraseña). */
+    override suspend fun changePassword(newPassword: String): Unit = withContext(Dispatchers.IO) {
+        val access = sessionStore.read()?.get("access_token")?.jsonPrimitive?.content
+            ?: throw IOException("No hay sesión remota activa")
+        request("user", method = "PUT", bearer = access, body = buildJsonObject {
+            put("password", newPassword)
+        }.toString())
+        Unit
+    }
+
     private fun persistSession(response: kotlinx.serialization.json.JsonObject): RemoteAuthIdentity {
         val user = response["user"]?.jsonObject ?: throw IOException("Supabase Auth no devolvió el usuario")
         val rawId = user["id"]?.jsonPrimitive?.content ?: throw IOException("Supabase Auth no devolvió el subject")
@@ -78,10 +88,15 @@ class SupabaseAuthHttpProvider(
         return RemoteAuthIdentity(id, email)
     }
 
-    private fun request(path: String, body: String? = null, bearer: String? = null): kotlinx.serialization.json.JsonObject {
+    private fun request(
+        path: String,
+        method: String = "POST",
+        body: String? = null,
+        bearer: String? = null,
+    ): kotlinx.serialization.json.JsonObject {
         require(configured) { "Supabase Auth requiere HTTPS y anon key" }
         val connection = URL(projectUrl.trimEnd('/') + "/auth/v1/" + path).openConnection() as HttpURLConnection
-        connection.requestMethod = "POST"
+        connection.requestMethod = method
         connection.connectTimeout = 5_000
         connection.readTimeout = 8_000
         connection.setRequestProperty("apikey", anonKey)

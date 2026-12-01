@@ -814,6 +814,9 @@ fun EvidencesScreen(vm: AppViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pendingCaptureFile by remember { mutableStateOf<File?>(null) }
+    // ADR-041: imagen compartida en edición (rotar/recorte libre).
+    var editingBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var editingName by remember { mutableStateOf("evidencia.jpg") }
     val me = profile ?: return
 
     suspend fun registerEvidenceBytes(
@@ -908,6 +911,18 @@ fun EvidencesScreen(vm: AppViewModel) {
                                 vm.clearSharedImage()
                             }
                         }) { Text(stringResource(R.string.recorte_1_1)) }
+                        TcSecondaryButton(onClick = {
+                            scope.launch {
+                                val bytes = context.contentResolver.openInputStream(img.uri)
+                                    ?.use { it.readBytes() }
+                                if (bytes != null) {
+                                    editingBytes = bytes
+                                    editingName = img.displayName
+                                } else {
+                                    vm.notify("No se pudo leer la imagen")
+                                }
+                            }
+                        }) { Text(stringResource(R.string.editar_imagen)) }
                         TcTextButton(onClick = { vm.clearSharedImage() }) { Text(stringResource(R.string.descartar)) }
                     }
                 
@@ -1065,6 +1080,22 @@ fun EvidencesScreen(vm: AppViewModel) {
                 }
             }
         }
+    }
+
+    // ADR-041: editor de la imagen compartida (rotar + recorte libre).
+    editingBytes?.let { original ->
+        EvidenceCropDialog(
+            bytes = original,
+            onApply = { edited ->
+                val base = editingName.replace(Regex("\\.[^.]+$"), "")
+                scope.launch {
+                    registerEvidenceBytes(edited, "$base-editada.jpg", "image/jpeg")
+                }
+                editingBytes = null
+                vm.clearSharedImage()
+            },
+            onDismiss = { editingBytes = null },
+        )
     }
 }
 

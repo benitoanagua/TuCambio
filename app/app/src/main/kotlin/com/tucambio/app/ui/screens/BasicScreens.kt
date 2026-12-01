@@ -219,6 +219,43 @@ fun MoreScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
             },
         )
     }
+
+    // ADR-041: la credencial recién vinculada es inicial; el cambio de
+    // contraseña es obligatorio y el diálogo no se puede descartar.
+    if (me.passwordChangeRequired && vm.container.authPort.remoteAuthAvailable) {
+        var newPass by remember { mutableStateOf("") }
+        var confirmPass by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { },
+            containerColor = TcColor.SuperficiePrimaria,
+            title = {
+                Text(stringResource(R.string.cambio_contrasena_obligatorio),
+                    style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                    Text(stringResource(R.string.tu_cuenta_recien_vinculada_usa_una_contrasena_inicial_deb),
+                        style = TcType.Body01, color = TcColor.TextSecondary)
+                    TcTextField(value = newPass, onValueChange = { newPass = it },
+                        label = stringResource(R.string.nueva_contrasena), singleLine = true,
+                        visualTransformation = PasswordVisualTransformation())
+                    TcTextField(value = confirmPass, onValueChange = { confirmPass = it },
+                        label = stringResource(R.string.repetir_contrasena), singleLine = true,
+                        visualTransformation = PasswordVisualTransformation())
+                }
+            },
+            confirmButton = {
+                TcPrimaryButton(
+                    onClick = {
+                        vm.changeRemotePassword(newPass, confirmPass) {
+                            newPass = ""; confirmPass = ""
+                        }
+                    },
+                    enabled = newPass.length >= 8 && newPass == confirmPass,
+                ) { Text(stringResource(R.string.cambiar_contrasena)) }
+            },
+        )
+    }
 }
 
 // ── Notificaciones ───────────────────────────────────────────────────

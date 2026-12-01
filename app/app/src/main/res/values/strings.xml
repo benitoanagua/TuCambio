@@ -41,6 +41,11 @@
     <string name="confirmar_movimiento">Confirmar movimiento</string>
     <string name="confirmar_recepcion">Confirmar recepción</string>
     <string name="contrasena_supabase">Contraseña Supabase</string>
+    <string name="cambio_contrasena_obligatorio">Cambio de contraseña obligatorio</string>
+    <string name="tu_cuenta_recien_vinculada_usa_una_contrasena_inicial_deb">Tu cuenta recién vinculada usa una contraseña inicial. Debes definir una nueva para continuar.</string>
+    <string name="nueva_contrasena">Nueva contraseña</string>
+    <string name="repetir_contrasena">Repetir contraseña</string>
+    <string name="cambiar_contrasena">Cambiar contraseña</string>
     <string name="crear">Crear</string>
     <string name="crear_lote">Crear lote</string>
     <string name="crear_lote_con_seleccionadas">Crear lote con seleccionadas</string>
@@ -178,6 +183,14 @@
     <string name="rechazar">Rechazar</string>
     <string name="rechazar_cuenta_de_terceros">Rechazar cuenta de terceros</string>
     <string name="reconocer_texto_ocr">Reconocer texto (OCR)</string>
+    <string name="imagen_no_valida">La imagen no es válida</string>
+    <string name="editar_evidencia">Editar evidencia</string>
+    <string name="evidencia_en_edicion">Evidencia en edición</string>
+    <string name="arrastra_para_mover_o_las_esquinas_para_recortar">Arrastra para mover el recuadro o las esquinas para recortar</string>
+    <string name="rotar_90">Rotar 90°</string>
+    <string name="reiniciar_recorte">Reiniciar recorte</string>
+    <string name="aplicar_recorte">Aplicar recorte</string>
+    <string name="editar_imagen">Editar imagen</string>
     <string name="recorte_1_1">Recorte 1:1</string>
     <string name="referencia">Referencia</string>
     <string name="referencia_del_pago">Referencia del pago</string>

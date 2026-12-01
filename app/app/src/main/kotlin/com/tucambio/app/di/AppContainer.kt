@@ -25,6 +25,7 @@ import com.tucambio.app.data.local.MIGRATION_15_16
 import com.tucambio.app.data.local.MIGRATION_16_17
 import com.tucambio.app.data.local.MIGRATION_17_18
 import com.tucambio.app.data.local.MIGRATION_18_19
+import com.tucambio.app.data.local.MIGRATION_19_20
 import com.tucambio.app.data.remote.SupabaseSyncGateway
 import com.tucambio.app.data.repository.*
 import com.tucambio.app.domain.repository.*
@@ -41,7 +42,7 @@ class AppContainer(context: Context, databaseName: String = "tucambio.db") {
         } else {
             Room.databaseBuilder(context.applicationContext, TuCambioDatabase::class.java, databaseName)
         }
-        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19)
+        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20)
         .addCallback(AUDIT_IMMUTABILITY_CALLBACK)
         .build()
 
@@ -94,6 +95,9 @@ class AppContainer(context: Context, databaseName: String = "tucambio.db") {
 
     /** G-AUX-04: registro local rotativo de errores. */
     val errorLog = com.tucambio.app.log.LocalErrorLog.forContext(appContext)
+    /** ADR-041: puerto de reporte de errores; local por defecto, sin SDK propietario. */
+    val crashReporter: com.tucambio.app.application.CrashReporter =
+        com.tucambio.app.application.LocalCrashReporter(errorLog)
 
     /** PR-31: outbox durable de comandos; el encolado ocurre en la misma transacción que el cambio local. */
     val outboxRepository: OutboxRepository = OutboxRepositoryImpl(database)

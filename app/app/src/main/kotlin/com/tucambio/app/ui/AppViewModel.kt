@@ -72,11 +72,35 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
             try {
                 val remote = container.authPort.signInRemote(email, password)
                 container.authPort.linkRemoteIdentity(localProfile.id, remote.userId)
+                _profile.value = container.profileRepository.profile(localProfile.id)
+                    ?: localProfile
                 onLinked(remote.userId)
                 _message.tryEmit("Cuenta Supabase vinculada al perfil local")
             } catch (e: Exception) {
-                container.errorLog.record(e, "auth.remote-link")
+                container.crashReporter.record(e, "auth.remote-link")
                 _message.tryEmit(e.message ?: "No se pudo vincular la cuenta remota")
+            }
+        }
+    }
+
+    /**
+     * ADR-041: cambio de contraseña obligatorio tras vincular la cuenta
+     * Supabase (credencial inicial). Al éxito limpia la bandera del perfil.
+     */
+    fun changeRemotePassword(newPassword: String, confirm: String, onDone: () -> Unit) {
+        val p = _profile.value ?: return
+        viewModelScope.launch {
+            try {
+                require(newPassword == confirm) { "Las contraseñas no coinciden" }
+                container.authPort.changeRemotePassword(newPassword)
+                container.profileRepository.upsertProfile(
+                    p.copy(passwordChangeRequired = false))
+                _profile.value = container.profileRepository.profile(p.id) ?: p
+                onDone()
+                _message.tryEmit("Contraseña actualizada")
+            } catch (e: Exception) {
+                container.crashReporter.record(e, "auth.change-password")
+                _message.tryEmit(e.message ?: "No se pudo cambiar la contraseña")
             }
         }
     }
@@ -98,7 +122,7 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
             try {
                 this@AppViewModel.block()
             } catch (e: Exception) {
-                container.errorLog.record(e, "ui")
+                container.crashReporter.record(e, "ui")
                 _message.tryEmit(e.message ?: "Error inesperado")
             } finally {
                 _busy.value = false
