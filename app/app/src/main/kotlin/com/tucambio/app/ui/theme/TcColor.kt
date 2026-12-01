@@ -255,13 +255,12 @@ val DarkTcPalette = TcPalette(
 
 // Colores de marca: NO son tokens de theme, son constantes fijas sin variante
 // light/dark (mismo hex en cualquier contexto).
-// PENDIENTE (ADR-028): los valores actuales provienen del isotipo de Tu-Pago-App,
-// el repositorio de origen. TuCambio aún no define su identidad visual; hasta
-// entonces estos dos valores son placeholders y NO deben presentarse como la
-// marca de TuCambio. Reemplazar al fijar la identidad (ver docs/design-system/TOKENS.md §Marca).
+// TuCambio aún no define su identidad visual; estos valores son
+// placeholders provisionales y NO deben presentarse como la marca de
+// TuCambio. Reemplazar al fijar la identidad (ver docs/design-system/TOKENS.md §Marca).
 object TcBrandColor {
-    val Blue: Color = Color(0xFF00233F) // placeholder heredado de Tu-Pago-App
-    val Green: Color = Color(0xFF00D54C) // placeholder heredado de Tu-Pago-App
+    val Blue: Color = Color(0xFF00233F) // placeholder provisional
+    val Green: Color = Color(0xFF00D54C) // placeholder provisional
 }
 
 val LocalTcPalette = staticCompositionLocalOf { LightTcPalette }

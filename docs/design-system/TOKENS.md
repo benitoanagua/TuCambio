@@ -198,7 +198,7 @@ The canonical runtime tokens are exposed by `TcSpacing`, `TcGrid`, `TcType`, `Tc
 
 ## Marca (pendiente)
 
-`BrandGreen` y `BrandBlue` (`TcBrandColor`) se copiaron del isotipo de Tu-Pago-App como **placeholders** para conservar la API. TuCambio aún no define su identidad visual, por lo que:
+`BrandGreen` y `BrandBlue` (`TcBrandColor`) son **placeholders** provisionales. TuCambio aún no define su identidad visual, por lo que:
 
 - no deben usarse en pantallas nuevas;
 - no representan la marca de TuCambio;

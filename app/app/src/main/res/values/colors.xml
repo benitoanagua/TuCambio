@@ -5,7 +5,7 @@
     <color name="tc_window_background">#FFFFFF</color>
 
     <!-- Widget de cotización (RemoteViews): no puede consumir TcTheme.
-         Excepción documentada en ADOPCION.md Fase 6: los valores replican
+         Excepción documentada: los valores replican
          DarkColorScheme/DarkTcPalette de ui/theme/TcColor.kt
          (background #161616, onSurface #F4F4F4, onSurfaceVariant #C6C6C6,
          textMuted #8D8D8D). Si el widget migra a Glance podrá leer el tema. -->

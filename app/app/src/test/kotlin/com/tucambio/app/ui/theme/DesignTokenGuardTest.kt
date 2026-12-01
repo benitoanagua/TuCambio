@@ -9,7 +9,7 @@ import kotlin.io.path.isRegularFile
 import kotlin.io.path.readText
 
 /**
- * Guard de tokens (Fase 7, ADOPCION.md): ningún literal de diseño fuera de
+ * Guard de tokens: ningún literal de diseño fuera de
  * `ui/theme/`. Falla ante:
  *  - `Color(0x…)` — los colores solo viven en `ui/theme/TcColor.kt`;
  *  - `<n>.dp` / `<n>sp` literales — espaciado/tipografía vía `TcSpacing`/`TcType`;

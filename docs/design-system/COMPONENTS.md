@@ -45,15 +45,15 @@ El origen tenía componentes acoplados a su modelo (`TransactionCard`, `Exchange
 | Componente objetivo | Responsabilidad | Modelo | Reemplaza |
 |---|---|---|---|
 | `TcEvidenceViewer` | Visualización de evidencia | `Evidence` | `EvidenceImages.kt` |
-| `TcExchangeRateCard` | Tarjeta de tasa Compra/Venta con dirección, vigencia y estado | `ExchangeRate` + `CurrencyPair` | `ExchangeRateCard` (Tu-Pago-App) |
-| `TcTransactionCard` | Tarjeta genérica monto + `TcStatusChip` + fila secundaria | — (presentacional) | `TransactionCard` (Tu-Pago-App) |
-| `TcTopBar` | Top bar global: título de ruta, badge de rol, campana con contador | — (presentacional) | `RoleAwareTopBar`/`TpBrandTopBar` (Tu-Pago-App) |
+| `TcExchangeRateCard` | Tarjeta de tasa Compra/Venta con dirección, vigencia y estado | `ExchangeRate` + `CurrencyPair` | — |
+| `TcTransactionCard` | Tarjeta genérica monto + `TcStatusChip` + fila secundaria | — (presentacional) | — |
+| `TcTopBar` | Top bar global: título de ruta, badge de rol, campana con contador | — (presentacional) | — |
 
-`TcExchangeRateCard`, `TcTransactionCard` y `TcTopBar` se implementaron en la auditoría de paridad UI/UX (`docs/ui-ux-parity/`): reproducen los patrones visuales del origen sobre los tokens `Tc*`, sin acoplarse a los modelos de Tu-Pago-App.
+`TcExchangeRateCard`, `TcTransactionCard` y `TcTopBar` implementan los patrones visuales canónicos del dominio sobre los tokens `Tc*`.
 
 Nota Fase 5: `TcCashDifferenceIndicator` **no aplica** — TuCambio no modela arqueo físico (esperado vs. contado); `CajaClosing` es un snapshot de saldos del sistema, no una conciliación de caja registradora. Si el producto introduce esa conciliación, el componente se crea entonces.
 
-Regla: se crean cuando la fase correspondiente de `ADOPCION.md` los necesita, no antes.
+Regla: se crean cuando una pantalla los necesita, no antes.
 
 ## 3. Mapeo desde los componentes actuales (`ui/Components.kt`)
 
@@ -66,7 +66,7 @@ Regla: se crean cuando la fase correspondiente de `ADOPCION.md` los necesita, no
 | `ErrorText` | `TcTextField` (error) / `TcErrorState` | wrapper deprecado con `TcColor.Error` |
 | `LoadingBox` | `TcLoading` | wrapper deprecado |
 
-Los wrappers de `ui/Components.kt` están marcados `@Deprecated` y se eliminan cuando la última pantalla migre (fases 2–6 de `ADOPCION.md`).
+No existen wrappers heredados: toda la UI usa la API `Tc*`.
 
 ## 4. Variantes de tasa y operación
 
@@ -105,4 +105,4 @@ Antes de crear un componente nuevo: buscar en este inventario, revisar si una co
 
 ## 11. UIKit-only / reservados
 
-Los componentes del sistema que aún no tienen consumidores de producto permanecen como **UIKit** y no se eliminan por falta de uso. Mientras las pantallas no estén migradas (ver `ADOPCION.md`), **todos** los componentes de este documento son UIKit-only. Cuando una auditoría encuentre un componente sin consumidor tras la migración, se marca aquí; no se introduce artificialmente en una pantalla.
+Los componentes del sistema que aún no tienen consumidores de producto permanecen como **UIKit** y no se eliminan por falta de uso. No se introducen artificialmente en una pantalla sin necesidad real.

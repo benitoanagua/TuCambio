@@ -22,10 +22,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// ── Home por rol (paridad con HomeSocio/HomeAdmin/HomeOperadora* de
-// Tu-Pago-App, adaptado al dominio TuCambio: pares de monedas, operaciones,
-// movimientos, incidencias y caja). La navegación llega por callbacks;
-// la autorización real sigue en casos de uso y RLS.
+// ── Home por rol: cada capacidad ve su panel (pares de monedas,
+// operaciones, movimientos, incidencias y caja). La navegación llega por
+// callbacks; la autorización real sigue en casos de uso y RLS.
 
 @Composable
 fun HomeScreen(
@@ -98,7 +97,7 @@ private fun VigenteRateCards(vm: AppViewModel) {
     }
 }
 
-/** Tile de métrica con acento de categoría (paridad MetricCard de Tu-Pago). */
+/** Tile de métrica con acento de categoría. */
 @Composable
 private fun MetricTile(
     value: String,

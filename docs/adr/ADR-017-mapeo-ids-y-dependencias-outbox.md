@@ -26,7 +26,7 @@ backend real había tres huecos:
 1. **Contrato explícito** (`SyncCommands.kt`): los enums se traducen con
    funciones explícitas (`remoteMovementRole`, `remoteTargetStatus`),
    nunca `enum.name`. El contrato queda fijado por vectores compartidos
-   en `docs/migration/vectors/sync-contract.json`, verificados por
+   en `contracts/vectors/sync-contract.json`, verificados por
    `SyncContractTest` en app (payloads generados == vectores) y en
    backend (deserialización en los Request DTO + enums permitidos leídos
    del SQL por regex; casos inválidos rechazados).

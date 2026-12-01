@@ -2,11 +2,11 @@
 
 ## Design System — TuCambio
 
-> **Versión:** 1.0 (adoptado de Tu-Pago-App v3.2, ver ADR-028)
+> **Versión:** 1.0 (ver ADR-028)
 > **Estado:** Modularizado — este archivo es un índice, no la fuente de valores
 > **Plataforma:** Android (minSdk 26) · Kotlin · Jetpack Compose · Material3
 > **Design Influence:** IBM Carbon Design System — TuCambio adapta los principios de Carbon (data-first, jerarquía tipográfica, consistencia modular, accesibilidad por defecto) al ecosistema Material3 de Jetpack Compose.
-> **Prefijo de API:** `Tc*` (tokens `TcColor`, `TcSpacing`, `TcType`…; componentes `TcPrimaryButton`, `TcCard`…). El prefijo `Tp*` pertenece a Tu-Pago-App y no debe aparecer en este repositorio.
+> **Prefijo de API:** `Tc*` (tokens `TcColor`, `TcSpacing`, `TcType`…; componentes `TcPrimaryButton`, `TcCard`…).
 
 ---
 
@@ -25,7 +25,6 @@
 | [GOVERNANCE.md](docs/design-system/GOVERNANCE.md) | ¿Cómo evoluciona el sistema? | Proponer un cambio al sistema |
 | [CONTRIBUTING.md](docs/design-system/CONTRIBUTING.md) | ¿Cómo contribuyo? | Extender el sistema |
 | [IA_GUIDE.md](docs/design-system/IA_GUIDE.md) | ¿Qué debo hacer como agente IA? | **Punto de partida para cualquier agente IA** |
-| [ADOPCION.md](docs/design-system/ADOPCION.md) | ¿Qué falta migrar? — plan por fases de las pantallas actuales | Planificar o revisar la adopción |
 
 Otros documentos de apoyo copiados del origen: [FOUNDATIONS.md](docs/design-system/FOUNDATIONS.md), [COMPONENT-STATES.md](docs/design-system/COMPONENT-STATES.md), [SCREEN-ARCHITECTURE.md](docs/design-system/SCREEN-ARCHITECTURE.md), [UI_UX_STANDARDIZATION.md](docs/design-system/UI_UX_STANDARDIZATION.md).
 

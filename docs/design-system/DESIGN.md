@@ -31,7 +31,7 @@ El contenido no debe quedar centrado arbitrariamente si eso rompe las líneas de
 
 ## 4. Componentes
 
-Los componentes de `ui/components/` son el vocabulario oficial: `TcButtons`, `TcCard`, `TcTextField`, `TcChips`, `TcFeedback`, `TcStatePanel`, `TcTileGrid`, `TcOfflineBanner`, `MoneyDisplay`. Los componentes de dominio (`TcOperationCard`, `TcRateCard`…) se construyen según `COMPONENTS.md` §2. Las pantallas actuales aún usan `ui/Components.kt` (ver `ADOPCION.md`).
+Los componentes de `ui/components/` son el vocabulario oficial: `TcButtons`, `TcCard`, `TcTextField`, `TcChips`, `TcFeedback`, `TcStatePanel`, `TcTileGrid`, `TcOfflineBanner`, `MoneyDisplay`. Los componentes de dominio (`TcOperationCard`, `TcRateCard`…) se construyen según `COMPONENTS.md` §2. Las pantallas usan exclusivamente la API `Tc*`.
 
 Antes de crear otro componente:
 
@@ -53,7 +53,7 @@ Compra y Venta son **terminología de usuario** sobre una operación genérica `
 
 ## 6. Modales y jerarquía de acciones
 
-La geometría de diálogos (ancho máximo, margen lateral, padding, superficie y scrim) es única y sale de `TcComponentTokens.Modal` / `TcGrid.ModalMaxWidth`. Las confirmaciones críticas usan `TcConfirmationDialog`. Las pantallas actuales usan `AlertDialog` de Material directamente y migrarán en la Fase 2 de `ADOPCION.md`. Los features no deben crear anchos propios.
+La geometría de diálogos (ancho máximo, margen lateral, padding, superficie y scrim) es única y sale de `TcComponentTokens.Modal` / `TcGrid.ModalMaxWidth`. Las confirmaciones críticas usan `TcConfirmationDialog`. Las confirmaciones críticas usan `TcConfirmationDialog`; el resto de diálogos usa los componentes `Tc*` de feedback. Los features no deben crear anchos propios.
 
 Dentro de un modal debe existir una única acción primaria. `Cancelar`/`Volver` usan una variante secundaria o textual; las acciones irreversibles usan una variante destructiva cuando corresponda.
 

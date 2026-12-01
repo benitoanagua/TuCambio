@@ -24,14 +24,14 @@ Consolida lo que un agente debe hacer antes, durante y después de modificar la 
 5. **UX.md** — flujo, capacidades y sincronización
 6. **CONTENT.md** — terminología y copy
 7. **MOTION.md** / **ACCESSIBILITY.md** — si hay animación o interacción
-8. **ADOPCION.md** — en qué fase de migración está la pantalla que se toca
+8. **COMPONENTS.md** — qué componentes `Tc*` y de dominio existen para la pantalla que se toca
 
 Específico de TuCambio:
 
 9. `INDICE_MAESTRO.md` y `especificacion/` — **autoridad funcional**. La UI no redefine reglas de negocio.
 10. `especificacion/09-estados/` y `OperationStatus` (`domain/model/Operation.kt`) — máquina de estados de la operación. **No duplicar lógica de transiciones en la UI**: usar `allowedTransitions()` / `canTransitionTo()`.
 11. `especificacion/14-permisos/` y `RoleCapabilities` (`domain/model/UserProfile.kt`) — qué capacidad ve qué pantalla.
-12. `docs/migration/` (ADRs, `gap-analysis.md`) — decisiones vigentes, p. ej. ADR-018 (pantalla de sincronización) y ADR-011 (cierre de caja).
+12. `docs/adr/` — decisiones vigentes, p. ej. ADR-018 (pantalla de sincronización) y ADR-011 (cierre de caja).
 
 ---
 
@@ -91,10 +91,10 @@ SIEMPRE:
 
 ## 6. Al modificar el alcance de una pantalla o feature
 
-1. Revisar el impacto en `especificacion/` (si cambia una regla, se cambia primero allí) y en `docs/migration/functional-migration-matrix.md`.
-2. Si la decisión es nueva o revierte otra, registrar un ADR en `docs/migration/` con el siguiente número libre.
+1. Revisar el impacto en `especificacion/` (si cambia una regla, se cambia primero allí).
+2. Si la decisión es nueva o revierte otra, registrar un ADR en `docs/adr/` con el siguiente número libre.
 3. Confirmar que la matriz capacidad × pantalla sigue siendo consistente.
-4. No agregar narrativa de "qué se hizo hoy" a la especificación; el historial vive en ADRs, `gap-analysis.md` y git.
+4. No agregar narrativa de "qué se hizo hoy" a la especificación; el historial vive en ADRs y git.
 
 ## 7. Al crear o modificar un componente
 
@@ -114,7 +114,7 @@ SIEMPRE:
 
 - No introducir un cambio visual "de una sola vez" sin revisar los documentos del sistema.
 - No proponer un rediseño completo cuando el problema es puntual (GOVERNANCE.md).
-- No migrar pantallas fuera del orden de `ADOPCION.md` sin justificarlo.
+- No crear variantes de componentes `Tc*` sin justificarlo en COMPONENTS.md.
 - No mezclar especificación con bitácora de cambios.
 
 ## 10. Checklist final

@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 
 /**
  * PR-31/ADR-017: valida el contrato compartido
- * `docs/migration/vectors/sync-contract.json` contra los DTO del backend.
+ * `contracts/vectors/sync-contract.json` contra los DTO del backend.
  * Cada payload válido debe deserializar en su Request DTO; los enums se
  * comprueban contra las listas extraídas por regex de las migraciones SQL
  * (las mismas constantes quedan verificadas contra el SQL en
@@ -33,8 +33,8 @@ class SyncContractTest {
 
     private fun vectorsFile(): File {
         val candidates = listOf(
-            "../docs/migration/vectors/sync-contract.json",
-            "docs/migration/vectors/sync-contract.json",
+            "../contracts/vectors/sync-contract.json",
+            "contracts/vectors/sync-contract.json",
         )
         return candidates.map(::File).firstOrNull { it.isFile }
             ?: error("No se encontró sync-contract.json")

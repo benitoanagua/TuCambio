@@ -29,8 +29,8 @@ import java.time.Instant
 /**
  * Regresión visual de componentes Tc* sin emulador: Robolectric +
  * Compose UI test + Roborazzi. Los golden files viven en
- * `app/src/test/screenshots/`; se graban con `recordRoborazziDebug` y se
- * verifican con `verifyRoborazziDebug` / `compareRoborazziDebug`.
+ * `app/build/roborazzi/goldens/`; se graban con `visualRecord` y se
+ * verifican con `visualVerify` / `visualCompare` (nunca se versionan).
  *
  * `setContent` solo puede invocarse una vez por test, por eso cada
  * captura es un @Test independiente. Todos los fixtures son

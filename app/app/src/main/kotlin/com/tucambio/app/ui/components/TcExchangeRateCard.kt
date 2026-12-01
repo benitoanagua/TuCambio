@@ -21,8 +21,7 @@ enum class TcRateDirection(val label: String) {
 }
 
 /**
- * Tarjeta canónica de tasa (paridad `ExchangeRateCard` de Tu-Pago-App,
- * COMPONENTS.md §2): contenedor de categoría Compra/Venta, dirección del
+ * Tarjeta canónica de tasa (COMPONENTS.md §2): contenedor de categoría Compra/Venta, dirección del
  * par, importe en Mono tabular, subtítulo de vigencia y estado opcional.
  */
 @Composable

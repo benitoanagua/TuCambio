@@ -78,7 +78,7 @@ app/app/src/main/kotlin/com/tucambio/app/ui/
 ├── components/             (Foundation: TcButtons, TcCard, TcTextField, TcChips, TcFeedback…)
 ├── layout/                 (TcPage, TcPageHeader, TcSection…)
 └── screens/
-    └── <Feature>Screens.kt (pantallas; migran a Tc* según ADOPCION.md)
+    └── <Feature>Screens.kt (pantallas; usan exclusivamente la API Tc*)
 
 app/app/src/main/res/font/  (IBM Plex Sans / Mono, SIL OFL 1.1)
 ```

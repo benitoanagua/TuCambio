@@ -1,6 +1,6 @@
 # TuCambio — UI/UX Standardization
 
-> **Versión:** 1.0 (adoptado de Tu-Pago-App v2.0, ver ADR-028)  
+> **Versión:** 1.0 (ver ADR-028)  
 > **Estado:** Vigente  
 > **Relacionado:** `DESIGN.md`, `TOKENS.md`, `COMPONENTS.md`, `PATTERNS.md`, `IA_GUIDE.md`
 
@@ -96,7 +96,7 @@ La geometría de los diálogos estándar sale de `TcComponentTokens.Modal` y `Tc
 - acciones irreversibles con `TcDangerButton`;
 - errores de validación próximos al campo o a la acción que los provoca.
 
-Los `AlertDialog` de Material que usan hoy las pantallas (selector de perfil con PIN, vinculación de identidad) migran en la Fase 2 de `ADOPCION.md`. Los editores de pantalla completa pueden conservar un `Dialog` propio si la excepción queda documentada.
+Las pantallas usan los componentes `Tc*` de feedback para confirmaciones; los editores de pantalla completa pueden conservar un `Dialog` propio si la excepción queda documentada.
 
 ---
 
@@ -175,7 +175,7 @@ Los componentes compartidos deben centralizar estas garantías cuando sea posibl
 
 ## 10. Texto y contenido
 
-- Los labels de destinos de navegación y secciones viven en una única fuente (hoy el `NavItem` de `TuCambioApp`; la Fase 3 de `ADOPCION.md` los centraliza). No duplicar nombres de pantallas como strings locales.
+- Los labels de destinos de navegación y secciones viven en una única fuente (el `NavItem` de `TuCambioApp`). No duplicar nombres de pantallas como strings locales.
 - Los textos dinámicos (nombres, montos, fechas, motivos) pueden construirse localmente.
 - Las etiquetas de estado salen de los `label` de los enums del dominio.
 - Las acciones destructivas nombran la acción: `Rechazar`, `Sí, cancelar operación`, `Descartar`.
@@ -290,4 +290,4 @@ No crear componentes con nombres de proveedor, color, versión o pantalla (`Gree
 - [ ] `COMPONENTS.md` refleja la API.
 - [ ] `UI_UX_STANDARDIZATION.md` refleja las reglas.
 - [ ] `IA_GUIDE.md` contiene las reglas operativas para futuros agentes.
-- [ ] Si la decisión es nueva, existe un ADR en `docs/migration/`.
+- [ ] Si la decisión es nueva, existe un ADR en `docs/adr/`.

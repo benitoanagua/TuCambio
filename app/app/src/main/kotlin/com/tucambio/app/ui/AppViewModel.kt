@@ -236,7 +236,7 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val syncUnavailableReason: String? get() = container.syncUnavailableReason()
 
-    // Preferencia de tema persistida (Fase 1): sin valor guardado → DARK,
+    // Preferencia de tema persistida: sin valor guardado → DARK,
     // el modo primario del sistema de diseño.
     val themeMode: StateFlow<ThemeMode> = container.themePreferenceStore.observe()
         .map { name -> ThemeMode.entries.firstOrNull { it.name == name } ?: ThemeMode.DARK }

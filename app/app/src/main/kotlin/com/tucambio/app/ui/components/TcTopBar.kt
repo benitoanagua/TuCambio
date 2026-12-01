@@ -23,8 +23,8 @@ import com.tucambio.app.ui.theme.TcType
 import com.tucambio.app.ui.theme.TcTypography
 
 /**
- * Barra superior global (paridad `RoleAwareTopBar`/`TpBrandTopBar` de
- * Tu-Pago-App): título de la ruta actual, badge del rol activo y campana
+ * Barra superior global: título de la ruta actual, badge del rol
+ * activo y campana
  * de notificaciones con contador de no leídas.
  */
 @OptIn(ExperimentalMaterial3Api::class)

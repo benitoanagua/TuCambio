@@ -14,7 +14,7 @@ fun interface RemoteMembershipVerifier {
     suspend fun verify(remoteUserId: String, organizationId: String): Boolean
 }
 
-/** Verificador provisional que niega toda autorización remota (fail-closed). */
+/** Verificador que niega toda autorización remota mientras no haya integración (fail-closed). */
 object DenyAllRemoteMembershipVerifier : RemoteMembershipVerifier {
     override suspend fun verify(remoteUserId: String, organizationId: String): Boolean = false
 }

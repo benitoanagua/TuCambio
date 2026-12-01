@@ -1,7 +1,7 @@
 # Plataforma Supabase de TuCambio
 
 **Estado:** arquitectura adoptada; implementación progresiva.  
-**Fuente de verdad:** `MIGRACION_TU_PAGO_APP.md`, ADR-TC-001, ADR-TC-002 y ADR-TC-003.
+**Fuente de verdad:** `../especificacion/` e `../docs/adr/`.
 
 ## Principio
 

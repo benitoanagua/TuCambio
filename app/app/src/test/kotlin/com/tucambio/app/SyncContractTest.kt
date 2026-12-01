@@ -17,7 +17,7 @@ import java.math.BigDecimal
 
 /**
  * PR-31/ADR-017: los payloads que genera `SyncPayloads` deben coincidir
- * con el contrato compartido `docs/migration/vectors/sync-contract.json`,
+ * con el contrato compartido `contracts/vectors/sync-contract.json`,
  * que el backend también valida (SyncContractTest). Los fixtures usan ids
  * con formato UUID porque el contrato define el payload que viaja por el
  * cable tras la resolución de `remote_id_map`; la traducción de enums es
@@ -36,9 +36,9 @@ class SyncContractTest {
 
     private fun vectors(): JsonObject {
         val candidates = listOf(
-            "../../docs/migration/vectors/sync-contract.json",
-            "docs/migration/vectors/sync-contract.json",
-            "../docs/migration/vectors/sync-contract.json",
+            "../../contracts/vectors/sync-contract.json",
+            "contracts/vectors/sync-contract.json",
+            "../contracts/vectors/sync-contract.json",
         )
         val file = candidates.map(::File).firstOrNull { it.isFile }
             ?: error("No se encontró sync-contract.json en el repo")

@@ -14,7 +14,7 @@ import kotlinx.serialization.json.putJsonArray
  * create-operation, create-movement, associate-movement,
  * transition-movement. El payload replica los DTO de
  * `backend/.../FinancialCommands.kt` y el contrato queda fijado por
- * `docs/migration/vectors/sync-contract.json` (ver SyncContractTest).
+ * `contracts/vectors/sync-contract.json` (ver SyncContractTest).
  *
  * Los enums se traducen de forma explícita (nunca `enum.name`): el
  * servidor acepta `movement_role ∈ {ORIGIN, DESTINATION}` y

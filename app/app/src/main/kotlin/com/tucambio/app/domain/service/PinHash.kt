@@ -4,8 +4,8 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 
 /**
- * PIN local con hash salted SHA-256 ("salt$hex"). Provisional pendiente de
- * D01 (biometría/Supabase Auth); nunca se almacena el PIN en claro.
+ * PIN local con hash salted SHA-256 ("salt$hex"). Es el mecanismo local
+ * de verificación del dispositivo; nunca se almacena el PIN en claro.
  */
 object PinHash {
     private val random = SecureRandom()

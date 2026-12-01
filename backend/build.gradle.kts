@@ -33,6 +33,6 @@ tasks.test {
     useJUnitPlatform()
     systemProperty(
         "tucambio.vectors",
-        rootProject.projectDir.resolve("../docs/migration/vectors/exchange-calculation.json").absolutePath,
+        rootProject.projectDir.resolve("../contracts/vectors/exchange-calculation.json").absolutePath,
     )
 }

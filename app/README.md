@@ -1,6 +1,6 @@
 # TuCambio Android (offline-first)
 
-Aplicación Android de TuCambio migrada desde Tu-Pago-App. Funciona
+Aplicación Android de TuCambio. Funciona
 completamente en local: persistencia con Room (`tucambio.db`), sin
 dependencia de red ni de Supabase/Docker.
 
@@ -143,5 +143,3 @@ muestra el estado y el motivo de inactividad.
 - Los perfiles locales más el PIN son la identidad de operación
   offline (ADR-005); la identidad remota Supabase se vincula
   explícitamente y no concede membresía por sí sola.
-- La matriz de migración funcional está en
-  `../docs/migration/functional-migration-matrix.md`.

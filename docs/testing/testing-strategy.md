@@ -42,7 +42,7 @@ scripts/*.sh          → puntos de entrada locales
 JUnit 4.13.2, Robolectric 4.15.1, `androidx.test:core`, `room:room-testing`,
 `kotlinx-coroutines-test` 1.9.0, `unitTests.isIncludeAndroidResources = true`,
 esquemas Room exportados como assets para `MigrationTestHelper`, vector de
-paridad `docs/migration/vectors/` vía `-Dtucambio.vectors`.
+paridad `contracts/vectors/` vía `-Dtucambio.vectors`.
 
 ### Cambios de configuración
 

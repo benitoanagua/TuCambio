@@ -19,8 +19,8 @@ import com.tucambio.app.ui.theme.TcSpacing
 import com.tucambio.app.ui.theme.TcTypography
 
 /**
- * Tarjeta transaccional genérica (paridad `TransactionCard` de
- * Tu-Pago-App): metadata, importe con moneda, chip de estado y fila
+ * Tarjeta transaccional genérica: metadata, importe con moneda,
+ * chip de estado y fila
  * secundaria opcional. Para entidades de dominio usar
  * [TcOperationCard]/[TcMovementCard].
  */

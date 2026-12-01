@@ -56,8 +56,7 @@ data class AppSettings(
      */
     val operationExpirationHours: Long? = 24,
     /**
-     * Minuto del día UTC para el cierre automático de caja (D10 provisional:
-     * hora configurable). null = sin cierre programado.
+     * Minuto del día UTC para el cierre automático de caja. null = sin cierre programado.
      */
     val cajaClosingTimeMinutes: Int? = null,
     val seedCompleted: Boolean = false,
