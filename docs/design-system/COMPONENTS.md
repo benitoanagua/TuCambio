@@ -54,7 +54,7 @@ Diferencias deliberadas respecto al origen:
 | Inline notification | `TcOfflineBanner`, `TcStatePanel` |
 | Toast notification | `SnackbarHost` con tokens Carbon |
 | Modal | `TcAlertDialog`, `TcConfirmationDialog` |
-| Data table | `LazyColumn` + `TcCard`/`TcKvRow` (pendiente tabla densa dedicada) |
+| Data table | `TcDataTable` (densa, ordenable, selección, estado vacío) |
 | Progress / steps | `CircularProgressIndicator` en `TcLoading` |
 | Loading / skeleton | `TcLoading` |
 | Header / side nav | `TcTopBar`, `TcBottomNav` |

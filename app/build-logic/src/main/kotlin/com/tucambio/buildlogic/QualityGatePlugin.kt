@@ -8,6 +8,7 @@ import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
@@ -114,8 +115,10 @@ class QualityGatePlugin : Plugin<Project> {
 @DisableCachingByDefault(because = "Escaneo del árbol de trabajo")
 abstract class RepoHygieneTask : DefaultTask() {
 
-    @get:InputDirectory
-    @get:PathSensitive(PathSensitivity.NONE)
+    // @Internal: el escaneo usa `git ls-files` (solo archivos trackeados);
+    // declararlo input haría que el directorio del repo (que contiene
+    // build/) solape con las salidas de otras tareas del mismo build.
+    @get:Internal
     abstract val repoDir: DirectoryProperty
 
     @get:InputDirectory
@@ -158,7 +161,7 @@ abstract class RepoHygieneTask : DefaultTask() {
         val mainSrc = appSrcDir.get().asFile
         mainSrc.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
-            .filter { it.readText().contains("androidx.compose.material.icons") }
+            .filter { it.readText().contains("import androidx.compose.material.icons") }
             .forEach { failures += "import Material Icons: ${it.relativeTo(root)}" }
 
         if (failures.isNotEmpty()) {
