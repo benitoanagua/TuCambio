@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.tucambio.app.R
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -76,7 +78,9 @@ fun TcExchangeRateCard(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        direction?.label ?: label,
+                        direction?.let {
+                            stringResource(if (it == TcRateDirection.COMPRA) R.string.compra else R.string.venta)
+                        } ?: label,
                         style = if (compact) TcTypography.LabelLarge else TcTypography.TitleMedium,
                         color = resolvedContent,
                     )
@@ -98,13 +102,13 @@ fun TcExchangeRateCard(
             if (!compact && (validFromText != null || validUntilText != null || publishedBy != null)) {
                 Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.XXS)) {
                     validFromText?.let {
-                        Text("Vigente desde $it", style = TcTypography.Metadata, color = resolvedContent.copy(alpha = 0.82f))
+                        Text(stringResource(R.string.vigente_desde_corta, it), style = TcTypography.Metadata, color = resolvedContent.copy(alpha = 0.82f))
                     }
                     validUntilText?.let {
-                        Text("Válida hasta $it", style = TcTypography.Metadata, color = resolvedContent.copy(alpha = 0.82f))
+                        Text(stringResource(R.string.valida_hasta_corta, it), style = TcTypography.Metadata, color = resolvedContent.copy(alpha = 0.82f))
                     }
                     publishedBy?.let {
-                        Text("Publicada por $it", style = TcTypography.Metadata, color = resolvedContent.copy(alpha = 0.82f))
+                        Text(stringResource(R.string.publicada_por_corta, it), style = TcTypography.Metadata, color = resolvedContent.copy(alpha = 0.82f))
                     }
                 }
             }

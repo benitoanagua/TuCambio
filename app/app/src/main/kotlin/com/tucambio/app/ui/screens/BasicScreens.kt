@@ -1,5 +1,7 @@
 package com.tucambio.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -53,11 +55,26 @@ fun ProfileSelectScreen(vm: AppViewModel) {
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
                         Text(p.displayName, style = TcType.Heading02, color = TcColor.TextPrimary)
-                        Text(
-                            "${p.role.label} — ${p.capabilities.joinToString { it.label }}",
-                            style = TcType.Body01,
-                            color = TcColor.TextSecondary,
-                        )
+                        Text(p.role.label, style = TcType.Body01, color = TcColor.TextSecondary)
+                        // Capacidades como chips cortos en vez de una línea
+                        // larga de texto.
+                        Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.XS)) {
+                            p.capabilities.take(4).forEach { cap ->
+                                Box(
+                                    Modifier.border(
+                                        BorderStroke(TcBorders.BorderThin, TcColor.BorderSubtle),
+                                        TcShapes.Tag,
+                                    ).padding(horizontal = TcSpacing.SM, vertical = TcSpacing.XXS),
+                                ) {
+                                    Text(cap.label, style = TcTypography.LabelSmall,
+                                        color = TcColor.TextSecondary, maxLines = 1)
+                                }
+                            }
+                            if (p.capabilities.size > 4) {
+                                Text("+${p.capabilities.size - 4}", style = TcTypography.LabelSmall,
+                                    color = TcColor.TextSecondary)
+                            }
+                        }
                     }
                 }
             }
@@ -65,13 +82,12 @@ fun ProfileSelectScreen(vm: AppViewModel) {
     }
 
     pinTarget?.let { p ->
-        // Diálogo con campo de texto: TcConfirmationDialog no admite
-        // contenido libre; se mantiene AlertDialog con tokens Tc*.
+        // Diálogo con campo de texto: se mantiene AlertDialog con tokens Tc*.
         TcAlertDialog(
             onDismissRequest = { pinTarget = null },
             containerColor = TcColor.SuperficiePrimaria,
             title = {
-                Text("Entrar como ${p.displayName}", style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary)
+                Text(stringResource(R.string.entrar_como, p.displayName), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary)
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
@@ -163,9 +179,9 @@ fun MoreScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
                             TcSwitcherOption(
                                 value = mode,
                                 label = when (mode) {
-                                    ThemeMode.LIGHT -> "Claro"
-                                    ThemeMode.DARK -> "Oscuro"
-                                    ThemeMode.SYSTEM -> "Sistema"
+                                    ThemeMode.LIGHT -> stringResource(R.string.claro)
+                                    ThemeMode.DARK -> stringResource(R.string.oscuro)
+                                    ThemeMode.SYSTEM -> stringResource(R.string.sistema)
                                 },
                             )
                         },
@@ -284,8 +300,9 @@ fun NotificationsScreen(vm: AppViewModel) {
         verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03),
     ) {
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.notificaciones), style = TcType.Heading03, color = TcColor.TextPrimary)
+            // El título de la pantalla ya lo muestra la barra superior;
+            // aquí queda la acción "marcar leídas".
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 TcTextButton(onClick = {
                     vm.run { vm.notificationsRepo.markAllRead() }
                 }) { Text(stringResource(R.string.marcar_leidas)) }

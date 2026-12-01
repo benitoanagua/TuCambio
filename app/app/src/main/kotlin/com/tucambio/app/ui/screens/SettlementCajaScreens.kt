@@ -65,10 +65,9 @@ fun LiquidationsScreen(vm: AppViewModel) {
     val eligibleForPayout = operations.filter { it.status == OperationStatus.EN_LIQUIDACION }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()), verticalArrangement = Arrangement.spacedBy(TcSpacing.Space04)) {
-        item { Text(stringResource(R.string.liquidaciones), style = TcType.HeadingCompact02) }
-
         item {
-            TcSection(title = "Pagos de destino (${payouts.size})") {
+            TcSection(title = stringResource(R.string.seccion_con_total,
+                stringResource(R.string.pagos_destino), payouts.size)) {
                 TcCard {
 
                 payouts.take(20).forEach { p ->
@@ -92,7 +91,8 @@ fun LiquidationsScreen(vm: AppViewModel) {
         }
 
         item {
-            TcSection(title = "Operaciones en liquidación (${eligibleForPayout.size})") {
+            TcSection(title = stringResource(R.string.seccion_con_total,
+                stringResource(R.string.operaciones_en_liquidacion), eligibleForPayout.size)) {
                 TcCard {
 
                 eligibleForPayout.forEach { op ->
@@ -118,7 +118,8 @@ fun LiquidationsScreen(vm: AppViewModel) {
         }
 
         item {
-            TcSection(title = "Lotes (${batches.size})") {
+            TcSection(title = stringResource(R.string.seccion_con_total,
+                stringResource(R.string.lotes), batches.size)) {
                 TcCard {
 
                 batches.forEach { b ->
@@ -199,10 +200,11 @@ fun LiquidationsScreen(vm: AppViewModel) {
         TcAlertDialog(
             onDismissRequest = { payoutOp = null },
             containerColor = TcColor.SuperficiePrimaria,
-            title = { Text("Registrar pago — ${op.id.take(13)}") },
+            title = { Text(stringResource(R.string.registrar_pago_op, op.id.take(13))) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
-                    Text("Monto final esperado: ${op.finalTargetAmount?.let { formatMoneyShort(it) } ?: "—"}",
+                    Text(stringResource(R.string.monto_final_esperado,
+                        op.finalTargetAmount?.let { formatMoneyShort(it) } ?: "—"),
                         style = TcType.Label01)
                     TcTextField(payoutAmount, { payoutAmount = it }, label = stringResource(R.string.monto), singleLine = true)
                     TcTextField(payoutRef, { payoutRef = it }, label = stringResource(R.string.referencia), singleLine = true)
@@ -243,13 +245,14 @@ fun LiquidationsScreen(vm: AppViewModel) {
             title = { Text(stringResource(R.string.pago_externo_del_lote)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
-                    Text("Total esperado: ${expectedTotal?.let { formatMoneyShort(it) } ?: "—"}",
+                    Text(stringResource(R.string.total_esperado,
+                        expectedTotal?.let { formatMoneyShort(it) } ?: "—"),
                         style = TcType.Label01)
                     Text(stringResource(R.string.el_importe_debe_ser_exactamente_la_suma_de_las_o),
                         style = TcType.Label01,
                         color = TcColor.TextSecondary)
                     TcTextField(batchPayAmount, { batchPayAmount = it },
-                        label = "Importe total ($batchCurrency)", singleLine = true)
+                        label = stringResource(R.string.importe_total_moneda, batchCurrency), singleLine = true)
                     TcTextField(batchPayRef, { batchPayRef = it },
                         label = stringResource(R.string.referencia_del_pago), singleLine = true)
                     TcTextField(batchPayInstitution, { batchPayInstitution = it },
@@ -312,7 +315,6 @@ fun CajaScreen(vm: AppViewModel) {
     val currencies by vm.currencies.collectAsStateWithLifecycle()
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()), verticalArrangement = Arrangement.spacedBy(TcSpacing.Space04)) {
-        item { Text(stringResource(R.string.caja), style = TcType.HeadingCompact02) }
         item {
             TcSection(title = stringResource(R.string.saldos_por_moneda_confirmados)) {
                 TcCard {
@@ -336,13 +338,18 @@ fun CajaScreen(vm: AppViewModel) {
                         style = TcType.Label01)
                 }
                 cpSummary.forEach { s ->
-                    val sign = if (s.balance.signum() >= 0) "a favor" else "en contra"
+                    // El signo se expresa con la palabra ("a favor"/"en
+                    // contra") y el importe en valor absoluto: un saldo
+                    // negativo con "en contra" no debe leerse doble.
+                    val sign = if (s.balance.signum() >= 0)
+                        stringResource(R.string.a_favor) else stringResource(R.string.en_contra)
                     Column(Modifier.padding(vertical = TcSpacing.Space01)) {
                         Text("${s.counterparty.name} · ${s.currencyCode}",
                             style = TcType.Body01)
                         Text(
-                            "Saldo $sign: ${s.balance.setScale(2, RoundingMode.HALF_EVEN)}" +
-                                " · pendiente ${s.pendingIn.subtract(s.pendingOut).setScale(2, RoundingMode.HALF_EVEN)}",
+                            stringResource(R.string.saldo_signo, sign,
+                                s.balance.abs().setScale(2, RoundingMode.HALF_EVEN),
+                                s.pendingIn.subtract(s.pendingOut).setScale(2, RoundingMode.HALF_EVEN)),
                             style = TcType.Label01,
                             color = TcColor.TextSecondary,
                         )
@@ -368,7 +375,8 @@ fun CajaScreen(vm: AppViewModel) {
         }
         item {
             val unassociated by vm.unassociatedMovementsFlow.collectAsStateWithLifecycle()
-            TcSection(title = "Movimientos sin operación (${unassociated.size})") {
+            TcSection(title = stringResource(R.string.seccion_con_total,
+                stringResource(R.string.movimientos_sin_operacion), unassociated.size)) {
                 TcCard {
 
                 if (unassociated.isEmpty()) {
@@ -387,7 +395,8 @@ fun CajaScreen(vm: AppViewModel) {
             }
         }
         item {
-            TcSection(title = "Movimientos recientes (${movements.size})") {
+            TcSection(title = stringResource(R.string.seccion_con_total,
+                stringResource(R.string.movimientos_recientes), movements.size)) {
                 TcCard {
 
                 movements.take(30).forEach { m ->
@@ -412,7 +421,8 @@ fun CajaScreen(vm: AppViewModel) {
             }
         }
         item {
-            TcSection(title = "Cierres (${closings.size})") {
+            TcSection(title = stringResource(R.string.seccion_con_total,
+                stringResource(R.string.cierres), closings.size)) {
                 TcCard {
 
                 closings.forEach { c ->
@@ -421,11 +431,12 @@ fun CajaScreen(vm: AppViewModel) {
                             style = TcType.Label01,
                             color = TcColor.TextSecondary)
                         c.totalsSnapshot?.let {
-                            Text("Período: $it", style = TcType.Label01,
+                            Text(stringResource(R.string.periodo_label, it), style = TcType.Label01,
                                 color = TcColor.TextSecondary)
                         }
                         if (c.isReopened) {
-                            Text("REABIERTO ${formatInstant(c.reopenedAt!!)} por ${c.reopenedBy}: ${c.reopenReason}",
+                            Text(stringResource(R.string.reabierto_detalle,
+                                formatInstant(c.reopenedAt!!), c.reopenedBy ?: "", c.reopenReason ?: ""),
                                 style = TcType.Label01,
                                 color = TcColor.Error)
                         } else if (me.can(Capability.ADMINISTRAR)) {
@@ -569,8 +580,11 @@ fun IncidencesScreen(vm: AppViewModel) {
     val me = profile ?: return
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()), verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
-        item { Text(stringResource(R.string.incidencias), style = TcType.HeadingCompact02) }
         items(incidences, key = { it.id }) { inc ->
+            // Resoluciones por defecto: se capturan en composición porque
+            // los onClick no son contexto composable.
+            val resueltaManual = stringResource(R.string.resuelta_manualmente)
+            val sinAccionLabel = stringResource(R.string.sin_accion)
             TcCard(Modifier.fillMaxWidth()) {
                 Column(Modifier) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -581,17 +595,17 @@ fun IncidencesScreen(vm: AppViewModel) {
                     Text("${inc.entityType}:${inc.entityId.take(13)} · ${formatInstant(inc.createdAt)}",
                         style = TcType.Label01,
                         color = TcColor.TextSecondary)
-                    inc.resolution?.let { Text("Resolución: $it", style = TcType.Label01) }
+                    inc.resolution?.let { Text(stringResource(R.string.resolucion_label, it), style = TcType.Label01) }
                     if (inc.status == IncidenceStatus.ABIERTA || inc.status == IncidenceStatus.EN_REVISION) {
                         Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                             TcTextButton(onClick = {
                                 vm.run { incUC.transition(me, inc.id, IncidenceStatus.EN_REVISION, null) }
                             }) { Text(stringResource(R.string.revisar)) }
                             TcTextButton(onClick = {
-                                vm.run { incUC.transition(me, inc.id, IncidenceStatus.RESUELTA, "Resuelta manualmente") }
+                                vm.run { incUC.transition(me, inc.id, IncidenceStatus.RESUELTA, resueltaManual) }
                             }) { Text(stringResource(R.string.resolver)) }
                             TcTextButton(onClick = {
-                                vm.run { incUC.transition(me, inc.id, IncidenceStatus.DESCARTADA, "Sin acción") }
+                                vm.run { incUC.transition(me, inc.id, IncidenceStatus.DESCARTADA, sinAccionLabel) }
                             }) { Text(stringResource(R.string.descartar)) }
                         }
                     }
@@ -631,9 +645,9 @@ fun ReportsScreen(vm: AppViewModel) {
             runCatching {
                 context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
                     it.write(csvToExport)
-                } ?: error("No se pudo abrir el archivo de destino")
-            }.onSuccess { vm.notify("CSV exportado") }
-                .onFailure { vm.notify("No se pudo exportar: ${it.message}") }
+                } ?: error(context.getString(R.string.no_se_pudo_abrir_destino))
+            }.onSuccess { vm.notify(context.getString(R.string.csv_exportado)) }
+                .onFailure { vm.notify(context.getString(R.string.no_se_pudo_exportar, it.message ?: "")) }
         }
     }
 
@@ -683,7 +697,6 @@ fun ReportsScreen(vm: AppViewModel) {
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin())) {
-        Text(stringResource(R.string.reportes_e_historial), style = TcType.HeadingCompact02)
         Spacer(Modifier.height(TcSpacing.Space03))
         TabRow(selectedTabIndex = tab) {
             listOf(stringResource(R.string.operaciones), stringResource(R.string.movimientos),
@@ -712,18 +725,18 @@ fun ReportsScreen(vm: AppViewModel) {
             0 -> {
                 val byStatus = filteredOperations.groupingBy { it.status }.eachCount()
                     .entries.joinToString(" ") { "${it.key.label}:${it.value}" }
-                "Ops: ${filteredOperations.size} — $byStatus"
+                stringResource(R.string.ops_resumen, filteredOperations.size, byStatus)
             }
             1 -> ReportExport.confirmedNetByCurrency(filteredMovements).entries
                 .joinToString(" ") { "${it.key}=${it.value.stripTrailingZeros().toPlainString()}" }
-                .ifBlank { "Sin movimientos confirmados" }
+                .ifBlank { stringResource(R.string.sin_movimientos_confirmados) }
             2 -> filteredPayouts.groupBy { it.amount.currencyCode }
                 .mapValues { (_, l) -> l.fold(BigDecimal.ZERO) { a, p -> a + p.amount.amount } }
                 .entries.joinToString(" ") { "${it.key}=${it.value.stripTrailingZeros().toPlainString()}" }
-                .ifBlank { "Sin pagos" }
-            3 -> "Incidencias: ${filteredIncidences.size} — abiertas " +
+                .ifBlank { stringResource(R.string.sin_pagos) }
+            3 -> stringResource(R.string.incidencias_resumen, filteredIncidences.size,
                 filteredIncidences.count { it.status == IncidenceStatus.ABIERTA ||
-                    it.status == IncidenceStatus.EN_REVISION }
+                    it.status == IncidenceStatus.EN_REVISION })
             else -> ""
         }
         if (totalsText.isNotEmpty()) {
@@ -762,11 +775,11 @@ fun ReportsScreen(vm: AppViewModel) {
                     TcCard(Modifier.fillMaxWidth()) {
                         Column(Modifier) {
                             Text("${formatInstant(c.closedAt)} — ${c.closedBy}" +
-                                (if (c.isReopened) " · REABIERTO" else ""))
-                            Text("Saldos: ${c.balancesSnapshot}",
+                                (if (c.isReopened) " · ${stringResource(R.string.reabierto_corto)}" else ""))
+                            Text(stringResource(R.string.saldos_label, c.balancesSnapshot),
                                 style = TcType.Label01)
                             c.totalsSnapshot?.let {
-                                Text("Período: $it", style = TcType.Label01)
+                                Text(stringResource(R.string.periodo_label, it), style = TcType.Label01)
                             }
                         }
                     }
@@ -830,7 +843,7 @@ fun EvidencesScreen(vm: AppViewModel) {
                 actor = me, kind = kind, fileName = fileName,
                 mimeType = mimeType, bytes = bytes,
             )
-            notify("Evidencia registrada")
+            notify(context.getString(R.string.evidencia_registrada))
         }
     }
 
@@ -872,7 +885,7 @@ fun EvidencesScreen(vm: AppViewModel) {
     }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()), verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
-        item { Text(stringResource(R.string.evidencias), style = TcType.HeadingCompact02) }
+        // El título de la pantalla ya lo muestra la barra superior.
 
         // Imagen compartida pendiente de registrar.
         shared?.let { img ->
@@ -908,7 +921,7 @@ fun EvidencesScreen(vm: AppViewModel) {
                                         cropped, "$base-crop.jpg", "image/jpeg",
                                     )
                                 } else {
-                                    vm.notify("No se pudo recortar la imagen")
+                                    vm.notify(context.getString(R.string.no_se_pudo_recortar))
                                 }
                                 vm.clearSharedImage()
                             }
@@ -921,7 +934,7 @@ fun EvidencesScreen(vm: AppViewModel) {
                                     editingBytes = bytes
                                     editingName = img.displayName
                                 } else {
-                                    vm.notify("No se pudo leer la imagen")
+                                    vm.notify(context.getString(R.string.no_se_pudo_leer_imagen))
                                 }
                             }
                         }) { Text(stringResource(R.string.editar_imagen)) }
@@ -964,9 +977,9 @@ fun EvidencesScreen(vm: AppViewModel) {
                     }
                     Text("${e.kind.label} · ${e.mimeType} · ${e.sizeBytes / 1024} KB",
                         style = TcType.Label01)
-                    e.operationId?.let { Text("Op: ${it.take(13)}", style = TcType.Label01) }
-                    e.movementId?.let { Text("Mov: ${it.take(13)}", style = TcType.Label01) }
-                    e.reviewNote?.let { Text("Nota: $it", style = TcType.Label01) }
+                    e.operationId?.let { Text(stringResource(R.string.op_prefijo, it.take(13)), style = TcType.Label01) }
+                    e.movementId?.let { Text(stringResource(R.string.mov_prefijo, it.take(13)), style = TcType.Label01) }
+                    e.reviewNote?.let { Text(stringResource(R.string.nota_prefijo, it), style = TcType.Label01) }
                     TcTextButton(onClick = {
                         previewEvidenceId = e.id
                         vm.loadEvidenceFile(e)
@@ -974,18 +987,18 @@ fun EvidencesScreen(vm: AppViewModel) {
                     if (e.mimeType.startsWith("image/")) {
                         TcTextButton(onClick = {
                             ocrEvidenceId = e.id
-                            ocrText = "Procesando OCR..."
+                            ocrText = context.getString(R.string.procesando_ocr)
                             vm.run {
                                 val bytes = evUC.readFile(e)
                                 val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                                    ?: error("No se pudo decodificar la imagen")
+                                    ?: error(context.getString(R.string.imagen_no_decodificable))
                                 val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
                                 try {
                                     val result = withContext(Dispatchers.IO) {
                                         Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, 0)))
                                     }
                                     ocrText = result.text
-                                    notify("OCR terminado: revisa manualmente el texto detectado")
+                                    notify(context.getString(R.string.ocr_terminado))
                                 } finally {
                                     recognizer.close()
                                 }
@@ -1074,7 +1087,7 @@ fun EvidencesScreen(vm: AppViewModel) {
                                     vm.run { evUC.review(me, e.id, EvidenceReviewStatus.VALIDA, null) }
                                 }) { Text(stringResource(R.string.valida)) }
                                 TcTextButton(onClick = {
-                                    vm.run { evUC.review(me, e.id, EvidenceReviewStatus.OBSERVADA, "Observada en revisión") }
+                                    vm.run { evUC.review(me, e.id, EvidenceReviewStatus.OBSERVADA, context.getString(R.string.observada_en_revision)) }
                                 }) { Text(stringResource(R.string.observar)) }
                             }
                         }

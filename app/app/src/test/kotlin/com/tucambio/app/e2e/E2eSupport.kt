@@ -71,7 +71,7 @@ abstract class E2eTestBase {
         // El DataStore de selección de perfil persiste entre tests del
         // sandbox: se limpia para que cada test arranque en el selector.
         runBlocking { container.profileRepository.selectProfile(null) }
-        vm = AppViewModel(container)
+        vm = AppViewModel(container, context.resources)
         payoutDestination = seedCatalog()
         // profiles() dispara ensureDefaults(): en la app real la siembra
         // ocurre en Application.onCreate, que no aplica a este contenedor.

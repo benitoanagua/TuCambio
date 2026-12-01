@@ -36,40 +36,60 @@ fun SyncStatusScreen(vm: AppViewModel) {
     var discardReason by remember { mutableStateOf("") }
     var restoreTarget by remember { mutableStateOf<OutboxEntry?>(null) }
     var restoreReason by remember { mutableStateOf("") }
+    var showTechDetail by remember { mutableStateOf(false) }
 
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()),
         contentPadding = PaddingValues(vertical = TcSpacing.Space06),
         verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
     ) {
-        item { TcPageHeader(stringResource(R.string.sincronizacion)) }
         item {
             TcSection(title = stringResource(R.string.estado_de_sincronizacion)) {
                 TcCard {
                     Text(
-                        "Pendientes ${counts[OutboxStatus.PENDING] ?: 0} · " +
-                            "Enviados ${counts[OutboxStatus.SENT] ?: 0} · " +
-                            "Fallidos ${counts[OutboxStatus.FAILED] ?: 0} · " +
-                            "Bloqueados ${counts[OutboxStatus.BLOCKED] ?: 0} · " +
-                            "Descartados ${counts[OutboxStatus.DISCARDED] ?: 0}",
+                        stringResource(R.string.sync_contadores,
+                            counts[OutboxStatus.PENDING] ?: 0,
+                            counts[OutboxStatus.SENT] ?: 0,
+                            counts[OutboxStatus.FAILED] ?: 0,
+                            counts[OutboxStatus.BLOCKED] ?: 0,
+                            counts[OutboxStatus.DISCARDED] ?: 0),
                         style = TcType.Body01,
                         color = TcColor.TextPrimary,
                     )
                     val reason = vm.syncUnavailableReason
-                    if (reason != null) {
-                        Text("Inactiva: $reason", style = TcType.Label01,
-                            color = TcColor.TextSecondary)
+                    Text(
+                        if (reason != null) stringResource(R.string.sync_inactiva, reason)
+                        else stringResource(R.string.sync_disponible),
+                        style = TcType.Label01,
+                        color = if (reason != null) TcColor.TextSecondary else TcColor.Success,
+                    )
+                    // Detalle técnico colapsado: variables de entorno, códigos
+                    // internos y motivo crudo del último despacho.
+                    val techDetail = listOfNotNull(
+                        vm.syncUnavailableDetail,
+                        report?.skippedReason?.takeIf { it.isNotBlank() },
+                    ).joinToString("\n").ifBlank { null }
+                    if (techDetail != null) {
+                        TcTextButton(onClick = { showTechDetail = !showTechDetail }) {
+                            Text(if (showTechDetail) stringResource(R.string.cerrar)
+                                else stringResource(R.string.sync_detalle_tecnico))
+                        }
+                        if (showTechDetail) {
+                            Text(techDetail, style = TcType.Label01,
+                                color = TcColor.TextTertiary)
+                        }
                     }
                     if (report != null) {
                         Text(
-                            "Último intento ${formatInstant(report!!.at)}: " +
-                                "${report!!.dispatched} enviados, ${report!!.failed} fallidos, " +
-                                "${report!!.retried} reintentos, ${report!!.blocked} bloqueados",
+                            stringResource(R.string.sync_ultimo_intento,
+                                formatInstant(report!!.at),
+                                report!!.dispatched, report!!.failed,
+                                report!!.retried, report!!.blocked),
                             style = TcType.Label01,
                             color = TcColor.TextSecondary,
                         )
-                        if (!report!!.skippedReason.isNullOrBlank()) {
-                            Text("Motivo: ${report!!.skippedReason}",
+                        report!!.skippedReason?.takeIf { it.isNotBlank() }?.let { code ->
+                            Text(stringResource(R.string.motivo_label, syncSkipReasonLabel(code)),
                                 style = TcType.Label01,
                                 color = TcColor.TextSecondary)
                         }
@@ -88,7 +108,7 @@ fun SyncStatusScreen(vm: AppViewModel) {
                     val failed = counts[OutboxStatus.FAILED] ?: 0
                     if (failed > 0) {
                         TcSecondaryButton(onClick = { vm.retryAllSyncFailed() }) {
-                            Text("Reintentar fallidos ($failed)")
+                            Text(stringResource(R.string.reintentar_fallidos, failed))
                         }
                     }
                 }
@@ -103,7 +123,7 @@ fun SyncStatusScreen(vm: AppViewModel) {
                             color = TcColor.TextPrimary)
                     } else {
                         Text(
-                            "Se muestran los ${entries.size} comandos. Los bloqueados esperan a sus dependencias.",
+                            stringResource(R.string.comandos_mostrados, entries.size),
                             style = TcType.Label01,
                             color = TcColor.TextSecondary,
                         )
@@ -132,15 +152,14 @@ fun SyncStatusScreen(vm: AppViewModel) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                     Text(
-                        "El comando ${target.commandType} quedará como descartado. " +
-                            "El cambio local no se borra; el motivo queda auditado.",
+                        stringResource(R.string.descartar_comando_aviso, target.commandType),
                         style = TcType.Label01,
                         color = TcColor.TextPrimary,
                     )
                     val cascade = cascadeDescendantsCount(entries, target.idempotencyKey)
                     if (cascade > 0) {
                         Text(
-                            "También se descartarán en cascada $cascade comando(s) dependiente(s).",
+                            stringResource(R.string.descartar_cascada, cascade),
                             style = TcType.Label01,
                             color = TcColor.Error,
                         )
@@ -177,9 +196,7 @@ fun SyncStatusScreen(vm: AppViewModel) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                     Text(
-                        "El comando ${target.commandType} volverá a pendiente con " +
-                            "intentos reiniciados; si fue descartado en cascada, " +
-                            "también se restauran sus dependientes.",
+                        stringResource(R.string.restaurar_comando_aviso, target.commandType),
                         style = TcType.Label01,
                         color = TcColor.TextPrimary,
                     )
@@ -206,6 +223,21 @@ fun SyncStatusScreen(vm: AppViewModel) {
             },
         )
     }
+}
+
+/**
+ * Traduce los códigos internos de [DispatchReport.skippedReason] a texto
+ * legible; un código desconocido se muestra tal cual (es diagnóstico,
+ * no copy de producto).
+ */
+@Composable
+private fun syncSkipReasonLabel(code: String): String = when (code) {
+    "sync_not_configured" -> stringResource(R.string.sync_motivo_no_configurado)
+    "no_local_profile" -> stringResource(R.string.sync_motivo_sin_perfil)
+    "remote_authorization_unavailable" -> stringResource(R.string.sync_motivo_auth_remota)
+    "no_remote_session" -> stringResource(R.string.sync_motivo_sin_sesion)
+    "outbox_empty" -> stringResource(R.string.sync_motivo_vacio)
+    else -> code
 }
 
 /**
@@ -258,7 +290,7 @@ private fun SyncEntryCard(
                 color = TcColor.TextSecondary,
             )
             Text(
-                "Intentos: ${entry.attempts} · ${formatInstant(entry.createdAt)}",
+                stringResource(R.string.intentos_fecha, entry.attempts, formatInstant(entry.createdAt)),
                 style = TcType.Label01,
                 color = TcColor.TextSecondary,
             )
@@ -270,7 +302,8 @@ private fun SyncEntryCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                     TcTextButton(onClick = onRetry) { Text(stringResource(R.string.reintentar)) }
                     TcDangerButton(onClick = onDiscard) {
-                        Text(if (cascadeCount > 0) "Descartar (+$cascadeCount)" else stringResource(R.string.descartar))
+                        Text(if (cascadeCount > 0) stringResource(R.string.descartar_con_cascada, cascadeCount)
+                            else stringResource(R.string.descartar))
                     }
                 }
             }

@@ -19,6 +19,7 @@ import com.tucambio.app.domain.model.UserProfile
 import com.tucambio.app.ui.components.TcBottomNav
 import com.tucambio.app.ui.components.TcBottomNavItem
 import com.tucambio.app.ui.components.TcTopBar
+import com.tucambio.app.ui.theme.TcColor
 import com.tucambio.app.ui.theme.TcIcons
 import com.tucambio.app.ui.theme.TcTheme
 import com.tucambio.app.ui.screens.*
@@ -114,17 +115,35 @@ fun TuCambioApp(container: com.tucambio.app.di.AppContainer,
             topBar = {
                 val backStack by navController.currentBackStackEntryAsState()
                 val currentRoute = backStack?.destination?.route
-                val titleRes = when {
-                    currentRoute != null && currentRoute in NavGraph.labels ->
-                        NavGraph.labels.getValue(currentRoute)
-                    currentRoute?.startsWith("operation") == true -> R.string.operaciones
-                    else -> R.string.inicio
+                val titleRes = when (currentRoute) {
+                    "operation/new" -> R.string.nueva_operacion
+                    "operation/{id}" -> R.string.operacion
+                    "movement/new" -> R.string.registrar_movimiento
+                    "movement/{id}" -> R.string.movimiento
+                    else -> currentRoute?.let { NavGraph.labels[it] } ?: R.string.inicio
                 }
+                // Botón atrás solo cuando hay destino previo en el back-stack
+                // (detalles y formularios); las rutas raíz no lo muestran.
+                val canGoBack = navController.previousBackStackEntry != null
                 TcTopBar(
                     title = stringResource(titleRes),
                     roleLabel = me.role.label,
                     unreadNotifications = unreadNotifications,
                     onNotifications = { navController.navigate("notifications") { launchSingleTop = true } },
+                    navigationIcon = if (canGoBack) {
+                        {
+                            IconButton(onClick = { navController.popBackStack() }) {
+                                Icon(
+                                    TcIcons.ChevronLeft,
+                                    contentDescription = stringResource(R.string.volver),
+                                    tint = TcColor.TextPrimary,
+                                    modifier = Modifier.size(TcIcons.Lg),
+                                )
+                            }
+                        }
+                    } else {
+                        null
+                    },
                 )
             },
             bottomBar = {

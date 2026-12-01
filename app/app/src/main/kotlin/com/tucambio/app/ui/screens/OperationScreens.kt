@@ -43,11 +43,12 @@ fun OperationsScreen(vm: AppViewModel, onOpen: (String) -> Unit, onCreate: () ->
         contentPadding = PaddingValues(vertical = TcSpacing.Space06),
         verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
     ) {
-        item {
-            // ADR-046: Carbon no tiene FAB; la acción primaria va en el
-            // encabezado de la lista.
-            TcPageHeader(stringResource(R.string.operaciones)) {
-                if (me?.can(Capability.OPERAR) == true) {
+        // ADR-046: Carbon no tiene FAB; la acción primaria va en el
+        // encabezado de la lista. El título ya lo muestra la barra
+        // superior: aquí solo van las acciones y el divisor.
+        if (me?.can(Capability.OPERAR) == true) {
+            item {
+                TcPageHeader {
                     TcPrimaryButton(onClick = onCreate) {
                         Icon(TcIcons.Add, contentDescription = null, modifier = Modifier.size(TcIcons.Md))
                         Spacer(Modifier.width(TcSpacing.Space02))
@@ -75,7 +76,7 @@ fun OperationsScreen(vm: AppViewModel, onOpen: (String) -> Unit, onCreate: () ->
                     TcStatePanel(
                         state = TcContentState.Empty,
                         title = stringResource(R.string.sin_operaciones),
-                        message = if (filter != null) "No hay operaciones en estado ${filter!!.label}." else "Todavía no hay operaciones.",
+                        message = if (filter != null) stringResource(R.string.sin_operaciones_en_estado, filter!!.label) else stringResource(R.string.sin_operaciones_todavia),
                     )
                 }
             }
@@ -130,7 +131,6 @@ fun OperationCreateScreen(vm: AppViewModel, onDone: () -> Unit) {
         contentPadding = PaddingValues(vertical = TcSpacing.Space06),
         verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
     ) {
-        item { TcPageHeader(stringResource(R.string.nueva_operacion)) }
         item {
             TcSection(title = stringResource(R.string.tipo)) {
                 // ADR-046: Compra/Venta es una selección exclusiva corta →
@@ -156,7 +156,7 @@ fun OperationCreateScreen(vm: AppViewModel, onDone: () -> Unit) {
                         }
                         TcSelectableTile(
                             label = "${p.baseCurrencyCode} / ${p.quoteCurrencyCode}",
-                            subtitle = "Entregas $give · recibes $get",
+                            subtitle = stringResource(R.string.entregas_recibes, give, get),
                             selected = pairId == p.id,
                             onClick = { pairId = p.id },
                         )
@@ -170,13 +170,14 @@ fun OperationCreateScreen(vm: AppViewModel, onDone: () -> Unit) {
                     TcTextField(
                         value = amount,
                         onValueChange = { amount = it },
-                        label = "Monto en ${expectedSource ?: "moneda origen"}",
+                        label = stringResource(R.string.monto_en_moneda,
+                            expectedSource ?: stringResource(R.string.moneda_origen)),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     )
                     estimate?.let {
                         Text(
-                            "Estimación: ${formatMoneyShort(it)} (sujeta a tasa vigente al verificar)",
+                            stringResource(R.string.estimacion_sujeta_tasa, formatMoneyShort(it)),
                             style = TcType.Body01,
                             color = TcColor.TextSecondary,
                         )
@@ -185,7 +186,7 @@ fun OperationCreateScreen(vm: AppViewModel, onDone: () -> Unit) {
                     // (la política de bloqueo sigue pendiente de D05/P19/P20).
                     availabilityIssues.forEach { issue ->
                         Text(
-                            "⚠ ${issue.dimension.label}: ${issue.reason}",
+                            stringResource(R.string.aviso_dimension, issue.dimension.label, issue.reason),
                             style = TcType.Body01,
                             color = TcColor.Error,
                         )
@@ -247,6 +248,11 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (St
     var draftAmount by remember { mutableStateOf("") }
     var reason by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    // Motivos por defecto auditables: se resuelven en composición porque
+    // los onClick no son contexto composable.
+    val defaultRejectReason = stringResource(R.string.rechazado_en_revision)
+    val defaultThirdPartyRejection = stringResource(R.string.declaracion_no_procedente)
+    val defaultCancelReason = stringResource(R.string.cancelada_por_usuario)
 
     // Hilo de notas append-only
     val notes by vm.container.operationNoteRepository
@@ -294,7 +300,15 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (St
         ) {
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(op.id, style = TcType.Heading03, color = TcColor.TextPrimary)
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "${op.type.label} · ${op.sourceCurrencyCode}→${op.targetCurrencyCode} · ${formatMoneyShort(op.requestedAmount)}",
+                            style = TcType.Heading03,
+                            color = TcColor.TextPrimary,
+                            maxLines = 2,
+                        )
+                        Text("op-${op.id.take(8)}", style = TcType.Label01, color = TcColor.TextSecondary)
+                    }
                     TcStatusChip(label = op.status.label, color = tcStatusTone(op.status.name))
                 }
             }
@@ -302,7 +316,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (St
                 TcSection(title = stringResource(R.string.detalle)) {
                     TcCard {
                         TcKvRow(stringResource(R.string.tipo), op.type.label)
-                        TcKvRow("Origen", "${op.sourceCurrencyCode} (${formatMoneyShort(op.requestedAmount)})")
+                        TcKvRow(stringResource(R.string.origen), "${op.sourceCurrencyCode} (${formatMoneyShort(op.requestedAmount)})")
                         TcKvRow(stringResource(R.string.destino), op.targetCurrencyCode)
                         op.estimatedTargetAmount?.let { TcKvRow(stringResource(R.string.estimacion), formatMoneyShort(it)) }
                         op.finalTargetAmount?.let { TcKvRow(stringResource(R.string.monto_final), formatMoneyShort(it)) }
@@ -310,14 +324,14 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (St
                         op.appliedRateAt?.let { TcKvRow(stringResource(R.string.tasa_vigente_desde), formatInstant(it)) }
                         op.destinationSnapshot?.let { snap ->
                             val d = Destination.parseSnapshot(snap)
-                            TcKvRow("Destino liquidación", "${d["label"]} — ${d["institution"]}")
+                            TcKvRow(stringResource(R.string.destino_liquidacion), "${d["label"]} — ${d["institution"]}")
                         }
                         op.depositDestinationSnapshot?.let { snap ->
                             val d = Destination.parseSnapshot(snap)
                             val detail = d["account"]?.takeIf { it.isNotBlank() }
                                 ?: d["wallet"]?.takeIf { it.isNotBlank() }
                                 ?: d["qr"]?.takeIf { it.isNotBlank() }
-                            TcKvRow("Depositar en", "${d["label"]} — ${d["institution"]}" +
+                            TcKvRow(stringResource(R.string.depositar_en), "${d["label"]} — ${d["institution"]}" +
                                 (detail?.let { " · $it" } ?: ""))
                         }
                         op.thirdPartyDestinationId?.let { destId ->
@@ -327,7 +341,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (St
                                 ?: Destination.parseSnapshot(op.destinationSnapshot ?: "")["label"]
                             TcSection(title = stringResource(R.string.cuenta_de_terceros)) {
                                 TcCard {
-                                    TcKvRow("Destino", dName ?: "${destId.take(13)} (terceros)")
+                                    TcKvRow(stringResource(R.string.destino), dName ?: "${destId.take(13)} (${stringResource(R.string.cuenta_terceros_corta)})")
                                     op.thirdPartyDeclaredBy?.let { TcKvRow(stringResource(R.string.declarada_por), it.take(13)) }
                                     op.thirdPartyDeclaredReason?.let { TcKvRow(stringResource(R.string.motivo), it) }
                                     op.thirdPartyApprovedBy?.let { TcKvRow(stringResource(R.string.aprobada_por), it.take(13)) }
@@ -352,9 +366,37 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (St
             // Acciones por estado y capacidad. Las transiciones se ofrecen solo
             // si la FSM las permite (OperationStatus.allowedTransitions) — la UI
             // no duplica la lógica, solo consulta canTransitionTo.
+            // En estados terminales sin acciones la sección muestra un aviso
+            // en lugar de una tarjeta vacía.
             item {
+                val canOperate = me.can(Capability.OPERAR)
+                val hasCancel = !op.isTerminal &&
+                    op.canTransitionTo(OperationStatus.CANCELADA) && canOperate
+                val hasAction = when (op.status) {
+                    OperationStatus.BORRADOR -> canOperate
+                    OperationStatus.PENDIENTE -> true
+                    OperationStatus.EN_VERIFICACION ->
+                        me.can(Capability.VERIFICAR) || hasCancel
+                    OperationStatus.PENDIENTE_LIQUIDACION ->
+                        op.destinationSnapshot != null || hasCancel ||
+                            (canOperate && op.ownerId == me.id) ||
+                            (me.can(Capability.VERIFICAR) && op.thirdPartyDeclaredBy != null &&
+                                op.thirdPartyApprovedBy == null &&
+                                op.thirdPartyRejectionReason == null) ||
+                            (me.can(Capability.LIQUIDAR) &&
+                                op.canTransitionTo(OperationStatus.EN_LIQUIDACION))
+                    OperationStatus.EN_LIQUIDACION ->
+                        (canOperate && op.ownerId == me.id &&
+                            op.canTransitionTo(OperationStatus.FINALIZADA)) || hasCancel
+                    else -> hasCancel
+                }
                 TcSection(title = stringResource(R.string.acciones)) {
-                    TcCard {
+                    if (!hasAction) {
+                        TcCard {
+                            Text(stringResource(R.string.sin_acciones_disponibles),
+                                style = TcType.Body01, color = TcColor.TextSecondary)
+                        }
+                    } else TcCard {
                         Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                             when {
                                 op.status == OperationStatus.BORRADOR && me.can(Capability.OPERAR) -> {
@@ -385,7 +427,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (St
                                     )
                                     if (op.canTransitionTo(OperationStatus.RECHAZADA)) {
                                         TcDangerButton(onClick = {
-                                            vm.run { opUC.reject(me, op.id, reason.ifBlank { "Rechazado en revisión" }, op.version) }
+                                            vm.run { opUC.reject(me, op.id, reason.ifBlank { defaultRejectReason }, op.version) }
                                         }) { Text(stringResource(R.string.rechazar)) }
                                     }
                                 }
@@ -393,7 +435,8 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (St
                                     // Destino de pago confirmado por el titular.
                                     op.destinationSnapshot?.let { snap ->
                                         val d = Destination.parseSnapshot(snap)
-                                        Text("Destino de pago: ${d["label"]} — ${d["institution"]}",
+                                        Text(stringResource(R.string.destino_de_pago_detalle,
+                                            "${d["label"]} — ${d["institution"]}"),
                                             style = TcType.Body01, color = TcColor.TextSecondary)
                                     }
                                     if (me.can(Capability.OPERAR) && op.ownerId == me.id) {
@@ -402,7 +445,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (St
                                             showDestPicker = true
                                         }) {
                                             Text(if (op.destinationId == null) stringResource(R.string.confirmar_destino_de_pago)
-                                                else "Cambiar destino de pago")
+                                                else stringResource(R.string.cambiar_destino_de_pago))
                                         }
                                         // D08: si el destino confirmado es de terceros y no
                                         // hay autorización vigente, el titular lo declara.
@@ -428,7 +471,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (St
                                         TcSecondaryButton(onClick = {
                                             vm.run {
                                                 opUC.reviewThirdPartyDestination(me, op.id, approve = false,
-                                                    rejectionReason = reason.ifBlank { "Declaración no procedente" },
+                                                    rejectionReason = reason.ifBlank { defaultThirdPartyRejection },
                                                     expectedVersion = op.version)
                                             }
                                         }) { Text(stringResource(R.string.rechazar_cuenta_de_terceros)) }
@@ -452,7 +495,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (St
                             }
                             if (!op.isTerminal && op.canTransitionTo(OperationStatus.CANCELADA) && me.can(Capability.OPERAR)) {
                                 TcDangerButton(onClick = {
-                                    vm.run { opUC.cancel(me, op.id, "Cancelada por el usuario", op.version) }
+                                    vm.run { opUC.cancel(me, op.id, defaultCancelReason, op.version) }
                                 }) { Text(stringResource(R.string.cancelar_operacion)) }
                             }
                         }
@@ -462,7 +505,8 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (St
 
 
             item {
-                TcSection(title = "Movimientos (${opMovements.size})") {
+                TcSection(title = stringResource(R.string.seccion_con_total,
+                    stringResource(R.string.movimientos), opMovements.size)) {
                     TcCard {
                         if (opMovements.isEmpty()) {
                             Text(stringResource(R.string.sin_movimientos_asociados), style = TcType.Body01, color = TcColor.TextSecondary)
@@ -486,7 +530,8 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (St
             }
 
             item {
-                TcSection(title = "Evidencias (${opEvidences.size})") {
+                TcSection(title = stringResource(R.string.seccion_con_total,
+                    stringResource(R.string.evidencias), opEvidences.size)) {
                     TcCard {
                         Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
                             opEvidences.forEach { e ->
@@ -526,7 +571,8 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (St
             }
 
             item {
-                TcSection(title = "Notas (${notes.size})") {
+                TcSection(title = stringResource(R.string.seccion_con_total,
+                    stringResource(R.string.notas), notes.size)) {
                     TcCard {
                         Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                             if (pendingInfo) {
@@ -588,7 +634,8 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (St
             }
 
             item {
-                TcSection(title = "Auditoría (${auditEvents.size})") {
+                TcSection(title = stringResource(R.string.seccion_con_total,
+                    stringResource(R.string.auditoria), auditEvents.size)) {
                     TcCard {
                         auditEvents.takeLast(15).forEach { ev ->
                             Text("${formatInstant(ev.at)} — ${ev.action} (${ev.actorId})",
@@ -600,8 +647,8 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (St
             }
         }
         if (showEditDraft) {
-            // Diálogo con campo de texto: TcConfirmationDialog no admite
-            // contenido libre; campos y botones ya son Tc*.
+            // Diálogo con campo de texto: se usa AlertDialog con
+            // campos y botones Tc* directamente.
             TcAlertDialog(
                 onDismissRequest = { showEditDraft = false },
                 containerColor = TcColor.SuperficiePrimaria,
@@ -610,7 +657,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (St
                     TcTextField(
                         value = draftAmount,
                         onValueChange = { draftAmount = it },
-                        label = "Monto (${op.sourceCurrencyCode})",
+                        label = stringResource(R.string.monto_en_moneda, op.sourceCurrencyCode),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     )
@@ -639,7 +686,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (St
                             TcSelectableTile(
                                 label = "${d.label} — ${d.institution}",
                                 subtitle = "${d.currencyCode}" +
-                                    if (d.thirdParty) " · cuenta de terceros" else "",
+                                    if (d.thirdParty) " · ${stringResource(R.string.cuenta_terceros_corta)}" else "",
                                 selected = false,
                                 onClick = {
                                     vm.run {
@@ -654,7 +701,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (St
                             )
                         }
                         if (destinations.isEmpty()) {
-                            Text("No hay destinos vigentes para ${op.targetCurrencyCode}",
+                            Text(stringResource(R.string.no_destinos_vigentes, op.targetCurrencyCode),
                                 style = TcType.Body01, color = TcColor.TextSecondary)
                         }
                     }

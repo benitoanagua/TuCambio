@@ -89,7 +89,7 @@ private fun VigenteRateCards(vm: AppViewModel) {
                 val deposit = vm.destUC.depositChannelsFor(depositCurrency, now).firstOrNull()
                 val card = publicRateCard(pair, rate, operation, deposit)
                 runCatching { shareRateCard(context, card) }
-                    .onFailure { vm.notify("No se pudo compartir: ${it.message}") }
+                    .onFailure { vm.notify(context.getString(R.string.no_se_pudo_compartir, it.message)) }
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.MD)) {

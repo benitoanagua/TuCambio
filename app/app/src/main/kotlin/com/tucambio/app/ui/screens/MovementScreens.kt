@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,19 +40,20 @@ fun MovementsScreen(vm: AppViewModel, onOpen: (String) -> Unit, onCreate: () -> 
         contentPadding = PaddingValues(vertical = TcSpacing.Space06),
         verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
     ) {
-        item {
             // ADR-046: Carbon no tiene FAB; la acción primaria va en el
-            // encabezado de la lista.
-            TcPageHeader(stringResource(R.string.movimientos)) {
-                if (me?.can(Capability.OPERAR) == true) {
-                    TcPrimaryButton(onClick = onCreate) {
-                        Icon(TcIcons.Add, contentDescription = null, modifier = Modifier.size(TcIcons.Md))
-                        Spacer(Modifier.width(TcSpacing.Space02))
-                        Text(stringResource(R.string.registrar_movimiento))
+            // encabezado de la lista. El título ya lo muestra la barra
+            // superior: aquí solo van las acciones y el divisor.
+            if (me?.can(Capability.OPERAR) == true) {
+                item {
+                    TcPageHeader {
+                        TcPrimaryButton(onClick = onCreate) {
+                            Icon(TcIcons.Add, contentDescription = null, modifier = Modifier.size(TcIcons.Md))
+                            Spacer(Modifier.width(TcSpacing.Space02))
+                            Text(stringResource(R.string.registrar_movimiento))
+                        }
                     }
                 }
             }
-        }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
                     TcFilterChip(selected = !showUnassociated, onClick = { showUnassociated = false }, label = stringResource(R.string.todos))
@@ -63,7 +65,7 @@ fun MovementsScreen(vm: AppViewModel, onOpen: (String) -> Unit, onCreate: () -> 
                     TcStatePanel(
                         state = TcContentState.Empty,
                         title = stringResource(R.string.sin_movimientos),
-                        message = if (showUnassociated) "No hay movimientos sin operación asociada." else "Todavía no hay movimientos.",
+                        message = if (showUnassociated) stringResource(R.string.sin_movimientos_sin_asociar) else stringResource(R.string.sin_movimientos_todavia),
                     )
                 }
             }
@@ -96,7 +98,8 @@ fun EffectiveDateTimeField(
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
         Text(
-            "Fecha/hora efectiva: ${EffectiveInstant.format(epochMillis, zoneId)}",
+            stringResource(R.string.fecha_hora_efectiva_es,
+                EffectiveInstant.format(epochMillis, zoneId)),
             style = TcType.Body01,
             color = TcColor.TextPrimary,
         )
@@ -118,7 +121,7 @@ fun EffectiveDateTimeField(
             Text(stringResource(R.string.zona_desconocida_ej_america_la_paz_europe_madrid),
                 style = TcType.Label01, color = TcColor.Error)
         } else if (zone.isBlank()) {
-            Text("Vacío = zona del dispositivo (${ZoneId.systemDefault().id})",
+            Text(stringResource(R.string.vacio_zona_dispositivo, ZoneId.systemDefault().id),
                 style = TcType.Label01, color = TcColor.TextSecondary)
         }
         error?.let {
@@ -152,6 +155,7 @@ private fun EffectiveDateTimePickerDialog(
     onConfirm: (Long, String) -> Unit,
     onError: (String) -> Unit,
 ) {
+    val context = LocalContext.current
     val zone = EffectiveInstant.zoneOrNull(zoneId) ?: ZoneId.systemDefault()
     val zonedNow = ZonedDateTime.ofInstant(Instant.ofEpochMilli(epochMillis), zone)
     // Carbon prefiere entrada textual para fechas (ADR-034): campos
@@ -172,19 +176,19 @@ private fun EffectiveDateTimePickerDialog(
                 TcTextField(
                     value = dateText,
                     onValueChange = { dateText = it.take(10) },
-                    label = "Fecha (AAAA-MM-DD)",
+                    label = stringResource(R.string.fecha_aaaa_mm_dd),
                     singleLine = true,
                 )
                 Spacer(Modifier.height(TcSpacing.Space03))
                 TcTextField(
                     value = timeText,
                     onValueChange = { timeText = it.take(5) },
-                    label = "Hora (HH:MM)",
+                    label = stringResource(R.string.hora_hh_mm),
                     singleLine = true,
                 )
                 Spacer(Modifier.height(TcSpacing.Space03))
                 Text(
-                    "Zona: ${zone.id}",
+                    stringResource(R.string.zona_label, zone.id),
                     style = TcType.Body01,
                     color = TcColor.TextSecondary,
                 )
@@ -199,15 +203,15 @@ private fun EffectiveDateTimePickerDialog(
                             LocalTime.parse(timeText.trim().padStart(5, '0')),
                         )
                     } catch (e: java.time.format.DateTimeParseException) {
-                        return@TcPrimaryButton onError("Formato inválido: usa AAAA-MM-DD y HH:MM")
+                        return@TcPrimaryButton onError(context.getString(R.string.fecha_formato_invalido))
                     }
                     when (val r = EffectiveInstant.resolve(local, zone)) {
                         is EffectiveInstant.Resolution.Resolved ->
                             onConfirm(r.epochMillis, r.zoneId)
                         EffectiveInstant.Resolution.NonExistent ->
-                            onError("Esa hora no existe en ${zone.id} por el cambio de hora; ajusta la hora")
+                            onError(context.getString(R.string.hora_inexistente_cambio, zone.id))
                         is EffectiveInstant.Resolution.Ambiguous ->
-                            onError("Esa hora es ambigua en ${zone.id} por el cambio de hora; ajusta la hora")
+                            onError(context.getString(R.string.hora_ambigua_cambio, zone.id))
                     }
                 },
             ) { Text(stringResource(R.string.aceptar)) }
@@ -242,7 +246,6 @@ fun RegisterMovementScreen(vm: AppViewModel, onDone: () -> Unit) {
         contentPadding = PaddingValues(vertical = TcSpacing.Space06),
         verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
     ) {
-        item { TcPageHeader(stringResource(R.string.registrar_movimiento)) }
         item {
             TcSection(title = stringResource(R.string.moneda_y_monto)) {
                 TcCard {
@@ -285,7 +288,8 @@ fun RegisterMovementScreen(vm: AppViewModel, onDone: () -> Unit) {
                         // queda como ordenante textual cuando no hay selección.
                         TcSecondaryButton(onClick = { showCpPicker = true },
                             modifier = Modifier.fillMaxWidth()) {
-                            Text("Contraparte: ${selectedCounterparty?.name ?: "Ninguna"}")
+                            Text(stringResource(R.string.contraparte_valor,
+                                selectedCounterparty?.name ?: stringResource(R.string.ninguna)))
                         }
                         TcTextField(counterparty, { counterparty = it },
                             label = stringResource(R.string.ordenante_opcional), singleLine = true)
@@ -414,9 +418,24 @@ fun MovementDetailScreen(vm: AppViewModel, movementId: String, onOpenOperation: 
             }
 
             item {
+                // La sección no queda vacía: si ninguna acción aplica al
+                // estado/capacidad se muestra un aviso.
+                val hasAction =
+                    (me.can(Capability.OPERAR) && m.status == MovementStatus.DECLARADO && m.verifiedAt == null) ||
+                    (me.can(Capability.OPERAR) && m.operationId == null && m.status != MovementStatus.CONFIRMADO) ||
+                    (me.can(Capability.OPERAR) && m.operationId != null && m.canBeModified) ||
+                    (me.can(Capability.VERIFICAR) && m.status != MovementStatus.CONFIRMADO &&
+                        m.status != MovementStatus.NO_CONFIRMADO &&
+                        (m.canTransitionTo(MovementStatus.EN_VERIFICACION) ||
+                            m.canTransitionTo(MovementStatus.CONFIRMADO) ||
+                            m.canTransitionTo(MovementStatus.NO_CONFIRMADO))) ||
+                    m.operationId != null
                 TcSection(title = stringResource(R.string.acciones)) {
                     TcCard {
-                        Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                        if (!hasAction) {
+                            Text(stringResource(R.string.sin_acciones_disponibles),
+                                style = TcType.Body01, color = TcColor.TextSecondary)
+                        } else Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                             if (me.can(Capability.OPERAR) && m.status == MovementStatus.DECLARADO && m.verifiedAt == null) {
                                 TcSecondaryButton(onClick = { showEditDeclared = true }) { Text(stringResource(R.string.editar_monto_fecha)) }
                             }
@@ -456,7 +475,8 @@ fun MovementDetailScreen(vm: AppViewModel, movementId: String, onOpenOperation: 
 
 
             item {
-                TcSection(title = "Evidencias (${mEvidences.size})") {
+                TcSection(title = stringResource(R.string.seccion_con_total,
+                    stringResource(R.string.evidencias), mEvidences.size)) {
                     TcCard {
                         if (mEvidences.isEmpty()) {
                             Text(stringResource(R.string.sin_evidencias), style = TcType.Body01, color = TcColor.TextSecondary)
@@ -476,7 +496,7 @@ fun MovementDetailScreen(vm: AppViewModel, movementId: String, onOpenOperation: 
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                         TcTextField(editAmount, { editAmount = it },
-                            label = "Monto en ${m.currencyCode}", singleLine = true,
+                            label = stringResource(R.string.monto_en_moneda, m.currencyCode), singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                         EffectiveDateTimeField(
                             epochMillis = editEffectiveAt,
@@ -525,7 +545,8 @@ fun MovementDetailScreen(vm: AppViewModel, movementId: String, onOpenOperation: 
                             }
                         }
                         if (candidates.isEmpty()) {
-                            Text("No hay operaciones candidatas para ${m.currencyCode} como ${selectedRole.label.lowercase()}",
+                            Text(stringResource(R.string.no_candidatas_operaciones,
+                                m.currencyCode, selectedRole.label.lowercase()),
                                 style = TcType.Body01, color = TcColor.TextSecondary)
                         }
                     }

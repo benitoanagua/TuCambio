@@ -66,7 +66,7 @@ fun TcStatusChip(
                     modifier = Modifier.size(TcComponentTokens.StatusChip.IconSize),
                 )
             }
-            Text(label, style = textStyle)
+            Text(label, style = textStyle, maxLines = 1, softWrap = false)
             if (onDismiss != null) {
                 IconButton(
                     onClick = onDismiss,
@@ -93,12 +93,9 @@ private fun TcChipBase(
     label: String,
     modifier: Modifier,
     enabled: Boolean,
-    selected: Boolean,
     containerColor: Color,
     contentColor: Color,
     borderColor: Color,
-    leadingIcon: ImageVector?,
-    trailingIcon: ImageVector?,
 ) {
     Surface(
         onClick = onClick,
@@ -117,40 +114,9 @@ private fun TcChipBase(
             horizontalArrangement = Arrangement.spacedBy(TcSpacing.XXS),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            leadingIcon?.let {
-                Icon(it, contentDescription = null, modifier = Modifier.size(TcIcons.Sm))
-            }
-            Text(label, style = TcTypography.LabelMedium)
-            trailingIcon?.let {
-                Icon(it, contentDescription = null, modifier = Modifier.size(TcIcons.Sm))
-            }
+            Text(label, style = TcTypography.LabelMedium, maxLines = 1, softWrap = false)
         }
     }
-}
-
-@Composable
-fun TcAssistChip(
-    onClick: () -> Unit,
-    label: String,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    leadingIcon: ImageVector? = null,
-    trailingIcon: ImageVector? = null,
-    containerColor: Color = TcColor.SuperficiePrimaria,
-    contentColor: Color = TcColor.TextSecondary,
-) {
-    TcChipBase(
-        onClick = onClick,
-        label = label,
-        modifier = modifier,
-        enabled = enabled,
-        selected = false,
-        containerColor = containerColor,
-        contentColor = contentColor,
-        borderColor = TcColor.BorderMedium,
-        leadingIcon = leadingIcon,
-        trailingIcon = trailingIcon,
-    )
 }
 
 @Composable
@@ -168,11 +134,8 @@ fun TcFilterChip(
         label = label,
         modifier = modifier,
         enabled = enabled,
-        selected = selected,
         containerColor = containerColor,
         contentColor = contentColor,
         borderColor = if (selected) TcColor.PrimaryAction else TcColor.BorderMedium,
-        leadingIcon = null,
-        trailingIcon = null,
     )
 }

@@ -72,7 +72,7 @@ class AppViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = AppViewModel(container)
+    private fun viewModel() = AppViewModel(container, context.resources)
 
     /**
      * Avanza el scheduler de test y cede tiempo real para que los

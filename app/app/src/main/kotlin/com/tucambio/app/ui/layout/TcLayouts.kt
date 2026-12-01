@@ -44,7 +44,7 @@ fun TcPage(
 
 @Composable
 fun TcPageHeader(
-    title: String,
+    title: String? = null,
     modifier: Modifier = Modifier,
     description: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
@@ -54,7 +54,9 @@ fun TcPageHeader(
         Column(Modifier.fillMaxWidth()) {
             if (compact) {
                 Column(Modifier.fillMaxWidth()) {
-                    Text(title, style = TcType.Heading04, color = TcColor.TextPrimary)
+                    if (title != null) {
+                        Text(title, style = TcType.Heading04, color = TcColor.TextPrimary)
+                    }
                     description?.let {
                         Text(it, Modifier.padding(top = TcSpacing.Space02), style = TcType.Body01, color = TcColor.TextSecondary)
                     }
@@ -72,7 +74,9 @@ fun TcPageHeader(
                     horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(title, style = TcType.Heading04, color = TcColor.TextPrimary)
+                        if (title != null) {
+                            Text(title, style = TcType.Heading04, color = TcColor.TextPrimary)
+                        }
                         description?.let {
                             Text(it, Modifier.padding(top = TcSpacing.Space02), style = TcType.Body01, color = TcColor.TextSecondary)
                         }

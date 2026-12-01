@@ -203,10 +203,22 @@ class AppContainer(context: Context, databaseName: String = "tucambio.db") {
         },
     )
 
-    /** Motivo de inactividad de la sincronización (null = disponible); compartido por UI y casos de uso. */
+    /**
+     * Motivo de inactividad de la sincronización en lenguaje legible
+     * (null = disponible); compartido por UI y casos de uso. El detalle
+     * técnico (variables de entorno, estado de Auth) va en
+     * [syncUnavailableDetail] y la UI lo muestra colapsado.
+     */
     fun syncUnavailableReason(): String? = when {
+        supabaseSyncGateway?.configured != true -> "Sincronización no configurada"
+        !authPort.remoteAuthAvailable -> "Sesión remota no disponible"
+        else -> null
+    }
+
+    /** Detalle técnico del motivo de inactividad (nunca visible por defecto). */
+    fun syncUnavailableDetail(): String? = when {
         supabaseSyncGateway?.configured != true ->
-            "Sincronización no configurada: faltan SUPABASE_URL, SUPABASE_ANON_KEY o API_BASE_URL"
+            "Faltan SUPABASE_URL, SUPABASE_ANON_KEY o API_BASE_URL"
         !authPort.remoteAuthAvailable -> "Supabase Auth no está configurado"
         else -> null
     }

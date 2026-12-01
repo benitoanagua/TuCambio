@@ -1,5 +1,6 @@
 package com.tucambio.app.ui
 
+import android.content.res.Resources
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -7,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tucambio.app.R
 import com.tucambio.app.TuCambioApplication
 import com.tucambio.app.di.AppContainer
 import com.tucambio.app.domain.model.*
@@ -15,7 +17,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
 /** ViewModel único de la app local: expone flujos y acciones de los casos de uso. */
-class AppViewModel(val container: AppContainer) : ViewModel() {
+class AppViewModel(val container: AppContainer, private val res: Resources) : ViewModel() {
 
     private val _profile = MutableStateFlow<UserProfile?>(null)
     val profile: StateFlow<UserProfile?> = _profile
@@ -61,7 +63,7 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
                 _profile.value = container.profileRepository.profile(profile.id)
                     ?.takeIf { it.active } ?: profile
             } else {
-                _message.tryEmit("PIN incorrecto o perfil inactivo")
+                _message.tryEmit(res.getString(R.string.pin_incorrecto_o_inactivo))
             }
         }
     }
@@ -75,10 +77,10 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
                 _profile.value = container.profileRepository.profile(localProfile.id)
                     ?: localProfile
                 onLinked(remote.userId)
-                _message.tryEmit("Cuenta Supabase vinculada al perfil local")
+                _message.tryEmit(res.getString(R.string.cuenta_supabase_vinculada))
             } catch (e: Exception) {
                 container.crashReporter.record(e, "auth.remote-link")
-                _message.tryEmit(e.message ?: "No se pudo vincular la cuenta remota")
+                _message.tryEmit(e.message ?: res.getString(R.string.no_se_pudo_vincular_cuenta_remota))
             }
         }
     }
@@ -91,16 +93,16 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
         val p = _profile.value ?: return
         viewModelScope.launch {
             try {
-                require(newPassword == confirm) { "Las contraseñas no coinciden" }
+                require(newPassword == confirm) { res.getString(R.string.las_contrasenas_no_coinciden) }
                 container.authPort.changeRemotePassword(newPassword)
                 container.profileRepository.upsertProfile(
                     p.copy(passwordChangeRequired = false))
                 _profile.value = container.profileRepository.profile(p.id) ?: p
                 onDone()
-                _message.tryEmit("Contraseña actualizada")
+                _message.tryEmit(res.getString(R.string.contrasena_actualizada))
             } catch (e: Exception) {
                 container.crashReporter.record(e, "auth.change-password")
-                _message.tryEmit(e.message ?: "No se pudo cambiar la contraseña")
+                _message.tryEmit(e.message ?: res.getString(R.string.no_se_pudo_cambiar_contrasena))
             }
         }
     }
@@ -123,7 +125,7 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
                 this@AppViewModel.block()
             } catch (e: Exception) {
                 container.crashReporter.record(e, "ui")
-                _message.tryEmit(e.message ?: "Error inesperado")
+                _message.tryEmit(e.message ?: res.getString(R.string.error_inesperado))
             } finally {
                 _busy.value = false
             }
@@ -173,8 +175,6 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
             }.getOrNull()
         }
     }
-
-    fun clearEvidenceFile() { _evidenceFile.value = null }
 
     /** Imagen recibida por ACTION_SEND pendiente de registrar como evidencia. */
     fun offerSharedImage(image: SharedImage) { _sharedImage.value = image }
@@ -260,6 +260,9 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val syncUnavailableReason: String? get() = container.syncUnavailableReason()
 
+    /** Detalle técnico de la sincronización inactiva (variables de entorno, Auth). */
+    val syncUnavailableDetail: String? get() = container.syncUnavailableDetail()
+
     // Preferencia de tema persistida: sin valor guardado → DARK,
     // el modo primario del sistema de diseño.
     val themeMode: StateFlow<ThemeMode> = container.themePreferenceStore.observe()
@@ -271,31 +274,31 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
     }
 
     fun retrySyncEntry(entryId: String) = run {
-        profile.value?.let { syncUC.retryEntry(it, entryId); notify("Reintento programado") }
+        profile.value?.let { syncUC.retryEntry(it, entryId); notify(res.getString(R.string.reintento_programado)) }
     }
     fun retryAllSyncFailed() = run {
-        profile.value?.let { syncUC.retryAllFailed(it); notify("Reintentos programados") }
+        profile.value?.let { syncUC.retryAllFailed(it); notify(res.getString(R.string.reintentos_programados)) }
     }
     fun discardSyncEntry(entryId: String, reason: String) = run {
-        profile.value?.let { syncUC.discardEntry(it, entryId, reason); notify("Comando descartado") }
+        profile.value?.let { syncUC.discardEntry(it, entryId, reason); notify(res.getString(R.string.comando_descartado)) }
     }
     fun syncNow() = run {
         profile.value?.let { me ->
-            syncUC.syncNow(me)?.let { notify(it) } ?: notify("Sincronización programada")
+            syncUC.syncNow(me)?.let { notify(it) } ?: notify(res.getString(R.string.sincronizacion_programada))
         }
     }
     fun restoreSyncEntry(entryId: String, reason: String) = run {
-        profile.value?.let { syncUC.restoreEntry(it, entryId, reason); notify("Comando restaurado") }
+        profile.value?.let { syncUC.restoreEntry(it, entryId, reason); notify(res.getString(R.string.comando_restaurado)) }
     }
     fun rescanSyncData() = run {
-        profile.value?.let { syncUC.rescanLocalData(it); notify("Re-escaneo de datos locales programado") }
+        profile.value?.let { syncUC.rescanLocalData(it); notify(res.getString(R.string.reescaneo_datos_locales_programado)) }
     }
 
     companion object {
-        fun factory(container: AppContainer) = object : androidx.lifecycle.ViewModelProvider.Factory {
+        fun factory(container: AppContainer, res: Resources) = object : androidx.lifecycle.ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                AppViewModel(container) as T
+                AppViewModel(container, res) as T
         }
     }
 }
@@ -304,5 +307,5 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
 fun appViewModel(): AppViewModel {
     val context = LocalContext.current
     val app = context.applicationContext as TuCambioApplication
-    return viewModel(factory = AppViewModel.factory(app.container))
+    return viewModel(factory = AppViewModel.factory(app.container, context.resources))
 }

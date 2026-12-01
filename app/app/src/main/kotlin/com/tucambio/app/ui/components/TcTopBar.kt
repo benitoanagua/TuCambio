@@ -18,6 +18,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import com.tucambio.app.R
 import com.tucambio.app.ui.theme.*
 
@@ -55,7 +58,9 @@ fun TcTopBar(
             title,
             style = TcType.HeadingCompact02,
             color = TcColor.TextPrimary,
-            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).semantics { heading() },
         )
         if (roleLabel != null) {
             Box(
@@ -76,6 +81,8 @@ fun TcTopBar(
                     roleLabel,
                     style = TcTypography.LabelSmall,
                     color = TcColor.TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
