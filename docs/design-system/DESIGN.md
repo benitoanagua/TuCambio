@@ -53,7 +53,7 @@ Compra y Venta son **terminología de usuario** sobre una operación genérica `
 
 ## 6. Modales y jerarquía de acciones
 
-La geometría de diálogos (ancho máximo, margen lateral, padding, superficie y scrim) es única y sale de `TcComponentTokens.Modal` / `TcGrid.ModalMaxWidth`. Las confirmaciones críticas usan `TcConfirmationDialog`. Las confirmaciones críticas usan `TcConfirmationDialog`; el resto de diálogos usa los componentes `Tc*` de feedback. Los features no deben crear anchos propios.
+La geometría de diálogos (ancho máximo, margen lateral, padding, superficie y scrim) es única y sale de `TcComponentTokens.Modal` / `TcGrid.ModalMaxWidth`. Todos los diálogos usan `TcAlertDialog` con la acción destructiva en `TcDangerButton` cuando corresponda (ver UI_UX_STANDARDIZATION §3). Los features no deben crear anchos propios.
 
 Dentro de un modal debe existir una única acción primaria. `Cancelar`/`Volver` usan una variante secundaria o textual; las acciones irreversibles usan una variante destructiva cuando corresponda.
 

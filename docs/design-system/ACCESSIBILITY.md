@@ -154,7 +154,7 @@ Validación manual pendiente (gap G-AUX-03): ejecutar en un dispositivo físico 
 - [ ] **Operaciones/Movimientos:** `TcOperationCard`/`TcMovementCard` se anuncian como un elemento accionable con tipo, monto con moneda, par y estado (label legible, no código).
 - [ ] **Chips de estado:** `TcStatusChip`/`TcSyncChip` se anuncian como texto informativo, **sin** anunciarse como botón (G-AUX-03).
 - [ ] **Acciones de transición:** solo se anuncian las acciones válidas para el estado y la capacidad; las destructivas (rechazar, cancelar, descartar, cierre forzado) se anuncian con su etiqueta completa antes de confirmar.
-- [ ] **Diálogos:** el foco entra al diálogo, queda atrapado dentro y regresa al control que lo abrió; `TcConfirmationDialog` anuncia título y consecuencia.
+- [ ] **Diálogos:** el foco entra al diálogo, queda atrapado dentro y regresa al control que lo abrió; `TcAlertDialog` anuncia título y consecuencia.
 - [ ] **Campos de formulario:** `TcTextField` anuncia etiqueta, error de validación y estado (obligatorio/opcional); el teclado numérico se usa donde corresponde (montos, PIN).
 - [ ] **Tasas/Caja/Liquidaciones:** `TcRateCard` anuncia par, compra, venta y vigencia; el cierre forzado anuncia que es una acción destructiva.
 - [ ] **Sincronización:** `TcSyncChip` anuncia el estado del outbox en lenguaje llano; los motivos de descarte/restauración se leen completos.

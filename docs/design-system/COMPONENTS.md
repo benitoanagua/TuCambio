@@ -23,7 +23,6 @@ Los nombres y APIs son propios de TuCambio. La referencia externa orienta compor
 | `TcContentSwitcher` | `TcTiles.kt` | Selección exclusiva corta que alterna contexto (p. ej. Compra/Venta) |
 | `TcSelectableTile` | `TcTiles.kt` | Opción exclusiva de una fila (par de monedas, destino, contraparte) |
 | `TcBottomNav` | `TcBottomNav.kt` | Navegación inferior, máximo 5 destinos (ADR-045) |
-| `TcLoading`, `TcErrorState`, `TcConfirmationDialog` | `TcFeedback.kt` | Carga, error recuperable, confirmación crítica |
 | `TcStatePanel` | `TcStatePanel.kt` | Estado vacío / informativo |
 | `TcTileGrid` | `TcTileGrid.kt` | Dashboard |
 | `TcOfflineBanner` | `TcOfflineBanner.kt` | Estado de conectividad |
@@ -59,10 +58,10 @@ Diferencias deliberadas respecto al origen:
 | Tag | `TcStatusChip` (píldora) |
 | Inline notification | `TcOfflineBanner`, `TcStatePanel` |
 | Toast notification | `SnackbarHost` con tokens Carbon |
-| Modal | `TcAlertDialog`, `TcConfirmationDialog` |
+| Modal | `TcAlertDialog` |
 | Data table | `TcDataTable` (densa, ordenable, selección, estado vacío) |
-| Progress / steps | `CircularProgressIndicator` en `TcLoading` |
-| Loading / skeleton | `TcLoading` |
+| Progress / steps | `CircularProgressIndicator` en `TcStatePanel` (`Loading`) |
+| Loading / skeleton | `TcStatePanel` (`Loading`) |
 | Header / side nav | `TcTopBar`, `TcBottomNav` |
 | Floating action button | **No existe en Carbon** — `TcPrimaryButton` con icono en el `actions` del `TcPageHeader` (ADR-046) |
 | Structured list | `LazyColumn` + `Tc*Card` |
@@ -77,10 +76,9 @@ El origen tenía componentes acoplados a su modelo (`TransactionCard`, `Exchange
 |---|---|---|---|
 | `TcEvidenceViewer` | Visualización de evidencia | `Evidence` | `EvidenceImages.kt` |
 | `TcExchangeRateCard` | Tarjeta de tasa Compra/Venta con dirección, vigencia y estado | `ExchangeRate` + `CurrencyPair` | — |
-| `TcTransactionCard` | Tarjeta genérica monto + `TcStatusChip` + fila secundaria | — (presentacional) | — |
 | `TcTopBar` | Top bar global: título de ruta, badge de rol, campana con contador | — (presentacional) | — |
 
-`TcExchangeRateCard`, `TcTransactionCard` y `TcTopBar` implementan los patrones visuales canónicos del dominio sobre los tokens `Tc*`.
+`TcExchangeRateCard` y `TcTopBar` implementan los patrones visuales canónicos del dominio sobre los tokens `Tc*`.
 
 Nota: `TcCashDifferenceIndicator` **no aplica** — TuCambio no modela arqueo físico (esperado vs. contado); `CajaClosing` es un snapshot de saldos del sistema, no una conciliación de caja registradora. Si el producto introduce esa conciliación, el componente se crea entonces.
 
@@ -94,8 +92,8 @@ Regla: se crean cuando una pantalla los necesita, no antes.
 | `MoneyText` | `MoneyDisplay` | wrapper deprecado; conserva `—` para importe nulo |
 | `StatusChip` | `TcStatusChip` | wrapper deprecado con `color` semántico; G-AUX-03: chip **informativo**, sin acción anunciada a TalkBack |
 | `KvRow` | `TcKvRow` | implementado (`TcKvRow.kt`) |
-| `ErrorText` | `TcTextField` (error) / `TcErrorState` | wrapper deprecado con `TcColor.Error` |
-| `LoadingBox` | `TcLoading` | wrapper deprecado |
+| `ErrorText` | `TcTextField` (error) / `TcStatePanel` (`Error`) | wrapper deprecado con `TcColor.Error` |
+| `LoadingBox` | `TcStatePanel` (`Loading`) | wrapper deprecado |
 
 No existen wrappers heredados: toda la UI usa la API `Tc*`.
 

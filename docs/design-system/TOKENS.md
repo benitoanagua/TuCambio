@@ -157,7 +157,7 @@ Los importes usan `TcTypography.Money*` con fuente monoespaciada y cifras tabula
 
 Los componentes base deben consumir estos tokens cuando exista una regla específica de anatomía; las pantallas no deben definir estas dimensiones por cuenta propia.
 
-`TcComponentTokens.Modal` define el ancho máximo de 640dp, margen horizontal y padding compartidos por los diálogos estándar (`TcConfirmationDialog`). `TcComponentTokens.TileGrid` define el gutter de sus filas.
+`TcComponentTokens.Modal` define el ancho máximo de 640dp, margen horizontal y padding compartidos por los diálogos estándar (`TcAlertDialog`). `TcComponentTokens.TileGrid` define el gutter de sus filas.
 
 ## 9. Motion
 

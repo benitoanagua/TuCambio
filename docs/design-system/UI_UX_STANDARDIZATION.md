@@ -78,7 +78,7 @@ Ejemplos:
 - descartar un comando de sincronización fallido;
 - confirmar una acción que no puede deshacerse.
 
-En diálogos de confirmación construidos con `TcConfirmationDialog`, la acción destructiva se marca con `confirmButtonColor = TcColor.Error` cuando esa confirmación ES la decisión destructiva (p. ej. desactivar un perfil, descartar un comando). Acciones operativas reversibles (p. ej. confirmar el cierre de caja ordinario) mantienen el color primario; un cierre **forzado** con motivo se trata como destructivo.
+En diálogos de confirmación (`TcAlertDialog`), la acción destructiva se construye con `TcDangerButton` cuando esa confirmación ES la decisión destructiva (p. ej. desactivar un perfil, descartar un comando). Acciones operativas reversibles (p. ej. confirmar el cierre de caja ordinario) mantienen `TcPrimaryButton`; un cierre **forzado** con motivo se trata como destructivo.
 
 El icono de una acción destructiva no debe depender únicamente del color: el label debe expresar la consecuencia.
 
@@ -86,7 +86,7 @@ El icono de una acción destructiva no debe depender únicamente del color: el l
 
 ## 4. Modales
 
-La geometría de los diálogos estándar sale de `TcComponentTokens.Modal` y `TcGrid.ModalMaxWidth`; las confirmaciones críticas usan `TcConfirmationDialog`.
+La geometría de los diálogos estándar sale de `TcComponentTokens.Modal` y `TcGrid.ModalMaxWidth`; los diálogos usan `TcAlertDialog` con `TcDangerButton` para la acción destructiva.
 
 - ancho máximo: 640dp;
 - margen horizontal tomado de `TcSpacing.Screen.Compact`;
