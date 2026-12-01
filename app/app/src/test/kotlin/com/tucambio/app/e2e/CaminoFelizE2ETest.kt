@@ -60,13 +60,9 @@ class CaminoFelizE2ETest : E2eTestBase() {
         return composeTestRule.onAllNodes(hasSetTextAction())[index]
     }
 
-    /** RadioButton de una fila cuyo texto hermano identifica la opción. */
+    /** Tile seleccionable cuyo texto está fusionado con el rol RadioButton (ADR-046). */
     private fun option(text: String) {
-        ensureVisible(composeTestRule, text)
-        composeTestRule.onNode(
-            hasAnySibling(hasText(text)) and
-                SemanticsMatcher.expectValue(SemanticsProperties.Role, UiRole.RadioButton)
-        ).performClick()
+        uiOption(composeTestRule, text)
     }
 
     private fun waitFor(condition: () -> Boolean, what: String) {
@@ -115,11 +111,23 @@ class CaminoFelizE2ETest : E2eTestBase() {
         vm.setThemeMode(ThemeMode.LIGHT)
         composeTestRule.waitUntil(5_000) { vm.themeMode.value == ThemeMode.LIGHT }
 
+        // ── ADR-045: la barra inferior tiene máximo 5 destinos; cada
+        // icono proviene de TcIcons (verificado en BottomNavIconsTest).
+        val bottomLabels = setOf("Inicio", "Operaciones", "Movimientos", "Caja", "Más")
+        val bottomTabs = composeTestRule.onAllNodes(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, UiRole.Tab)
+        ).fetchSemanticsNodes().count { node ->
+            node.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() }
+                .any { it in bottomLabels }
+        }
+        assertTrue("La barra inferior no puede superar 5 destinos (ADR-045)", bottomTabs <= 5)
+        assertEquals("El admin ve los 5 destinos de la barra", 5, bottomTabs)
+
         // ── 3. Crear operación (compra USD→BOB por 100) ──────────────
         nav("Operaciones")
         capture(composeTestRule, "ciclo-operacion", "admin", 4,
             "Lista de operaciones vacía", "Estado vacío sin operaciones")
-        composeTestRule.onNodeWithContentDescription("Nueva operación").performClick()
+        composeTestRule.onNode(hasText("Nueva operación") and hasClickAction()).performClick()
         capture(composeTestRule, "ciclo-operacion", "admin", 5,
             "Formulario de operación", "Tipo, par y monto")
 
@@ -152,7 +160,7 @@ class CaminoFelizE2ETest : E2eTestBase() {
         nav("Movimientos")
         capture(composeTestRule, "ciclo-operacion", "admin", 9,
             "Movimientos vacíos", "Sin movimientos todavía")
-        composeTestRule.onNodeWithContentDescription("Registrar movimiento").performClick()
+        composeTestRule.onNode(hasText("Registrar movimiento") and hasClickAction()).performClick()
         capture(composeTestRule, "ciclo-operacion", "admin", 10,
             "Formulario de movimiento", "Moneda, monto, dirección y datos")
 
@@ -214,7 +222,10 @@ class CaminoFelizE2ETest : E2eTestBase() {
             "Operación en liquidación", "Destino congelado en snapshot")
 
         // ── 8. Pago de destino ──────────────────────────────────────
-        nav("Liquidaciones")
+        // ADR-045: Liquidaciones ya no está en la barra; se entra por Más → Gestión.
+        // uiNavAction usa la acción semántica: la tarjeta puede quedar en el borde del fold.
+        nav("Más")
+        uiNavAction(composeTestRule, "Liquidaciones")
         capture(composeTestRule, "ciclo-operacion", "admin", 17,
             "Liquidaciones", "Operación elegible para pago")
         composeTestRule.onAllNodesWithText("Pagar")

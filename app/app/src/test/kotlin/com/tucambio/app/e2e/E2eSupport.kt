@@ -210,6 +210,16 @@ abstract class E2eTestBase {
         rule.onNode(hasText(label) and hasClickAction()).performClick()
     }
 
+    /**
+     * Click por acción semántica (sin inyección de toque): para tarjetas
+     * de listas (p. ej. Gestión en *Más*) que pueden quedar en el borde
+     * del fold y cuyo centro queda bajo la barra inferior.
+     */
+    protected fun uiNavAction(rule: ComposeContentTestRule, label: String) {
+        rule.onNode(hasText(label) and hasClickAction())
+            .performSemanticsAction(SemanticsActions.OnClick)
+    }
+
     protected fun uiButton(rule: ComposeContentTestRule, label: String) {
         ensureVisible(rule, label)
         rule.onAllNodesWithText(label)
@@ -221,11 +231,14 @@ abstract class E2eTestBase {
         return rule.onAllNodes(hasSetTextAction())[index]
     }
 
-    /** RadioButton de una fila cuyo texto hermano identifica la opción. */
+    /**
+     * Opción de selección exclusiva (ADR-046: `TcSelectableTile` fusiona
+     * texto, rol RadioButton y click en un solo nodo semántico).
+     */
     protected fun uiOption(rule: ComposeContentTestRule, text: String) {
         ensureVisible(rule, text)
         rule.onNode(
-            hasAnySibling(hasText(text)) and
+            hasText(text) and
                 SemanticsMatcher.expectValue(
                     SemanticsProperties.Role,
                     androidx.compose.ui.semantics.Role.RadioButton,

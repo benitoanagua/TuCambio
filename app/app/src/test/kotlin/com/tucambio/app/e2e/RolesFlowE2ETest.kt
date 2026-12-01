@@ -86,12 +86,8 @@ class RolesFlowE2ETest : E2eTestBase() {
         capture(composeTestRule, "socio-operacion", "socio", 2,
             "Home socio", "Accesos limitados a operar")
         nav("Operaciones")
-        composeTestRule.onNodeWithContentDescription("Nueva operación").performClick()
-        ensureVisible(composeTestRule, "USD / BOB")
-        composeTestRule.onNode(
-            hasAnySibling(hasText("USD / BOB")) and
-                SemanticsMatcher.expectValue(SemanticsProperties.Role, UiRole.RadioButton)
-        ).performClick()
+        composeTestRule.onNode(hasText("Nueva operación") and hasClickAction()).performClick()
+        uiOption(composeTestRule, "USD / BOB")
         textField(0).performTextInput("50")
         composeTestRule.waitForIdle()
         button("Crear operación")
@@ -114,7 +110,7 @@ class RolesFlowE2ETest : E2eTestBase() {
 
         // ── Declarar y asociar el movimiento de origen ──────────────
         nav("Movimientos")
-        composeTestRule.onNodeWithContentDescription("Registrar movimiento").performClick()
+        composeTestRule.onNode(hasText("Registrar movimiento") and hasClickAction()).performClick()
         // Moneda USD e INGRESO ya vienen seleccionados por defecto.
         textField(0).performTextInput("50")
         button("Registrar")
@@ -158,7 +154,10 @@ class RolesFlowE2ETest : E2eTestBase() {
         waitFor({ vm.profile.value?.role == Role.TASAS }, "login tasas")
 
         // ── Pantalla de tasas ───────────────────────────────────────
-        nav("Tasas")
+        // ADR-045: Tasas se alcanza por Más → Gestión.
+        // uiNavAction usa la acción semántica: la tarjeta puede quedar en el borde del fold.
+        nav("Más")
+        uiNavAction(composeTestRule, "Tasas")
         waitFor({ vm.rates.value.isNotEmpty() }, "tasas cargadas")
         composeTestRule.waitForIdle()
         capture(composeTestRule, "tasas-publicacion", "tasas", 1,

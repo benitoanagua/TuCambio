@@ -54,7 +54,7 @@ class EscenariosOperacionE2ETest : E2eTestBase() {
 
     private fun registerSourceMovementUi(amount: String, currencyRow: String? = null) {
         uiNav(rule, "Movimientos")
-        rule.onNodeWithContentDescription("Registrar movimiento").performClick()
+        rule.onNode(hasText("Registrar movimiento") and hasClickAction()).performClick()
         if (currencyRow != null) uiRadioNearText(rule, currencyRow)
         uiTextField(rule, 0).performTextInput(amount)
         uiButton(rule, "Registrar")
@@ -89,7 +89,7 @@ class EscenariosOperacionE2ETest : E2eTestBase() {
         inputAmount: String,
     ): Operation {
         uiNav(rule, "Operaciones")
-        rule.onNodeWithContentDescription("Nueva operación").performClick()
+        rule.onNode(hasText("Nueva operación") and hasClickAction()).performClick()
         if (typeChip != null) {
             ensureVisible(rule, typeChip)
             rule.onNode(hasText(typeChip) and hasClickAction()).performClick()
@@ -352,7 +352,9 @@ class EscenariosOperacionE2ETest : E2eTestBase() {
             operationById(op.id)?.status == OperationStatus.EN_LIQUIDACION
         }, "en liquidación")
 
-        uiNav(rule, "Liquidaciones")
+        // ADR-045: Liquidaciones se alcanza por Más → Gestión.
+        uiNav(rule, "Más")
+        uiNavAction(rule, "Liquidaciones")
         rule.onAllNodesWithText("Pagar").filterToOne(hasClickAction()).performClick()
         // Diálogo de pago: monto precargado en USD; referencia e institución.
         rule.onAllNodes(hasSetTextAction()).let { fields ->
