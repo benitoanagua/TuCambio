@@ -10,7 +10,8 @@ import com.tucambio.app.domain.model.VerificationMethod
  * continúa bajo control de MovementUseCases y de un actor autorizado.
  */
 data class PaymentVerificationRequest(
-    val destination: Destination,
+    /** Destino declarado por la operación; nulo si el movimiento no tiene operación/destino. */
+    val destination: Destination?,
     val movement: Movement,
 )
 

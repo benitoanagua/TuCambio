@@ -9,7 +9,6 @@ import io.ktor.server.auth.principal
 import io.ktor.server.auth.jwt.JWTPrincipal
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
-import io.ktor.server.plugins.calllogging.CallLogging
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.response.respond
 import io.ktor.server.request.receive
@@ -40,7 +39,7 @@ fun Application.module(
     financialReadRepository: FinancialReadRepository? = null,
     evidenceFinancialLinkRepository: EvidenceFinancialLinkRepository? = null
 ) {
-    install(CallLogging)
+    install(RequestObservabilityPlugin)
     authConfig?.let(::installSupabaseJwtAuthentication)
     val effectiveRepository = tenantAccessRepository
         ?: if (authConfig != null) PostgresTenantAccessRepository.fromEnvironment() else null
@@ -94,38 +93,38 @@ fun Application.module(
 
         if (authConfig == null) {
             get("/api/v1/me") {
-                call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured"))
+                call.respondError(HttpStatusCode.ServiceUnavailable, "authentication_not_configured")
             }
             get("/api/v1/tenants/{tenantId}/authorization") {
-                call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured"))
+                call.respondError(HttpStatusCode.ServiceUnavailable, "authentication_not_configured")
             }
             post("/api/v1/tenants/{tenantId}/evidence") {
-                call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured"))
+                call.respondError(HttpStatusCode.ServiceUnavailable, "authentication_not_configured")
             }
-            post("/api/v1/tenants/{tenantId}/evidence/{evidenceId}/review") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
+            post("/api/v1/tenants/{tenantId}/evidence/{evidenceId}/review") { call.respondError(HttpStatusCode.ServiceUnavailable, "authentication_not_configured") }
             post("/api/v1/tenants/{tenantId}/evidence/{evidenceId}/complete") {
-                call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured"))
+                call.respondError(HttpStatusCode.ServiceUnavailable, "authentication_not_configured")
             }
             get("/api/v1/tenants/{tenantId}/evidence/{evidenceId}/download-url") {
-                call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured"))
+                call.respondError(HttpStatusCode.ServiceUnavailable, "authentication_not_configured")
             }
-            post("/api/v1/tenants/{tenantId}/currencies") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
-            post("/api/v1/tenants/{tenantId}/currency-pairs") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
-            post("/api/v1/tenants/{tenantId}/currency-rates") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
-            post("/api/v1/tenants/{tenantId}/operations") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
-            post("/api/v1/tenants/{tenantId}/movements") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
-            post("/api/v1/tenants/{tenantId}/movement-associations") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
-            post("/api/v1/tenants/{tenantId}/movement-unassociations") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
-            post("/api/v1/tenants/{tenantId}/operation-draft-updates") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
-            post("/api/v1/tenants/{tenantId}/movements/{movementId}/transitions") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
-            post("/api/v1/tenants/{tenantId}/settlement-payments") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
-            post("/api/v1/tenants/{tenantId}/settlement-batch-payments") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
-            post("/api/v1/tenants/{tenantId}/settlement-finalizations") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
-            get("/api/v1/tenants/{tenantId}/operations") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
-            get("/api/v1/tenants/{tenantId}/movements") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
-            get("/api/v1/tenants/{tenantId}/currency-rates") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
-            get("/api/v1/tenants/{tenantId}/events") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
-            post("/api/v1/tenants/{tenantId}/evidence-links") { call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authentication_not_configured")) }
+            post("/api/v1/tenants/{tenantId}/currencies") { call.respondError(HttpStatusCode.ServiceUnavailable, "authentication_not_configured") }
+            post("/api/v1/tenants/{tenantId}/currency-pairs") { call.respondError(HttpStatusCode.ServiceUnavailable, "authentication_not_configured") }
+            post("/api/v1/tenants/{tenantId}/currency-rates") { call.respondError(HttpStatusCode.ServiceUnavailable, "authentication_not_configured") }
+            post("/api/v1/tenants/{tenantId}/operations") { call.respondError(HttpStatusCode.ServiceUnavailable, "authentication_not_configured") }
+            post("/api/v1/tenants/{tenantId}/movements") { call.respondError(HttpStatusCode.ServiceUnavailable, "authentication_not_configured") }
+            post("/api/v1/tenants/{tenantId}/movement-associations") { call.respondError(HttpStatusCode.ServiceUnavailable, "authentication_not_configured") }
+            post("/api/v1/tenants/{tenantId}/movement-unassociations") { call.respondError(HttpStatusCode.ServiceUnavailable, "authentication_not_configured") }
+            post("/api/v1/tenants/{tenantId}/operation-draft-updates") { call.respondError(HttpStatusCode.ServiceUnavailable, "authentication_not_configured") }
+            post("/api/v1/tenants/{tenantId}/movements/{movementId}/transitions") { call.respondError(HttpStatusCode.ServiceUnavailable, "authentication_not_configured") }
+            post("/api/v1/tenants/{tenantId}/settlement-payments") { call.respondError(HttpStatusCode.ServiceUnavailable, "authentication_not_configured") }
+            post("/api/v1/tenants/{tenantId}/settlement-batch-payments") { call.respondError(HttpStatusCode.ServiceUnavailable, "authentication_not_configured") }
+            post("/api/v1/tenants/{tenantId}/settlement-finalizations") { call.respondError(HttpStatusCode.ServiceUnavailable, "authentication_not_configured") }
+            get("/api/v1/tenants/{tenantId}/operations") { call.respondError(HttpStatusCode.ServiceUnavailable, "authentication_not_configured") }
+            get("/api/v1/tenants/{tenantId}/movements") { call.respondError(HttpStatusCode.ServiceUnavailable, "authentication_not_configured") }
+            get("/api/v1/tenants/{tenantId}/currency-rates") { call.respondError(HttpStatusCode.ServiceUnavailable, "authentication_not_configured") }
+            get("/api/v1/tenants/{tenantId}/events") { call.respondError(HttpStatusCode.ServiceUnavailable, "authentication_not_configured") }
+            post("/api/v1/tenants/{tenantId}/evidence-links") { call.respondError(HttpStatusCode.ServiceUnavailable, "authentication_not_configured") }
         } else {
             authenticate("supabase") {
                 get("/api/v1/me") {
@@ -146,7 +145,7 @@ fun Application.module(
                     val pairIdRaw = call.request.queryParameters["pairId"]
                     val pairId = if (pairIdRaw == null) null else runCatching { UUID.fromString(pairIdRaw) }.getOrNull()
                     if (pairIdRaw != null && pairId == null) {
-                        call.respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_pair_id"))
+                        call.respondError(HttpStatusCode.BadRequest, "invalid_pair_id")
                     } else {
                         call.executeFinancialRead(financialReads) { actor, tenant, _, size, offset ->
                             financialReads!!.rates(actor, tenant, pairId, size, offset)
@@ -162,18 +161,18 @@ fun Application.module(
                         UUID.fromString(requireNotNull(call.principal<JWTPrincipal>()).payload.subject)
                     }.getOrNull()
                     if (tenantId == null) {
-                        call.respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_tenant_id"))
+                        call.respondError(HttpStatusCode.BadRequest, "invalid_tenant_id")
                     } else if (actorId == null) {
-                        call.respond(HttpStatusCode.Unauthorized, ErrorResponse("invalid_actor"))
+                        call.respondError(HttpStatusCode.Unauthorized, "invalid_actor")
                     } else if (financialReads == null) {
-                        call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_reads_not_configured"))
+                        call.respondError(HttpStatusCode.ServiceUnavailable, "financial_reads_not_configured")
                     } else {
                         try {
                             call.respond(financialReads.catalog(actorId, tenantId))
                         } catch (e: SQLException) {
                             when (e.sqlState) {
-                                "42501" -> call.respond(HttpStatusCode.Forbidden, ErrorResponse("financial_read_access_denied"))
-                                else -> call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_read_unavailable"))
+                                "42501" -> call.respondError(HttpStatusCode.Forbidden, "financial_read_access_denied")
+                                else -> call.respondError(HttpStatusCode.ServiceUnavailable, "financial_read_unavailable")
                             }
                         }
                     }
@@ -188,14 +187,14 @@ fun Application.module(
                     val tenantId = call.parameters["tenantId"]
                         ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
                     if (tenantId == null) {
-                        call.respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_tenant_id"))
+                        call.respondError(HttpStatusCode.BadRequest, "invalid_tenant_id")
                     } else if (authorization == null) {
-                        call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("database_not_configured"))
+                        call.respondError(HttpStatusCode.ServiceUnavailable, "database_not_configured")
                     } else {
                         try {
                             val access = authorization.resolve(actorId, tenantId)
                             if (access == null) {
-                                call.respond(HttpStatusCode.Forbidden, ErrorResponse("tenant_access_denied"))
+                                call.respondError(HttpStatusCode.Forbidden, "tenant_access_denied")
                             } else {
                                 call.respond(TenantAuthorizationResponse(
                                     access.tenantId.toString(),
@@ -204,7 +203,7 @@ fun Application.module(
                                 ))
                             }
                         } catch (_: SQLException) {
-                            call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("authorization_unavailable"))
+                            call.respondError(HttpStatusCode.ServiceUnavailable, "authorization_unavailable")
                         }
                     }
                 }
@@ -212,24 +211,24 @@ fun Application.module(
                     val actorId = UUID.fromString(requireNotNull(call.principal<JWTPrincipal>()).payload.subject)
                     val tenantId = call.parameters["tenantId"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }
                     if (tenantId == null) {
-                        call.respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_tenant_id"))
+                        call.respondError(HttpStatusCode.BadRequest, "invalid_tenant_id")
                     } else if (evidenceWorkflow == null) {
-                        call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("evidence_storage_not_configured"))
+                        call.respondError(HttpStatusCode.ServiceUnavailable, "evidence_storage_not_configured")
                     } else {
                         try {
                             val request = call.receive<CreateEvidenceRequest>()
                             val grant = evidenceWorkflow.createUpload(actorId, tenantId, request.mimeType, request.sizeBytes)
                             call.respond(HttpStatusCode.Created, grant)
                         } catch (_: EvidenceValidationException) {
-                            call.respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_evidence_declaration"))
+                            call.respondError(HttpStatusCode.BadRequest, "invalid_evidence_declaration")
                         } catch (e: SQLException) {
                             if (e.sqlState == "42501") {
-                                call.respond(HttpStatusCode.Forbidden, ErrorResponse("tenant_access_denied"))
+                                call.respondError(HttpStatusCode.Forbidden, "tenant_access_denied")
                             } else {
-                                call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("evidence_service_unavailable"))
+                                call.respondError(HttpStatusCode.ServiceUnavailable, "evidence_service_unavailable")
                             }
                         } catch (_: IllegalStateException) {
-                            call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("evidence_storage_unavailable"))
+                            call.respondError(HttpStatusCode.ServiceUnavailable, "evidence_storage_unavailable")
                         }
                     }
                 }
@@ -239,25 +238,25 @@ fun Application.module(
                     val actorId = UUID.fromString(requireNotNull(call.principal<JWTPrincipal>()).payload.subject)
                     val key = call.request.headers["Idempotency-Key"]
                     if (tenantId == null || evidenceId == null) {
-                        call.respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_evidence_reference"))
+                        call.respondError(HttpStatusCode.BadRequest, "invalid_evidence_reference")
                     } else if (key.isNullOrBlank() || key.length > 200) {
-                        call.respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_idempotency_key"))
+                        call.respondError(HttpStatusCode.BadRequest, "invalid_idempotency_key")
                     } else if (evidenceReview == null) {
-                        call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("evidence_review_not_configured"))
+                        call.respondError(HttpStatusCode.ServiceUnavailable, "evidence_review_not_configured")
                     } else {
                         try {
                             val result = evidenceReview.review(actorId, tenantId, evidenceId, call.receive<ReviewEvidenceRequest>(), key)
                             val resourceId = result["resourceId"]?.jsonPrimitive?.content
                             val replayed = result["replayed"]?.jsonPrimitive?.content?.toBooleanStrictOrNull() ?: false
-                            if (resourceId == null) call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("evidence_review_invalid_response"))
+                            if (resourceId == null) call.respondError(HttpStatusCode.ServiceUnavailable, "evidence_review_invalid_response")
                             else call.respond(if (replayed) HttpStatusCode.OK else HttpStatusCode.OK, result)
                         } catch (e: SQLException) {
                             when (e.sqlState) {
-                                "42501" -> call.respond(HttpStatusCode.Forbidden, ErrorResponse("tenant_access_denied"))
-                                "23505" -> call.respond(HttpStatusCode.Conflict, ErrorResponse("evidence_review_conflict"))
-                                "23503" -> call.respond(HttpStatusCode.NotFound, ErrorResponse("available_evidence_not_found"))
-                                "23514", "22023" -> call.respond(HttpStatusCode.UnprocessableEntity, ErrorResponse("invalid_evidence_review_transition"))
-                                else -> call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("evidence_review_unavailable"))
+                                "42501" -> call.respondError(HttpStatusCode.Forbidden, "tenant_access_denied")
+                                "23505" -> call.respondError(HttpStatusCode.Conflict, "evidence_review_conflict")
+                                "23503" -> call.respondError(HttpStatusCode.NotFound, "available_evidence_not_found")
+                                "23514", "22023" -> call.respondError(HttpStatusCode.UnprocessableEntity, "invalid_evidence_review_transition")
+                                else -> call.respondError(HttpStatusCode.ServiceUnavailable, "evidence_review_unavailable")
                             }
                         }
                     }
@@ -267,98 +266,98 @@ fun Application.module(
                     val tenantId = call.parameters["tenantId"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }
                     val evidenceId = call.parameters["evidenceId"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }
                     if (tenantId == null || evidenceId == null) {
-                        call.respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_evidence_reference"))
+                        call.respondError(HttpStatusCode.BadRequest, "invalid_evidence_reference")
                     } else if (evidenceWorkflow == null) {
-                        call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("evidence_storage_not_configured"))
+                        call.respondError(HttpStatusCode.ServiceUnavailable, "evidence_storage_not_configured")
                     } else {
                         try {
                             val completed = evidenceWorkflow.complete(actorId, tenantId, evidenceId)
                             if (completed) {
                                 call.respond(EvidenceCompleteResponse(evidenceId.toString(), "available"))
                             } else {
-                                call.respond(HttpStatusCode.NotFound, ErrorResponse("pending_evidence_not_found"))
+                                call.respondError(HttpStatusCode.NotFound, "pending_evidence_not_found")
                             }
                         } catch (_: EvidenceValidationException) {
-                            call.respond(HttpStatusCode.UnprocessableEntity, ErrorResponse("evidence_content_invalid"))
+                            call.respondError(HttpStatusCode.UnprocessableEntity, "evidence_content_invalid")
                         } catch (e: SQLException) {
                             if (e.sqlState == "42501") {
-                                call.respond(HttpStatusCode.Forbidden, ErrorResponse("tenant_access_denied"))
+                                call.respondError(HttpStatusCode.Forbidden, "tenant_access_denied")
                             } else {
-                                call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("evidence_service_unavailable"))
+                                call.respondError(HttpStatusCode.ServiceUnavailable, "evidence_service_unavailable")
                             }
                         } catch (_: IllegalStateException) {
-                            call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("evidence_storage_unavailable"))
+                            call.respondError(HttpStatusCode.ServiceUnavailable, "evidence_storage_unavailable")
                         }
                     }
                 }
                 post("/api/v1/tenants/{tenantId}/currencies") {
-                    if (financialCommands == null) call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_commands_not_configured"))
+                    if (financialCommands == null) call.respondError(HttpStatusCode.ServiceUnavailable, "financial_commands_not_configured")
                     else call.executeFinancialCommand { actor, tenant, key ->
                         financialCommands.createCurrency(actor, tenant, call.receive<CreateCurrencyRequest>(), key)
                     }
                 }
                 post("/api/v1/tenants/{tenantId}/currency-pairs") {
-                    if (financialCommands == null) call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_commands_not_configured"))
+                    if (financialCommands == null) call.respondError(HttpStatusCode.ServiceUnavailable, "financial_commands_not_configured")
                     else call.executeFinancialCommand { actor, tenant, key ->
                         financialCommands.createCurrencyPair(actor, tenant, call.receive<CreateCurrencyPairRequest>(), key)
                     }
                 }
                 post("/api/v1/tenants/{tenantId}/currency-rates") {
-                    if (financialCommands == null) call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_commands_not_configured"))
+                    if (financialCommands == null) call.respondError(HttpStatusCode.ServiceUnavailable, "financial_commands_not_configured")
                     else call.executeFinancialCommand { actor, tenant, key ->
                         financialCommands.createCurrencyRate(actor, tenant, call.receive<CreateCurrencyRateRequest>(), key)
                     }
                 }
                 post("/api/v1/tenants/{tenantId}/operations") {
-                    if (financialCommands == null) call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_commands_not_configured"))
+                    if (financialCommands == null) call.respondError(HttpStatusCode.ServiceUnavailable, "financial_commands_not_configured")
                     else call.executeFinancialCommand { actor, tenant, key ->
                         financialCommands.createOperation(actor, tenant, call.receive<CreateFinancialOperationRequest>(), key)
                     }
                 }
                 post("/api/v1/tenants/{tenantId}/movements") {
-                    if (financialCommands == null) call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_commands_not_configured"))
+                    if (financialCommands == null) call.respondError(HttpStatusCode.ServiceUnavailable, "financial_commands_not_configured")
                     else call.executeFinancialCommand { actor, tenant, key ->
                         financialCommands.createMovement(actor, tenant, call.receive<CreateExternalMovementRequest>(), key)
                     }
                 }
                 post("/api/v1/tenants/{tenantId}/movement-associations") {
-                    if (financialCommands == null) call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_commands_not_configured"))
+                    if (financialCommands == null) call.respondError(HttpStatusCode.ServiceUnavailable, "financial_commands_not_configured")
                     else call.executeFinancialCommand { actor, tenant, key ->
                         financialCommands.associateMovement(actor, tenant, call.receive<AssociateExternalMovementRequest>(), key)
                     }
                 }
                 post("/api/v1/tenants/{tenantId}/movement-unassociations") {
-                    if (financialCommands == null) call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_commands_not_configured"))
+                    if (financialCommands == null) call.respondError(HttpStatusCode.ServiceUnavailable, "financial_commands_not_configured")
                     else call.executeFinancialCommand { actor, tenant, key ->
                         financialCommands.unassociateMovement(actor, tenant, call.receive<UnassociateMovementRequest>(), key)
                     }
                 }
                 post("/api/v1/tenants/{tenantId}/operation-draft-updates") {
-                    if (financialCommands == null) call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_commands_not_configured"))
+                    if (financialCommands == null) call.respondError(HttpStatusCode.ServiceUnavailable, "financial_commands_not_configured")
                     else call.executeFinancialCommand { actor, tenant, key ->
                         financialCommands.updateOperationDraft(actor, tenant, call.receive<UpdateOperationDraftRequest>(), key)
                     }
                 }
                 post("/api/v1/tenants/{tenantId}/settlement-payments") {
-                    if (financialCommands == null) call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_commands_not_configured"))
+                    if (financialCommands == null) call.respondError(HttpStatusCode.ServiceUnavailable, "financial_commands_not_configured")
                     else call.executeFinancialCommand { actor, tenant, key ->
                         financialCommands.paySettlement(actor, tenant, call.receive<PaySettlementRequest>(), key)
                     }
                 }
                 post("/api/v1/tenants/{tenantId}/settlement-batch-payments") {
-                    if (financialCommands == null) call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_commands_not_configured"))
+                    if (financialCommands == null) call.respondError(HttpStatusCode.ServiceUnavailable, "financial_commands_not_configured")
                     else call.executeFinancialCommand { actor, tenant, key ->
                         financialCommands.paySettlementBatch(actor, tenant, call.receive<PaySettlementBatchRequest>(), key)
                     }
                 }
                 post("/api/v1/tenants/{tenantId}/settlement-finalizations") {
-                    if (financialCommands == null) call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_commands_not_configured"))
+                    if (financialCommands == null) call.respondError(HttpStatusCode.ServiceUnavailable, "financial_commands_not_configured")
                     else call.executeFinancialCommand { actor, tenant, key ->
                         financialCommands.finalizeSettlement(actor, tenant, call.receive<FinalizeSettlementRequest>(), key)
                     }
                 }
                 post("/api/v1/tenants/{tenantId}/evidence-links") {
-                    if (evidenceFinancialLinks == null) call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("evidence_links_not_configured"))
+                    if (evidenceFinancialLinks == null) call.respondError(HttpStatusCode.ServiceUnavailable, "evidence_links_not_configured")
                     else call.executeFinancialCommand { actor, tenant, key ->
                         evidenceFinancialLinks.link(actor, tenant, call.receive<LinkFinancialEvidenceRequest>(), key)
                     }
@@ -366,9 +365,9 @@ fun Application.module(
                 post("/api/v1/tenants/{tenantId}/movements/{movementId}/transitions") {
                     val movementId = call.parameters["movementId"]
                     if (movementId == null || runCatching { UUID.fromString(movementId) }.isFailure) {
-                        call.respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_movement_id"))
+                        call.respondError(HttpStatusCode.BadRequest, "invalid_movement_id")
                     } else if (financialCommands == null) {
-                        call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_commands_not_configured"))
+                        call.respondError(HttpStatusCode.ServiceUnavailable, "financial_commands_not_configured")
                     } else {
                         call.executeFinancialCommand { actor, tenant, key ->
                             financialCommands.transitionMovement(actor, tenant, movementId, call.receive<TransitionExternalMovementRequest>(), key)
@@ -380,25 +379,25 @@ fun Application.module(
                     val tenantId = call.parameters["tenantId"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }
                     val evidenceId = call.parameters["evidenceId"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }
                     if (tenantId == null || evidenceId == null) {
-                        call.respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_evidence_reference"))
+                        call.respondError(HttpStatusCode.BadRequest, "invalid_evidence_reference")
                     } else if (evidenceWorkflow == null) {
-                        call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("evidence_storage_not_configured"))
+                        call.respondError(HttpStatusCode.ServiceUnavailable, "evidence_storage_not_configured")
                     } else {
                         try {
                             val grant = evidenceWorkflow.createDownloadUrl(actorId, tenantId, evidenceId)
                             if (grant == null) {
-                                call.respond(HttpStatusCode.NotFound, ErrorResponse("available_evidence_not_found"))
+                                call.respondError(HttpStatusCode.NotFound, "available_evidence_not_found")
                             } else {
                                 call.respond(grant)
                             }
                         } catch (e: SQLException) {
                             if (e.sqlState == "42501") {
-                                call.respond(HttpStatusCode.Forbidden, ErrorResponse("tenant_access_denied"))
+                                call.respondError(HttpStatusCode.Forbidden, "tenant_access_denied")
                             } else {
-                                call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("evidence_service_unavailable"))
+                                call.respondError(HttpStatusCode.ServiceUnavailable, "evidence_service_unavailable")
                             }
                         } catch (_: IllegalStateException) {
-                            call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("evidence_storage_unavailable"))
+                            call.respondError(HttpStatusCode.ServiceUnavailable, "evidence_storage_unavailable")
                         }
                     }
                 }
@@ -415,26 +414,36 @@ fun Application.module(
     val membershipId: String,
     val capabilities: List<String>
 )
-@Serializable data class ErrorResponse(val error: String)
+@Serializable data class ErrorResponse(
+    val error: String,
+    /** Correlación del request (ADR-039): el cliente puede reportarlo. */
+    val requestId: String? = null,
+)
+
+/** Respuesta de error uniforme: código estable + requestId de correlación. */
+private suspend fun ApplicationCall.respondError(
+    status: HttpStatusCode,
+    code: String,
+) = respond(status, ErrorResponse(code, requestId()))
 
 private suspend fun ApplicationCall.executeFinancialCommand(
     command: suspend (UUID, UUID, String) -> kotlinx.serialization.json.JsonObject
 ) {
     val tenantId = parameters["tenantId"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }
     if (tenantId == null) {
-        respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_tenant_id"))
+        respondError(HttpStatusCode.BadRequest, "invalid_tenant_id")
         return
     }
     val key = request.headers["Idempotency-Key"]
     if (key.isNullOrBlank() || key.length > 200) {
-        respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_idempotency_key"))
+        respondError(HttpStatusCode.BadRequest, "invalid_idempotency_key")
         return
     }
     val actorId = runCatching {
         UUID.fromString(requireNotNull(principal<JWTPrincipal>()).payload.subject)
     }.getOrNull()
     if (actorId == null) {
-        respond(HttpStatusCode.Unauthorized, ErrorResponse("invalid_actor"))
+        respondError(HttpStatusCode.Unauthorized, "invalid_actor")
         return
     }
     try {
@@ -442,7 +451,7 @@ private suspend fun ApplicationCall.executeFinancialCommand(
         val resourceId = result["resourceId"]?.jsonPrimitive?.content
         val replayed = result["replayed"]?.jsonPrimitive?.content?.toBooleanStrictOrNull() ?: false
         if (resourceId == null) {
-            respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_command_invalid_response"))
+            respondError(HttpStatusCode.ServiceUnavailable, "financial_command_invalid_response")
         } else {
             val code = result["code"]?.jsonPrimitive?.content
             val status = result["status"]?.jsonPrimitive?.content
@@ -450,17 +459,17 @@ private suspend fun ApplicationCall.executeFinancialCommand(
                 FinancialCommandResponse(resourceId, replayed, code, status))
         }
     } catch (e: FinancialCommandValidationException) {
-        respond(HttpStatusCode.BadRequest, ErrorResponse(e.errorCode))
+        respondError(HttpStatusCode.BadRequest, e.errorCode)
     } catch (e: SQLException) {
         when (e.sqlState) {
-            "42501" -> respond(HttpStatusCode.Forbidden, ErrorResponse("tenant_access_denied"))
-            "23505", "40001" -> respond(HttpStatusCode.Conflict, ErrorResponse("financial_command_conflict"))
-            "23503" -> respond(HttpStatusCode.Conflict, ErrorResponse("financial_reference_conflict"))
-            "23514", "22023", "22003", "22P02" -> respond(HttpStatusCode.UnprocessableEntity, ErrorResponse("financial_command_invalid"))
-            else -> respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_command_unavailable"))
+            "42501" -> respondError(HttpStatusCode.Forbidden, "tenant_access_denied")
+            "23505", "40001" -> respondError(HttpStatusCode.Conflict, "financial_command_conflict")
+            "23503" -> respondError(HttpStatusCode.Conflict, "financial_reference_conflict")
+            "23514", "22023", "22003", "22P02" -> respondError(HttpStatusCode.UnprocessableEntity, "financial_command_invalid")
+            else -> respondError(HttpStatusCode.ServiceUnavailable, "financial_command_unavailable")
         }
     } catch (_: IllegalArgumentException) {
-        respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_financial_command"))
+        respondError(HttpStatusCode.BadRequest, "invalid_financial_command")
     }
 }
 
@@ -470,24 +479,24 @@ private suspend fun ApplicationCall.executeFinancialEventRead(
 ) {
     val tenantId = parameters["tenantId"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }
     if (tenantId == null) {
-        respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_tenant_id"))
+        respondError(HttpStatusCode.BadRequest, "invalid_tenant_id")
         return
     }
     if (service == null) {
-        respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_reads_not_configured"))
+        respondError(HttpStatusCode.ServiceUnavailable, "financial_reads_not_configured")
         return
     }
     val actorId = runCatching {
         UUID.fromString(requireNotNull(principal<JWTPrincipal>()).payload.subject)
     }.getOrNull()
     if (actorId == null) {
-        respond(HttpStatusCode.Unauthorized, ErrorResponse("invalid_actor"))
+        respondError(HttpStatusCode.Unauthorized, "invalid_actor")
         return
     }
     val entityType = request.queryParameters["entityType"]
     val entityId = request.queryParameters["entityId"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }
     if (request.queryParameters["entityId"] != null && entityId == null) {
-        respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_entity_id"))
+        respondError(HttpStatusCode.BadRequest, "invalid_entity_id")
         return
     }
     val pageSize = request.queryParameters["pageSize"]?.toIntOrNull()
@@ -497,12 +506,12 @@ private suspend fun ApplicationCall.executeFinancialEventRead(
     try {
         respond(query(actorId, tenantId, entityType, entityId, pageSize, offset))
     } catch (e: FinancialReadValidationException) {
-        respond(HttpStatusCode.BadRequest, ErrorResponse(e.errorCode))
+        respondError(HttpStatusCode.BadRequest, e.errorCode)
     } catch (e: SQLException) {
         when (e.sqlState) {
-            "42501" -> respond(HttpStatusCode.Forbidden, ErrorResponse("financial_read_access_denied"))
-            "22023" -> respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_event_filter_or_pagination"))
-            else -> respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_read_unavailable"))
+            "42501" -> respondError(HttpStatusCode.Forbidden, "financial_read_access_denied")
+            "22023" -> respondError(HttpStatusCode.BadRequest, "invalid_event_filter_or_pagination")
+            else -> respondError(HttpStatusCode.ServiceUnavailable, "financial_read_unavailable")
         }
     }
 }
@@ -513,18 +522,18 @@ private suspend fun ApplicationCall.executeFinancialRead(
 ) {
     val tenantId = parameters["tenantId"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }
     if (tenantId == null) {
-        respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_tenant_id"))
+        respondError(HttpStatusCode.BadRequest, "invalid_tenant_id")
         return
     }
     if (service == null) {
-        respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_reads_not_configured"))
+        respondError(HttpStatusCode.ServiceUnavailable, "financial_reads_not_configured")
         return
     }
     val actorId = runCatching {
         UUID.fromString(requireNotNull(principal<JWTPrincipal>()).payload.subject)
     }.getOrNull()
     if (actorId == null) {
-        respond(HttpStatusCode.Unauthorized, ErrorResponse("invalid_actor"))
+        respondError(HttpStatusCode.Unauthorized, "invalid_actor")
         return
     }
     val status = request.queryParameters["status"]
@@ -533,12 +542,12 @@ private suspend fun ApplicationCall.executeFinancialRead(
     try {
         respond(query(actorId, tenantId, status, pageSize, offset))
     } catch (e: FinancialReadValidationException) {
-        respond(HttpStatusCode.BadRequest, ErrorResponse(e.errorCode))
+        respondError(HttpStatusCode.BadRequest, e.errorCode)
     } catch (e: SQLException) {
         when (e.sqlState) {
-            "42501" -> respond(HttpStatusCode.Forbidden, ErrorResponse("financial_read_access_denied"))
-            "22023" -> respond(HttpStatusCode.BadRequest, ErrorResponse("invalid_pagination"))
-            else -> respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("financial_read_unavailable"))
+            "42501" -> respondError(HttpStatusCode.Forbidden, "financial_read_access_denied")
+            "22023" -> respondError(HttpStatusCode.BadRequest, "invalid_pagination")
+            else -> respondError(HttpStatusCode.ServiceUnavailable, "financial_read_unavailable")
         }
     }
 }

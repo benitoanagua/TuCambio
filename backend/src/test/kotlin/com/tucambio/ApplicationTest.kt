@@ -1,12 +1,15 @@
 package com.tucambio
 
+import io.ktor.client.request.header
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
 class ApplicationTest {
     @Test
@@ -36,7 +39,8 @@ class ApplicationTest {
         val response = client.get("/api/v1/me")
 
         assertEquals(HttpStatusCode.ServiceUnavailable, response.status)
-        assertEquals("""{"error":"authentication_not_configured"}""", response.bodyAsText())
+        assertAuthenticationNotConfigured(response.bodyAsText())
+        assertNotNull(response.headers["X-Request-Id"])
     }
 
     @Test
@@ -49,7 +53,25 @@ class ApplicationTest {
         )
 
         assertEquals(HttpStatusCode.ServiceUnavailable, response.status)
-        assertEquals("""{"error":"authentication_not_configured"}""", response.bodyAsText())
+        assertAuthenticationNotConfigured(response.bodyAsText())
+    }
+
+    private fun assertAuthenticationNotConfigured(body: String) {
+        assertContains(body, """"error":"authentication_not_configured"""")
+        assertContains(body, """"requestId":""")
+    }
+
+    @Test
+    fun requestIdIsPropagatedToResponseHeaderAndErrorBody() = testApplication {
+        application { module(authConfig = null) }
+
+        val response = client.get("/api/v1/me") {
+            header("X-Request-Id", "test-request-0001")
+        }
+
+        assertEquals(HttpStatusCode.ServiceUnavailable, response.status)
+        assertEquals("test-request-0001", response.headers["X-Request-Id"])
+        assertContains(response.bodyAsText(), """"requestId":"test-request-0001"""")
     }
 
     @Test

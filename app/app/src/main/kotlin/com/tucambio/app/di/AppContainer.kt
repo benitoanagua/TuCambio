@@ -121,6 +121,7 @@ class AppContainer(context: Context, databaseName: String = "tucambio.db") {
         movementRepository, operationRepository, evidenceRepository, incidenceRepository,
         auditRepository, notificationRepository, operationUseCases,
         counterpartyRepository, outboxRecorder, txRunner,
+        destinationRepository, paymentVerifierFactory,
     )
     val evidenceUseCases = EvidenceUseCases(
         evidenceRepository, evidenceFileStore, operationRepository, movementRepository,

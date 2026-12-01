@@ -3,8 +3,10 @@ package com.tucambio.app.application
 import com.tucambio.app.domain.model.*
 import com.tucambio.app.domain.repository.*
 import com.tucambio.app.domain.service.EffectiveInstant
+import com.tucambio.app.domain.service.PaymentVerificationRequest
+import com.tucambio.app.domain.service.PaymentVerificationResult
+import com.tucambio.app.domain.service.PaymentVerifierFactory
 import kotlinx.coroutines.flow.Flow
-import java.math.BigDecimal
 
 /**
  * Movimientos: registro de hechos externos, asociación con operaciones,
@@ -26,6 +28,8 @@ class MovementUseCases(
     private val counterparties: CounterpartyRepository,
     private val outbox: OutboxRecorder? = null,
     private val txRunner: suspend (suspend () -> Unit) -> Unit = { it() },
+    private val destinations: DestinationRepository? = null,
+    private val paymentVerifierFactory: PaymentVerifierFactory? = null,
 ) {
 
     fun observeMovements(): Flow<List<Movement>> = movements.observeMovements()
@@ -301,6 +305,24 @@ class MovementUseCases(
                 ?.let { outbox?.record(actor, it) }
         }
         audit.audit("Movement", movementId, "MOVEMENT_${status.name}", actor, "prev=${movement.status.name}")
+
+        // ADR-039: al entrar en verificación se evalúa con el PaymentVerifier
+        // configurado para el método del destino (manual por defecto). El
+        // verificador nunca confirma: su resultado solo informa y notifica.
+        if (status == MovementStatus.EN_VERIFICACION && paymentVerifierFactory != null) {
+            val destination = movement.operationId
+                ?.let { operations.operation(it) }?.destinationId
+                ?.let { destinations?.destination(it) }
+            val verifier = paymentVerifierFactory.resolve(destination?.verificationMethod)
+            val result = verifier.verify(PaymentVerificationRequest(destination, movement))
+            audit.audit("Movement", movementId, "PAYMENT_VERIFICATION_EVALUATED", actor,
+                "method=${verifier.method.name} result=${result::class.simpleName}")
+            if (result == PaymentVerificationResult.RequiresManualReview) {
+                notifications.notify("Verificación manual requerida",
+                    "${movement.amount.toPlainString()} ${movement.amount.currencyCode} requiere revisión humana",
+                    "Movement", movementId)
+            }
+        }
 
         if (status == MovementStatus.CONFIRMADO) {
             notifications.notify("Movimiento confirmado",
