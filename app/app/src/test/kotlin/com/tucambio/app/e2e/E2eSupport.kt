@@ -240,7 +240,7 @@ class FlowRecorder(
         File(dir, "%02d-%s%s.json".format(step, slug, if (dark) "-dark" else "")).writeText(
             """{"flow":"$flow","role":"$role","step":$step,"title":"${esc(title)}",""" +
                 """"assertion":"${esc(assertion)}","theme":"${if (dark) "dark" else "light"}",""" +
-                """"files":${files.joinToString(",", "[", "]") { "\"$it\"" }}""",
+                """"files":${files.joinToString(",", "[", "]") { "\"$it\"" }}}""",
         )
     }
 
