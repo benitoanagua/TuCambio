@@ -9,7 +9,7 @@ dependencia de red ni de Supabase/Docker.
 - JDK 17
 - Android SDK (compileSdk 36)
 
-## Funcionalidades de migración offline
+## Funcionalidades
 
 - Destinos de pago: crear, editar, activar/desactivar, validación de moneda y selección al solicitar liquidación.
 - QR: render local de bitmap a partir del payload.

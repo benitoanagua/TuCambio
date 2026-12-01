@@ -256,11 +256,11 @@ val DarkTcPalette = TcPalette(
 // Colores de marca: NO son tokens de theme, son constantes fijas sin variante
 // light/dark (mismo hex en cualquier contexto).
 // TuCambio aún no define su identidad visual; estos valores son
-// placeholders provisionales y NO deben presentarse como la marca de
+// placeholders y NO deben presentarse como la marca de
 // TuCambio. Reemplazar al fijar la identidad (ver docs/design-system/TOKENS.md §Marca).
 object TcBrandColor {
-    val Blue: Color = Color(0xFF00233F) // placeholder provisional
-    val Green: Color = Color(0xFF00D54C) // placeholder provisional
+    val Blue: Color = Color(0xFF00233F) // placeholder
+    val Green: Color = Color(0xFF00D54C) // placeholder
 }
 
 val LocalTcPalette = staticCompositionLocalOf { LightTcPalette }

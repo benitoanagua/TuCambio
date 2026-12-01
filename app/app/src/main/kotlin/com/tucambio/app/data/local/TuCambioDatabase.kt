@@ -161,7 +161,7 @@ val MIGRATION_9_10 = object : Migration(9, 10) {
     }
 }
 
-/** Hora configurable de cierre de caja en ajustes (G-ADM-01/D10 provisional). */
+/** Hora configurable de cierre de caja en ajustes (G-ADM-01/D10). */
 val MIGRATION_11_12 = object : Migration(11, 12) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE app_settings ADD COLUMN cajaClosingTimeMinutes INTEGER")

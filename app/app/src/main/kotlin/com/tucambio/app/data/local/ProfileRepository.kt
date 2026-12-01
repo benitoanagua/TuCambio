@@ -99,7 +99,7 @@ class ProfileRepositoryImpl(
         store.edit { it.remove(stringPreferencesKey(REMOTE_ID_PREFIX + profileId)) }
     }
 
-    /** Siembra los 4 perfiles de desarrollo con PIN provisional "1234". */
+    /** Siembra los 4 perfiles de desarrollo con PIN de desarrollo "1234". */
     private suspend fun ensureDefaults() {
         if (dao.count() > 0) return
         val now = System.currentTimeMillis()
@@ -114,7 +114,7 @@ class ProfileRepositoryImpl(
 
     companion object {
         private const val REMOTE_ID_PREFIX = "remote_auth_user_id:"
-        /** PIN provisional de los perfiles semilla; cambiar por usuario. */
+        /** PIN de desarrollo de los perfiles semilla; cambiar por usuario. */
         const val DEFAULT_PIN = "1234"
         val DEFAULTS = listOf(
             Triple("usr-admin", "Administrador local", Role.ADMIN),

@@ -7,7 +7,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 /**
- * Fase 3 (UX.md §4): la barra inferior y *Más* se filtran por capacidad, y
+ * (UX.md §4) La barra inferior y *Más* se filtran por capacidad, y
  * el guard de rutas redirige a Home cuando el perfil no tiene acceso —
  * incl. deep links y restauración de back-stack (mismo código de ruta).
  */

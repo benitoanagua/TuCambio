@@ -51,7 +51,7 @@ El origen tenía componentes acoplados a su modelo (`TransactionCard`, `Exchange
 
 `TcExchangeRateCard`, `TcTransactionCard` y `TcTopBar` implementan los patrones visuales canónicos del dominio sobre los tokens `Tc*`.
 
-Nota Fase 5: `TcCashDifferenceIndicator` **no aplica** — TuCambio no modela arqueo físico (esperado vs. contado); `CajaClosing` es un snapshot de saldos del sistema, no una conciliación de caja registradora. Si el producto introduce esa conciliación, el componente se crea entonces.
+Nota: `TcCashDifferenceIndicator` **no aplica** — TuCambio no modela arqueo físico (esperado vs. contado); `CajaClosing` es un snapshot de saldos del sistema, no una conciliación de caja registradora. Si el producto introduce esa conciliación, el componente se crea entonces.
 
 Regla: se crean cuando una pantalla los necesita, no antes.
 
@@ -62,7 +62,7 @@ Regla: se crean cuando una pantalla los necesita, no antes.
 | `SectionCard` | `TcCard` + `TcSection` | wrapper deprecado |
 | `MoneyText` | `MoneyDisplay` | wrapper deprecado; conserva `—` para importe nulo |
 | `StatusChip` | `TcStatusChip` | wrapper deprecado con `color` semántico; G-AUX-03: chip **informativo**, sin acción anunciada a TalkBack |
-| `KvRow` | `TcKvRow` | implementado en Fase 1 (`TcKvRow.kt`) |
+| `KvRow` | `TcKvRow` | implementado (`TcKvRow.kt`) |
 | `ErrorText` | `TcTextField` (error) / `TcErrorState` | wrapper deprecado con `TcColor.Error` |
 | `LoadingBox` | `TcLoading` | wrapper deprecado |
 

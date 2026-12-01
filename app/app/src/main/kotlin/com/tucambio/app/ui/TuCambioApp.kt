@@ -94,7 +94,7 @@ fun TuCambioApp(container: com.tucambio.app.di.AppContainer,
                 notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             }
         }
-        // Fase 3 (UX.md §4): la barra inferior solo muestra destinos que el
+        // (UX.md §4) La barra inferior solo muestra destinos que el
         // perfil puede ver; «Más» siempre está disponible.
         val navItems = NavGraph.visibleBottomBar(me).map { route ->
             NavItem(NavGraph.labels.getValue(route), route, navIcons.getValue(route))
@@ -191,7 +191,7 @@ fun TuCambioApp(container: com.tucambio.app.di.AppContainer,
 private val MORE_ROUTES = (listOf(NavGraph.MORE) + NavGraph.moreRoutes).toSet()
 
 /**
- * Guardia de rutas (Fase 3): si el perfil no tiene la capacidad del
+ * Guardia de rutas: si el perfil no tiene la capacidad del
  * destino, la pantalla no se renderiza y se redirige a Home. Se evalúa al
  * componer cada destino, así que cubre deep links (`tucambio://…`),
  * restauración de back-stack y navegación programática.

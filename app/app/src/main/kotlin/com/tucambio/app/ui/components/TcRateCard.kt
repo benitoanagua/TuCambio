@@ -18,7 +18,7 @@ import androidx.compose.ui.res.stringResource
 import com.tucambio.app.R
 
 /**
- * Tarjeta de tasa histórica de un par (COMPONENTS.md §2, Fase 5):
+ * Tarjeta de tasa histórica de un par (COMPONENTS.md §2):
  * compra/venta con `TcTypography.Rate` (Mono tabular), ventana de
  * vigencia `[validFrom, validUntil)` y chip "Vigente" cuando aplica.
  * La publicación solo se ofrece para pares habilitados (RatesScreen).

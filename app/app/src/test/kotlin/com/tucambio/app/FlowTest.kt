@@ -427,7 +427,7 @@ class FlowTest {
     }
 
     @Test
-    fun `perfiles sembrados autentican con pin provisional`() = runTest {
+    fun `perfiles sembrados autentican con el pin de las semillas`() = runTest {
         profileRepo.profiles() // dispara la siembra
         assertTrue(profileRepo.authenticate("usr-admin", "1234"))
         assertFalse(profileRepo.authenticate("usr-admin", "9999"))

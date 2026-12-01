@@ -8,7 +8,7 @@ import kotlin.math.pow
 
 /**
  * Contraste WCAG 2.x de las parejas texto/fondo y borde/fondo de `TcColor`
- * en Light y Dark (Fase 7). Umbrales: texto ≥ 4.5:1 (AA), bordes y
+ * en Light y Dark. Umbrales: texto ≥ 4.5:1 (AA), bordes y
  * controles ≥ 3:1. Si una pareja falla, el token se corrige en
  * `TcColor.kt` y el cambio se documenta en `TOKENS.md`.
  *

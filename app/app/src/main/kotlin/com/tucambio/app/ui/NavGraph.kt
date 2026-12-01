@@ -5,7 +5,7 @@ import com.tucambio.app.domain.model.Capability
 import com.tucambio.app.domain.model.UserProfile
 
 /**
- * Mapa central de navegación (Fase 3, UX.md §4): destinos de la barra
+ * Mapa central de navegación (UX.md §4): destinos de la barra
  * inferior, entradas de *Más*, labels y capacidad requerida por ruta.
  *
  * La UI decide **visibilidad** con `profile.can(...)` — nunca con
