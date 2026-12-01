@@ -28,7 +28,7 @@ Consolida lo que un agente debe hacer antes, durante y después de modificar la 
 
 Específico de TuCambio:
 
-9. `INDICE_MAESTRO.md` y `especificacion/` — **autoridad funcional**. La UI no redefine reglas de negocio.
+9. `especificacion/` — **autoridad funcional**. La UI no redefine reglas de negocio.
 10. `especificacion/09-estados/` y `OperationStatus` (`domain/model/Operation.kt`) — máquina de estados de la operación. **No duplicar lógica de transiciones en la UI**: usar `allowedTransitions()` / `canTransitionTo()`.
 11. `especificacion/14-permisos/` y `RoleCapabilities` (`domain/model/UserProfile.kt`) — qué capacidad ve qué pantalla.
 12. `docs/adr/` — decisiones vigentes, p. ej. ADR-018 (pantalla de sincronización) y ADR-011 (cierre de caja).

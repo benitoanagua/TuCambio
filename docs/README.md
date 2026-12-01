@@ -4,7 +4,7 @@
 
 | Ruta | Contenido |
 |---|---|
-| `../especificacion/` + `../INDICE_MAESTRO.md` | Especificación funcional y de negocio (autoridad sobre reglas de dominio) |
+| `../especificacion/` | Especificación funcional y de negocio (autoridad sobre reglas de dominio) |
 | `../DESIGN.md` | Índice del design system |
 | `design-system/` | Design system `Tc*`: tokens, componentes, patrones, UX, accesibilidad |
 | `adr/` | Decisiones de arquitectura (ADR-003 en adelante) |

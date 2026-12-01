@@ -1,7 +1,7 @@
 # Contrato técnico del dominio financiero (M1.7)
 
 **Estado:** contrato de implementación inicial; no sustituye ni modifica la especificación funcional.  
-**Base normativa:** `INDICE_MAESTRO.md` y `especificacion/`.  
+**Base normativa:** `especificacion/`.  
 **Regla de precedencia:** ante cualquier diferencia, prevalece la especificación funcional aprobada.
 
 ## 1. Objetivo y límites

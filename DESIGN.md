@@ -32,7 +32,7 @@ Otros documentos de apoyo copiados del origen: [FOUNDATIONS.md](docs/design-syst
 
 ## Relación con la especificación funcional
 
-`especificacion/` define reglas de negocio **sin tecnología** (ver `INDICE_MAESTRO.md`). Este design system define **cómo se presentan** esas reglas en la app Android. Si una regla de UX contradice la especificación funcional, gana la especificación y se corrige el design system. Por eso estos documentos viven en `docs/` y no en `especificacion/`.
+`especificacion/` define reglas de negocio **sin tecnología**. Este design system define **cómo se presentan** esas reglas en la app Android. Si una regla de UX contradice la especificación funcional, gana la especificación y se corrige el design system. Por eso estos documentos viven en `docs/` y no en `especificacion/`.
 
 ## Código
 
