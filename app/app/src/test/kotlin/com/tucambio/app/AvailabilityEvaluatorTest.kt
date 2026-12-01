@@ -7,7 +7,7 @@ import org.junit.Test
 import java.math.BigDecimal
 import java.time.Instant
 
-/** Tabla de verdad del evaluador de disponibilidad por dimensión (PR-10/G-MON-04). */
+/** Tabla de verdad del evaluador de disponibilidad por dimensión. */
 class AvailabilityEvaluatorTest {
 
     private val now = Instant.parse("2025-06-15T12:00:00Z").toEpochMilli()

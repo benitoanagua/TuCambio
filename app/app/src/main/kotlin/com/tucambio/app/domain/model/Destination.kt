@@ -21,9 +21,9 @@ data class Destination(
     val verificationMethod: VerificationMethod?,
     /** Sentido del canal: DEPOSITO = el cliente deposita aquí; PAGO = se le paga al cliente. */
     val direction: DestinationDirection = DestinationDirection.PAGO,
-    /** Propietario del destino; null = canal de la casa (G-LIQ-03). */
+    /** Propietario del destino; null = canal de la casa. */
     val ownerId: String? = null,
-    /** Predeterminado del propietario para esa moneda/dirección (G-LIQ-03). */
+    /** Predeterminado del propietario para esa moneda/dirección. */
     val isDefault: Boolean = false,
     val active: Boolean = true,
     val validFrom: Long,
@@ -33,8 +33,8 @@ data class Destination(
     /** Cuenta de un tercero (D08/ADR-009): exige autorización por operación. */
     val thirdParty: Boolean = false,
     /**
-     * Capacidad mensual opcional del canal en su moneda (rescate de la app
-     * origen, ADR-044): null = sin límite. Al superarse el acumulado del mes
+     * Capacidad mensual opcional del canal en su moneda (ADR-044):
+     * null = sin límite. Al superarse el acumulado del mes
      * se genera una incidencia informativa; nunca bloquea el hecho.
      */
     val monthlyLimit: Money? = null,

@@ -175,7 +175,7 @@ fun AdminScreen(vm: AppViewModel) {
     }
 }
 
-// ── Usuarios (G-IDP-02) ──────────────────────────────────────────────
+// ── Usuarios ──────────────────────────────────────────────
 
 @Composable
 private fun UsersAdmin(vm: AppViewModel) {
@@ -1020,7 +1020,7 @@ private fun createDestinationShareCard(
     canvas.drawText(destination.institution.take(34), 48f, 132f, bodyPaint)
     canvas.drawText("Moneda: " + destination.currencyCode, 48f, 180f, bodyPaint)
     destination.accountHolder?.let { canvas.drawText("Titular: " + it.take(28), 48f, 222f, bodyPaint) }
-    // Vigencia del canal y tasa vigente (G-CTA-04).
+    // Vigencia del canal y tasa vigente.
     val fmt = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
     val vigencia = "Vigente desde " + fmt.format(Date(destination.validFrom)) +
         (destination.validUntil?.let { " hasta " + fmt.format(Date(it)) } ?: " (abierta)")
@@ -1094,7 +1094,7 @@ private fun SettingsAdmin(vm: AppViewModel) {
 // ── Mis destinos de pago (cliente) ───────────────────────────────────
 
 /**
- * Destinos de pago propios del cliente (G-LIQ-03): crea, edita y desactiva
+ * Destinos de pago propios del cliente: crea, edita y desactiva
  * sus cuentas de cobro. Los canales de la casa y de depósito no se tocan.
  */
 @Composable

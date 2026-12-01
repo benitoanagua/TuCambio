@@ -13,7 +13,7 @@ import com.tucambio.app.MainActivity
 import com.tucambio.app.domain.model.NotificationEntry
 
 /**
- * Publicación de notificaciones del sistema (G-AUX-01). Las notificaciones
+ * Publicación de notificaciones del sistema. Las notificaciones
  * también persisten en la bandeja Room; esta capa solo refleja al sistema
  * operativo con un `PendingIntent` que abre el recurso vía deep link.
  *

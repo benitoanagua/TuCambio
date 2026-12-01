@@ -20,7 +20,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Tarjeta de tasa compartible (ADR-040, paridad U5/M16 del origen).
+ * Tarjeta de tasa compartible (ADR-040).
  *
  * La imagen se genera en memoria y se escribe solo en `cacheDir`:
  * nunca se versiona ni persiste como artefacto. Contiene todo lo

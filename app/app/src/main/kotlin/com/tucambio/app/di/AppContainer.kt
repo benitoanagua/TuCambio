@@ -94,20 +94,20 @@ class AppContainer(context: Context, databaseName: String = "tucambio.db") {
     val counterpartyRepository: CounterpartyRepository =
         CounterpartyRepositoryImpl(database.counterpartyDao())
 
-    /** G-AUX-04: registro local rotativo de errores. */
+    /** Registro local rotativo de errores. */
     val errorLog = com.tucambio.app.log.LocalErrorLog.forContext(appContext)
     /** ADR-041: puerto de reporte de errores; local por defecto, sin SDK propietario. */
     val crashReporter: com.tucambio.app.application.CrashReporter =
         com.tucambio.app.application.LocalCrashReporter(errorLog)
 
-    /** PR-31: outbox durable de comandos; el encolado ocurre en la misma transacción que el cambio local. */
+    /** Outbox durable de comandos; el encolado ocurre en la misma transacción que el cambio local. */
     val outboxRepository: OutboxRepository = OutboxRepositoryImpl(database)
     private val txRunner: suspend (suspend () -> Unit) -> Unit = { block ->
         database.withTransaction { block() }
     }
     val outboxRecorder = OutboxRecorder(outboxRepository, organizationRepository)
 
-    /** PR-30: selección local de verificador; sin proveedores remotos ni confirmación automática. */
+    /** Selección local de verificador; sin proveedores remotos ni confirmación automática. */
     val paymentVerifierFactory = PaymentVerifierFactory()
 
     // Use cases
@@ -170,7 +170,7 @@ class AppContainer(context: Context, databaseName: String = "tucambio.db") {
         } ?: DenyAllRemoteMembershipVerifier,
     )
 
-    /** PR-31: dispatcher del outbox; fail-closed sin config, sesión o membresía. */
+    /** Dispatcher del outbox; fail-closed sin config, sesión o membresía. */
     val commandDispatcher = CommandDispatcher(
         outboxRepository,
         organizationUseCases,
@@ -231,7 +231,7 @@ class AppContainer(context: Context, databaseName: String = "tucambio.db") {
     /** Preferencia de tema claro/oscuro/sistema (ADR-028). */
     val themePreferenceStore = ThemePreferenceStore(appContext)
 
-    /** PR-31 UI: casos de uso de la pantalla "Sincronización". */
+    /** UI: casos de uso de la pantalla "Sincronización". */
     val syncUseCases = SyncUseCases(
         outboxRepository, auditRepository, syncStatusStore,
         enqueueSyncNow = { CommandSyncScheduler.runNow(appContext) },

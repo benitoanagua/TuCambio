@@ -4,7 +4,7 @@ import com.tucambio.app.domain.model.*
 import java.math.BigDecimal
 
 /**
- * Constructores CSV de reportes (G-REP-01/PR-24). Funciones puras y
+ * Constructores CSV de reportes. Funciones puras y
  * testeables: los totales se derivan de los mismos datos del dominio,
  * nunca recalculan saldos por otra vía.
  */

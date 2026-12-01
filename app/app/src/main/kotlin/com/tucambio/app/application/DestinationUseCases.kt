@@ -23,7 +23,7 @@ class DestinationUseCases(
         .filter { direction == null || it.direction == direction }
 
     /**
-     * Destinos de pago utilizables por una operación (G-LIQ-03): moneda y
+     * Destinos de pago utilizables por una operación: moneda y
      * vigencia, dirección PAGO, y del propietario de la operación o de la casa.
      * Ordenados: predeterminado del propietario primero.
      */
@@ -110,7 +110,7 @@ class DestinationUseCases(
     }
 
     /**
-     * Rotación de canal (G-CTA-01): crea el sucesor con los mismos datos y
+     * Rotación de canal: crea el sucesor con los mismos datos y
      * cierra la vigencia del anterior. Los snapshots históricos de operaciones
      * no cambian porque congelaan el destino en el momento del uso.
      */
@@ -225,7 +225,7 @@ class DestinationUseCases(
     }
 
     /**
-     * El cliente edita sus propios destinos de pago (G-LIQ-03): etiqueta,
+     * El cliente edita sus propios destinos de pago: etiqueta
      * datos de cobro y predeterminado. No puede tocar dirección, moneda,
      * vigencia ni desactivar (eso lo hace la casa por rotación).
      */

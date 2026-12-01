@@ -19,7 +19,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * PR-31: outbox durable + dispatcher fail-closed.
+ * outbox durable + dispatcher fail-closed.
  * Cubre: encolado idempotente, rechazo de payload distinto con misma clave,
  * no-despatch sin configuración, bloqueo por membresía revocada y
  * reintento sin duplicar entradas.

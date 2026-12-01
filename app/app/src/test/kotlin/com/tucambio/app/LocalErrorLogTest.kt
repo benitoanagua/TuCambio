@@ -9,7 +9,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** G-AUX-04: registro local rotativo de errores. */
+/** Registro local rotativo de errores. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class LocalErrorLogTest {

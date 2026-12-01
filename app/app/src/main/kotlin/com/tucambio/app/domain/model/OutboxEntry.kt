@@ -1,7 +1,7 @@
 package com.tucambio.app.domain.model
 
 /**
- * Entrada del outbox de sincronización por comandos (PR-31/ADR-004,
+ * Entrada del outbox de sincronización por comandos (ADR-004
  * dependencias y mapeo de ids en ADR-017).
  * Durable en Room; el dispatcher la envía al backend con la misma
  * `idempotencyKey`. El servidor es autoridad: un SENT local nunca implica

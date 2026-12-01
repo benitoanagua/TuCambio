@@ -42,7 +42,7 @@ class SupabaseSyncGateway(
 
     /**
      * Envía un comando del outbox al endpoint del tenant. La ruta se toma
-     * de la entrada (se generó con paridad de DTOs); se valida que sea una
+     * de la entrada (se generó según el contrato de comandos); se valida que sea una
      * ruta relativa segura para no poder salir del prefijo del tenant.
      */
     suspend fun sendCommand(

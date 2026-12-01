@@ -9,7 +9,7 @@ import com.tucambio.app.data.local.SyncStatusStore
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Casos de uso de la pantalla "Sincronización" (PR-31 UI / ADR-018).
+ * Casos de uso de la pantalla "Sincronización" (UI / ADR-018).
  *
  * - Lectura: cualquier perfil con `VER_SINCRONIZACION` (ADMIN, OPERACIONES).
  * - Acciones: solo `ADMINISTRAR` (ADMIN), siempre auditadas.

@@ -114,7 +114,7 @@ permisos, widgets, WorkManager real, Activity/navegación E2E sobre SO.
 | `coverage` (XML+HTML) | sí | sí | sí (con limitación §4) |
 | `e2eGallery` | sí | sí | sí |
 | `testAll` | sí | sí | sí |
-| CI sin emulador | sí | pendiente de push | — |
+| CI sin emulador | sí | configurado en `.github/workflows/ci.yml` | — |
 | Job instrumentado separado | sí | no (sin fuentes) | — |
 
 Los conteos exactos de tests/cobertura se consultan en los reportes de

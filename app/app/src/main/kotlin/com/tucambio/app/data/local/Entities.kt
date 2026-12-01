@@ -94,7 +94,7 @@ data class OperationEntity(
     val destinationMovementId: String?,
     val destinationId: String?,
     val destinationSnapshot: String?,
-    /** Canal de depósito asociado a la operación (G-CTA-02). */
+    /** Canal de depósito asociado a la operación. */
     val depositDestinationId: String?,
     val depositDestinationSnapshot: String?,
     val finalTargetAmount: String?,
@@ -106,7 +106,7 @@ data class OperationEntity(
     val expiresAt: Long?,
     val cancelReason: String?,
     val rejectReason: String?,
-    /** Instante e importe del destino confirmado al finalizar (PR-07). */
+    /** Instante e importe del destino confirmado al finalizar. */
     val destinationConfirmedAt: Long?,
     val destinationConfirmedAmount: String?,
     /** Versión optimista: se incrementa en cada escritura persistida. */
@@ -149,7 +149,7 @@ data class MovementEntity(
     val createdAt: Long,
     val idempotencyKey: String?,
     val kind: String,
-    /** Ordenante declarado (G-MOV-03); opcional. */
+    /** Ordenante declarado; opcional. */
     val counterpartyName: String? = null,
     /** Contraparte del catálogo (ADR-007); opcional. */
     val counterpartyId: String? = null,
@@ -335,7 +335,7 @@ data class CajaClosingEntity(
     val reopenWindowEndsAt: Long?,
 )
 
-// ── Perfiles de usuario (identidad local, PR-21/G-IDP-02) ─────────────
+// ── Perfiles de usuario (identidad local) ─────────────
 
 @Entity(tableName = "user_profiles")
 data class UserProfileEntity(
@@ -415,7 +415,7 @@ data class OrganizationSettingsEntity(
     val operationTtlHours: Long?,
 )
 
-// ── Outbox de sincronización por comandos (PR-31/ADR-004) ────────────
+// ── Outbox de sincronización por comandos (ADR-004) ────────────
 
 @Entity(
     tableName = "outbox_entries",

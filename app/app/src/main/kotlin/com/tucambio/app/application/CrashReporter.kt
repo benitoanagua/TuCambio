@@ -13,7 +13,7 @@ interface CrashReporter {
     fun recent(maxLines: Int = 200): String
 }
 
-/** Adaptador sobre el registro local rotativo existente (G-AUX-04). */
+/** Adaptador sobre el registro local rotativo existente. */
 class LocalCrashReporter(private val errorLog: LocalErrorLog) : CrashReporter {
     override fun record(throwable: Throwable, tag: String?) = errorLog.record(throwable, tag)
     override fun recent(maxLines: Int): String = errorLog.recent(maxLines)

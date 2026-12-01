@@ -45,7 +45,7 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
     }
 
     /**
-     * Selección de perfil con autenticación local por PIN (G-IDP-01).
+     * Selección de perfil con autenticación local por PIN.
      * En builds debug se permite seleccionar sin PIN (herramienta de
      * desarrollo); en release el PIN es obligatorio y debe coincidir.
      */
@@ -176,7 +176,7 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
 
     fun clearEvidenceFile() { _evidenceFile.value = null }
 
-    /** Imagen recibida por ACTION_SEND pendiente de registrar como evidencia (G-EVI-02). */
+    /** Imagen recibida por ACTION_SEND pendiente de registrar como evidencia. */
     fun offerSharedImage(image: SharedImage) { _sharedImage.value = image }
     fun clearSharedImage() { _sharedImage.value = null }
 
@@ -201,7 +201,7 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
             }
         }
 
-    /** Resumen de tasa vigente para la tarjeta compartible (G-CTA-04). */
+    /** Resumen de tasa vigente para la tarjeta compartible. */
     suspend fun rateSummaryForCurrency(code: String): String? {
         val now = System.currentTimeMillis()
         val pair = container.catalogRepository.pairs()
@@ -211,7 +211,7 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
             "compra ${rate.buy.toPlainString()} · venta ${rate.sell.toPlainString()}"
     }
 
-    /** Tasas vigentes por par habilitado, para el Home por rol (paridad UX). */
+    /** Tasas vigentes por par habilitado, para el Home por rol. */
     suspend fun currentRatesByPair(): List<Pair<com.tucambio.app.domain.model.CurrencyPair,
         com.tucambio.app.domain.model.ExchangeRate>> {
         val now = System.currentTimeMillis()
@@ -252,7 +252,7 @@ class AppViewModel(val container: AppContainer) : ViewModel() {
     val counterpartiesFlow = container.counterpartyRepository.observeCounterparties()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // ── PR-31 UI / ADR-018: sincronización ──────────────────────────
+    // ── UI / ADR-018: sincronización ──────────────────────────
     val syncUC get() = container.syncUseCases
     val syncEntriesFlow = container.outboxRepository.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())

@@ -73,7 +73,7 @@ fun MovementsScreen(vm: AppViewModel, onOpen: (String) -> Unit, onCreate: () -> 
     }
 }
 
-// ── Fecha/hora efectiva con zona IANA (G-MON-01) ─────────────────────
+// ── Fecha/hora efectiva con zona IANA ─────────────────────
 
 /**
  * Selector de fecha/hora local + zona horaria IANA que resuelve el instante

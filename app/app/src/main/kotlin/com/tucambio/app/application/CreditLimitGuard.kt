@@ -5,8 +5,7 @@ import com.tucambio.app.domain.repository.*
 import java.math.BigDecimal
 
 /**
- * Guardia de límite de crédito (ADR-038, rescate Tu-Pago-App
- * `limiteCreditoExcedido`): tras confirmar un movimiento con contraparte,
+ * Guardia de límite de crédito (ADR-038): tras confirmar un movimiento con contraparte,
  * calcula la exposición "en contra" (confirmedOut − confirmedIn) por
  * moneda y, si supera el límite configurado, registra UNA incidencia
  * `LIMITE_CREDITO_EXCEDIDO` abierta + notificación. Es informativa:

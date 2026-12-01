@@ -6,7 +6,7 @@ import android.graphics.Matrix
 import java.io.ByteArrayOutputStream
 import kotlin.math.roundToInt
 
-/** Utilidades de imagen para evidencias (G-EVI-02; ADR-041: edición). */
+/** Utilidades de imagen para evidencias (ADR-041: edición). */
 object EvidenceImages {
 
     /**

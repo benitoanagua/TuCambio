@@ -256,7 +256,7 @@ class SyncPull(
         }
 
         // 5) Eventos remotos EVIDENCE_LINK → confirmación proactiva de
-        // comprobante (rescate Tu-Pago-App): el servidor ya emite
+        // comprobante (ADR-037): el servidor ya emite
         // EVIDENCE_LINKED_TO_* al vincular; el pull los convierte en
         // notificaciones locales una sola vez por evidencia remota.
         pullEvidenceNotifications(actor, fetchCollection)

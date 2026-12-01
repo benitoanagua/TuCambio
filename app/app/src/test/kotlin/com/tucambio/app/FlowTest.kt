@@ -131,7 +131,7 @@ class FlowTest {
             active = true, validFrom = now - 1000, validUntil = null,
             createdBy = "test", createdAt = now,
         ))
-        // Canal de depósito de la casa para USD (G-CTA-02).
+        // Canal de depósito de la casa para USD.
         destinations.upsertDestination(Destination(
             id = "dst-dep-usd", label = "Depósito USD", institution = "Banco Casa",
             currencyCode = "USD", channelType = ChannelType.BANK_TRANSFER,
@@ -226,7 +226,7 @@ class FlowTest {
         val reloaded = operations.operation(op.id)!!
         assertEquals(OperationStatus.FINALIZADA, reloaded.status)
         assertEquals("695", reloaded.finalTargetAmount!!.amount.setScale(0).toPlainString())
-        // PR-07: el destino confirmado queda capturado como hecho externo.
+        // el destino confirmado queda capturado como hecho externo.
         assertNotNull(reloaded.destinationConfirmedAt)
         assertEquals(0, Money.of("BOB", "695").compareTo(reloaded.destinationConfirmedAmount!!))
 
@@ -321,7 +321,7 @@ class FlowTest {
         movUC.associate(socio, mov.id, op.id, MovementOperationRole.ORIGEN)
         movUC.setVerification(operaciones, mov.id, MovementStatus.CONFIRMADO)
 
-        // Política de paridad: el depósito debe coincidir exactamente; la
+        // Política de depósito (ADR-035): el depósito debe coincidir exactamente; la
         // operación NO avanza ni aplica tasa mientras la incidencia esté abierta.
         var updated = operations.operation(op.id)!!
         assertEquals(OperationStatus.PENDIENTE, updated.status)
@@ -577,7 +577,7 @@ class FlowTest {
 
     @Test
     fun `matriz de capacidades es cerrada y cubre todas las capacidades`() {
-        // G-IDP-03: la matriz rol→capacacidad es la fuente única; este test
+        // la matriz rol→capacacidad es la fuente única; este test
         // falla si un rol queda sin capacidades, si aparece una capacidad
         // desconocida o si alguna capacidad no está asignada a ningún rol.
         assertEquals(Capability.entries.toSet(), RoleCapabilities.of(Role.ADMIN))
@@ -1209,7 +1209,7 @@ class FlowTest {
         assertEquals("CREATED", persisted.single().action)
     }
 
-    // ── PR-10/PR-11: disponibilidad y notas ──────────────────────────
+    // ── /: disponibilidad y notas ──────────────────────────
 
     @Test
     fun `hilo de notas append-only con solicitud de informacion`() = runTest {
@@ -1350,7 +1350,7 @@ class FlowTest {
         assertTrue(dims.contains(AvailabilityEvaluator.Dimension.DESTINO))
     }
 
-    // ── PR-13/PR-14: canales, destinos del cliente y depósito ─────────
+    // ── /: canales, destinos del cliente y depósito ─────────
 
     @Test
     fun `operacion creada asocia canal de deposito de la casa`() = runTest {
@@ -1726,7 +1726,7 @@ class FlowTest {
         assertEquals(OperationStatus.FINALIZADA, operations.operation(op.id)!!.status)
     }
 
-    // ── ADR-007/PR-19/PR-20: contrapartes y saldos ────────────────────
+    // ── ADR-007// contrapartes y saldos ────────────────────
 
     @Test
     fun `resumen por contraparte deriva de movimientos`() = runTest {

@@ -1,7 +1,7 @@
 package com.tucambio.app.domain.model
 
 /**
- * Nota del hilo de una operación (G-OPS-06/PR-11, D12: solo texto, sin
+ * Nota del hilo de una operación (D12: solo texto, sin
  * adjuntos). Append-only: nunca se edita ni se borra; la corrección es una
  * nota nueva.
  *

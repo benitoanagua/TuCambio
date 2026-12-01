@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
         EvidenceCleanupScheduler.schedule(this)
         QuoteWidgetScheduler.schedule(this)
         CommandSyncScheduler.schedule(this)
-        // La expiración también corre al abrir la app (G-OPS-02), sin esperar
+        // La expiración también corre al abrir la app, sin esperar
         // al siguiente tick del trabajo periódico.
         lifecycleScope.launch { container.operationUseCases.expireStale() }
         setContent {

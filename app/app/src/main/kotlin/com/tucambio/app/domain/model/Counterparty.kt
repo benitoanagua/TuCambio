@@ -31,8 +31,7 @@ enum class CounterpartyKind(val label: String) {
 }
 
 /**
- * Límite de crédito configurable por contraparte y moneda (rescate
- * Tu-Pago-App `limiteCredito`, generalizado): tope de exposición
+ * Límite de crédito configurable por contraparte y moneda: tope de exposición
  * "en contra" (confirmedOut − confirmedIn) antes de generar la
  * incidencia `LIMITE_CREDITO_EXCEDIDO`. null = sin límite configurado.
  */
@@ -45,7 +44,7 @@ data class CounterpartyCreditLimit(
 )
 
 /**
- * Resumen de movimientos por contraparte y moneda (G-CAJ-04/PR-20).
+ * Resumen de movimientos por contraparte y moneda.
  * Todo derivado de `Movement`: `confirmedIn − confirmedOut` es el saldo
  * informativo; `pendingIn/pendingOut` cuenta DECLARADO + EN_VERIFICACION.
  */

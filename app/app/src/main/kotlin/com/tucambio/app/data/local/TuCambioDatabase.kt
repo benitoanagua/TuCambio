@@ -78,7 +78,7 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
-/** Versión optimista e idempotencia de creación en operaciones (PR-05/PR-06). */
+/** Versión optimista e idempotencia de creación en operaciones. */
 val MIGRATION_4_5 = object : Migration(4, 5) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE operations ADD COLUMN version INTEGER NOT NULL DEFAULT 1")
@@ -91,7 +91,7 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
 }
 
 /**
- * Expiración configurable sin valor por defecto (PR-09 / D04 pendiente):
+ * Expiración configurable sin valor por defecto (D04 pendiente)
  * `operationExpirationHours` pasa a nullable; null = sin expiración.
  * Se reconstruye la tabla de un solo registro conservando los valores
  * ya configurados (no se puede alterar el NOT NULL en SQLite).
@@ -115,7 +115,7 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
     }
 }
 
-/** Captura del destino confirmado al finalizar la operación (PR-07). */
+/** Captura del destino confirmado al finalizar la operación. */
 val MIGRATION_6_7 = object : Migration(6, 7) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE operations ADD COLUMN destinationConfirmedAt INTEGER")
@@ -123,7 +123,7 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
     }
 }
 
-/** Hilo de notas append-only por operación y ordenante en movimientos (PR-11). */
+/** Hilo de notas append-only por operación y ordenante en movimientos. */
 val MIGRATION_7_8 = object : Migration(7, 8) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(
@@ -138,7 +138,7 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
     }
 }
 
-/** Dirección de canal, propiedad/predeterminado de destinos y canal de depósito (PR-13/PR-14). */
+/** Dirección de canal, propiedad/predeterminado de destinos y canal de depósito. */
 val MIGRATION_8_9 = object : Migration(8, 9) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE destinations ADD COLUMN direction TEXT NOT NULL DEFAULT 'PAGO'")
@@ -149,7 +149,7 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
     }
 }
 
-/** Cierre de caja con período, totales, fuerza y reapertura (PR-17/G-CAJ-02). */
+/** Cierre de caja con período, totales, fuerza y reapertura. */
 val MIGRATION_9_10 = object : Migration(9, 10) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE caja_closings ADD COLUMN periodStart INTEGER")
@@ -161,14 +161,14 @@ val MIGRATION_9_10 = object : Migration(9, 10) {
     }
 }
 
-/** Hora configurable de cierre de caja en ajustes (G-ADM-01/D10). */
+/** Hora configurable de cierre de caja en ajustes (D10). */
 val MIGRATION_11_12 = object : Migration(11, 12) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE app_settings ADD COLUMN cajaClosingTimeMinutes INTEGER")
     }
 }
 
-/** Perfiles de usuario locales con estado activo y PIN hasheado (PR-21/G-IDP-02). */
+/** Perfiles de usuario locales con estado activo y PIN hasheado. */
 val MIGRATION_10_11 = object : Migration(10, 11) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(
@@ -241,7 +241,7 @@ val MIGRATION_13_14 = object : Migration(13, 14) {
     }
 }
 
-/** Outbox durable de comandos de sincronización (PR-31/ADR-004). */
+/** Outbox durable de comandos de sincronización (ADR-004). */
 val MIGRATION_14_15 = object : Migration(14, 15) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(

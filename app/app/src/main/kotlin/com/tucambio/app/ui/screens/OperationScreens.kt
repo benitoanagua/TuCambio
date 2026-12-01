@@ -103,7 +103,7 @@ fun OperationCreateScreen(vm: AppViewModel, onDone: () -> Unit) {
     }
     var submitting by remember { mutableStateOf(false) }
     // Una clave por entrada al formulario: los reintentos del mismo envío
-    // devuelven la misma operación en lugar de duplicarla (G-OPS-03).
+    // devuelven la misma operación en lugar de duplicarla.
     val creationKey = remember { java.util.UUID.randomUUID().toString() }
 
     val selectedPair = pairs.firstOrNull { it.id == pairId }
@@ -181,7 +181,7 @@ fun OperationCreateScreen(vm: AppViewModel, onDone: () -> Unit) {
                             color = TcColor.TextSecondary,
                         )
                     }
-                    // Disponibilidad por dimensión (G-MON-04): se avisa, no se bloquea
+                    // Disponibilidad por dimensión: se avisa, no se bloquea
                     // (la política de bloqueo sigue pendiente de D05/P19/P20).
                     availabilityIssues.forEach { issue ->
                         Text(
@@ -248,7 +248,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (St
     var reason by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
-    // Hilo de notas append-only (PR-11)
+    // Hilo de notas append-only
     val notes by vm.container.operationNoteRepository
         .observeNotesForOperation(op.id)
         .collectAsStateWithLifecycle(initialValue = emptyList())
@@ -390,7 +390,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (St
                                     }
                                 }
                                 op.status == OperationStatus.PENDIENTE_LIQUIDACION -> {
-                                    // Destino de pago confirmado por el titular (G-LIQ-03).
+                                    // Destino de pago confirmado por el titular.
                                     op.destinationSnapshot?.let { snap ->
                                         val d = Destination.parseSnapshot(snap)
                                         Text("Destino de pago: ${d["label"]} — ${d["institution"]}",

@@ -34,7 +34,7 @@ data class Movement(
     val idempotencyKey: String?,
     /** EXTERNO = hecho real fuera del sistema; AJUSTE = regularización contable registrada. */
     val kind: MovementKind = MovementKind.EXTERNO,
-    /** Ordenante declarado del movimiento (G-MOV-03); opcional. */
+    /** Ordenante declarado del movimiento; opcional. */
     val counterpartyName: String? = null,
     /** Contraparte del catálogo (ADR-007); null = sin clasificar. */
     val counterpartyId: String? = null,

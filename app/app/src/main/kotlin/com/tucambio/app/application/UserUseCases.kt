@@ -6,7 +6,7 @@ import com.tucambio.app.domain.service.PinHash
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Gestión de perfiles de usuario locales (G-IDP-02/PR-21):
+ * Gestión de perfiles de usuario locales
  * alta/edición/desactivación y PIN. La eliminación física solo se permite
  * cuando el perfil no tiene historial de auditoría (la bitácora es
  * append-only, por eso el borrado queda casi siempre bloqueado).

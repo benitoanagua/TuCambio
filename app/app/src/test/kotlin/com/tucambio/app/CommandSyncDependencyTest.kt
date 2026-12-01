@@ -19,7 +19,7 @@ import org.robolectric.annotation.Config
 import java.math.BigDecimal
 
 /**
- * PR-31/ADR-017: dependencias del outbox y mapeo de ids local→remoto.
+ * ADR-017: dependencias del outbox y mapeo de ids local→remoto.
  * Cubre: mapeo persistido tras éxito y replayed, resolución de referencias
  * en rate/operation/associate/transition, hijo BLOCKED con padre sin
  * sincronizar o FAILED, desbloqueo tras reintento del padre, aislamiento

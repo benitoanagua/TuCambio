@@ -61,7 +61,7 @@ fun TuCambioApp(container: com.tucambio.app.di.AppContainer,
         }
         val me = profile ?: return@TcTheme
 
-        // G-EVI-02: imagen compartida → bandeja de evidencias.
+        // imagen compartida → bandeja de evidencias.
         LaunchedEffect(sharedImage) {
             sharedImage?.let { vm.offerSharedImage(it) }
         }
@@ -78,7 +78,7 @@ fun TuCambioApp(container: com.tucambio.app.di.AppContainer,
                 navController.navigate("operation/$operationId") { launchSingleTop = true }
             }
         }
-        // G-AUX-01: permiso de notificaciones del sistema (Android 13+).
+        // permiso de notificaciones del sistema (Android 13+).
         val context = androidx.compose.ui.platform.LocalContext.current
         val notifPermission = androidx.activity.compose.rememberLauncherForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
@@ -97,8 +97,8 @@ fun TuCambioApp(container: com.tucambio.app.di.AppContainer,
         val navItems = NavGraph.visibleBottomBar(me).map { route ->
             NavItem(NavGraph.labels.getValue(route), route, navIcons.getValue(route))
         }
-        // G-P0-01: top bar global con título de ruta, badge de rol y
-        // campana con contador de no leídas (paridad RoleAwareTopBar).
+        // top bar global con título de ruta, badge de rol y
+        // campana con contador de no leídas.
         val notifications by vm.notificationsFlow.collectAsStateWithLifecycle()
         val unreadNotifications = notifications.count { !it.read }
         // ADR-045: insignia de «Más» cuando sus entradas tienen pendientes

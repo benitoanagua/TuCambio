@@ -33,7 +33,7 @@ class SettlementReminderWorker(
                 val notificationId = "settlement-reminder-${operation.id}"
                 if (notificationId !in existingIds) {
                     // Va por el repositorio para que también se publique la
-                    // notificación del sistema con deep link (G-AUX-01).
+                    // notificación del sistema con deep link.
                     app.container.notificationRepository.upsert(
                         com.tucambio.app.domain.model.NotificationEntry(
                             id = notificationId,

@@ -17,7 +17,7 @@ import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 
 /**
- * Dispatcher del outbox (PR-31/ADR-004). Requiere red (constraint) y el
+ * Dispatcher del outbox (ADR-004). Requiere red (constraint) y el
  * caso de uso decide fail-closed si falta configuración, sesión remota o
  * membresía verificada. Los reintentos de WorkManager aportan el backoff;
  * el estado PENDING/attempts vive en Room.

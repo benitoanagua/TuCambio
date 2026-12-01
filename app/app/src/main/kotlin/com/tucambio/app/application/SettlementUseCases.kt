@@ -297,7 +297,7 @@ class SettlementUseCases(
     }
 
     /**
-     * Procesa el lote con UN pago externo único (PR-08): el operador
+     * Procesa el lote con UN pago externo único: el operador
      * captura institución, referencia, fecha e importe total; el importe
      * debe igualar exactamente la suma de los `finalTargetAmount` de las
      * operaciones. Por cada operación se registra su PayoutRecord y el

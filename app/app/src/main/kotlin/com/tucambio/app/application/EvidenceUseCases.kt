@@ -83,7 +83,7 @@ class EvidenceUseCases(
         recordEvidenceCommands(actor, evidence)
         audit.audit("Evidence", evidence.id, "EVIDENCE_PRESENTED", actor,
             "kind=${kind.name} file=$fileName sha=$sha op=$operationId mov=$movementId")
-        // Confirmación proactiva (rescate Tu-Pago-App): aviso inmediato en
+        // Confirmación proactiva (ADR-037): aviso inmediato en
         // la bandeja local para el operador y el cliente.
         notifications.notify(
             "Comprobante recibido",
@@ -167,7 +167,7 @@ class EvidenceUseCases(
     suspend fun readFile(evidence: Evidence): ByteArray = fileStore.read(evidence.storagePath)
 
     /**
-     * G-EVI-03: retención — elimina solo archivos huérfanos antiguos (sin
+     * retención — elimina solo archivos huérfanos antiguos (sin
      * evidencia que los referencie). Nunca borra archivos referenciados ni
      * recién creados (ventana de seguridad antes del registro en Room).
      */

@@ -19,7 +19,7 @@ import java.time.ZoneId
 
 /**
  * Golden vectors compartidos con el backend (contracts/vectors/).
- * Cubre los casos borde rescatados de Tu-Pago-App, generalizados a pares
+ * Cubre los casos borde del dominio monetario, generalizados a pares
  * de monedas arbitrarios: aritmética monetaria, parsing/escala de tasas,
  * resolución de instante efectivo con zona IANA y cálculo por tipo de
  * operación. Cualquier divergencia app/backend debe revisarse, no

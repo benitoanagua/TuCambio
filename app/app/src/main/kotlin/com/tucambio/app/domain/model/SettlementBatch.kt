@@ -68,7 +68,7 @@ data class PayoutRecord(
 )
 
 /**
- * Pago externo único que cubre un lote completo (PR-08): un solo hecho
+ * Pago externo único que cubre un lote completo: un solo hecho
  * bancario cuyo importe debe igualar exactamente la suma de los montos
  * finales de las operaciones del lote. El reparto por operación se hace
  * con claves de idempotencia derivadas, nunca con pagos sintéticos.

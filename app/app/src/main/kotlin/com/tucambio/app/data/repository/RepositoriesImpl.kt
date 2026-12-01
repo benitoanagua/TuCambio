@@ -168,7 +168,7 @@ class AuditRepositoryImpl(private val dao: AuditDao) : AuditRepository {
 }
 
 class NotificationRepositoryImpl(private val dao: NotificationDao) : NotificationRepository {
-    /** Publicador opcional de notificaciones del sistema (G-AUX-01). */
+    /** Publicador opcional de notificaciones del sistema. */
     var systemPoster: ((NotificationEntry) -> Unit)? = null
     override fun observeNotifications() = dao.observeAll().map { l -> l.map { it.toDomain() } }
     override suspend fun notifications() = dao.all().map { it.toDomain() }

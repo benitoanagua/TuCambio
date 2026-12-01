@@ -32,7 +32,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Gate PR-01: valida las migraciones Room reales desde los esquemas
+ * Gate: valida las migraciones Room reales desde los esquemas
  * versionados (v1→v20 completa y casos puntuales v3→v20 … v16→v20) usando
  * `MigrationTestHelper` sobre los esquemas JSON exportados en
  * `app/schemas/` (expuestos como assets). A diferencia de MigrationTest,

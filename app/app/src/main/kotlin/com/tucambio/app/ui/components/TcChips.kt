@@ -24,7 +24,7 @@ import com.tucambio.app.R
 // lo usaba como texto sobre un tinte al 10-15% de sí mismo. Medido: eso
 // falla AA en la mayoría de los estados reales (Warning 1.7:1, Error 3.8:1,
 // TextTertiary 4.36:1, Success 4.09:1 — solo Info pasaba), y en el caso del
-// parámetro "color" (usado en SolicitudDetalleResumen) el texto quedaba
+// parámetro "color" el texto quedaba
 // literalmente invisible (mismo color como fondo y como texto, 1:1). Ahora
 // se autocorrige con TcColor.readableOn en vez de pedirle a cada pantalla
 // que adivine un tono de texto seguro.

@@ -10,7 +10,7 @@ import com.tucambio.app.ui.theme.TcColor
  * Mismo criterio que el antiguo `StatusChip` de `ui/Components.kt`:
  * estados favorables → Success, adversos → Error, EXPIRADA → secundario,
  * el resto → Info. La legibilidad la garantiza `TcStatusChip` con
- * `readableOn`; el chip sigue siendo informativo (G-AUX-03).
+ * `readableOn`; el chip sigue siendo informativo.
  */
 @Composable
 fun tcStatusTone(statusName: String): Color = when (statusName) {

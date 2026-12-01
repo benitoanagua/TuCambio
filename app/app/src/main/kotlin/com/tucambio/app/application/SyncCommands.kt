@@ -9,7 +9,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 /**
- * Comandos de sincronización con paridad real en el backend (PR-31):
+ * Comandos de sincronización con contrato verificado en el backend
  * create-currency, create-currency-pair, create-currency-rate,
  * create-operation, create-movement, associate-movement,
  * transition-movement. El payload replica los DTO de

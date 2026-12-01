@@ -157,7 +157,7 @@ interface EvidenceFileStore {
     suspend fun read(storagePath: String): ByteArray
     suspend fun delete(storagePath: String)
     /**
-     * G-EVI-03: nombres de archivos almacenados que no están referenciados
+     * nombres de archivos almacenados que no están referenciados
      * por ninguna evidencia y cuya última modificación es anterior a
      * `olderThanMs`. Solo se reportan huérfanos antiguos para no borrar un
      * archivo recién guardado antes de su registro en Room.
@@ -165,7 +165,7 @@ interface EvidenceFileStore {
     suspend fun orphanedFiles(referenced: Set<String>, olderThanMs: Long): List<String>
 }
 
-/** Perfiles de usuario locales persistidos (identidad local, PR-21). */
+/** Perfiles de usuario locales persistidos (identidad local). */
 interface ProfileRepository {
     fun observeSelectedProfileId(): Flow<String?>
     suspend fun selectedProfileId(): String?
@@ -229,7 +229,7 @@ interface CounterpartyRepository {
 }
 
 /**
- * Outbox durable de comandos (PR-31/ADR-004): encolado en la misma
+ * Outbox durable de comandos (ADR-004): encolado en la misma
  * transacción que el cambio local; el dispatcher los envía al backend.
  */
 interface OutboxRepository {

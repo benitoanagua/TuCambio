@@ -9,7 +9,7 @@ import androidx.work.WorkManager
 import com.tucambio.app.work.QuoteWidgetWorker
 
 /**
- * G-AUX-02: receptor del widget de cotización. Al añadirse/actualizarse
+ * receptor del widget de cotización. Al añadirse/actualizarse
  * fuerza una ejecución inmediata del worker que pinta las tasas vigentes.
  */
 class QuoteWidgetProvider : AppWidgetProvider() {

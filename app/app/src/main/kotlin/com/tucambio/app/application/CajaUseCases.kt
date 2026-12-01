@@ -29,7 +29,7 @@ class CajaUseCases(
     suspend fun movements() = movements.movements()
 
     /**
-     * Saldos por contraparte (G-CAJ-01/G-CAJ-04, ADR-007): entradas,
+     * Saldos por contraparte (ADR-007): entradas
      * salidas, pendiente y saldo informativo "a favor/en contra" por
      * contraparte y moneda. Todo derivado de los movimientos — nunca
      * editable. Los ajustes (kind=AJUSTE) cuentan como movimientos.
@@ -120,7 +120,7 @@ class CajaUseCases(
     }
 
     /**
-     * Cierre de caja del día (G-CAJ-02/PR-17):
+     * Cierre de caja del día
      * - Idempotente por día: un cierre vigente del mismo día bloquea uno nuevo.
      * - Congela saldos + totales del período (desde el cierre anterior no
      *   reabierto): ingresos/egresos y conteo por moneda.
@@ -227,7 +227,7 @@ class CajaUseCases(
     }
 
     /**
-     * Reversión de un ajuste contable (G-CAJ-03/PR-18): crea el contra-ajuste
+     * Reversión de un ajuste contable: crea el contra-ajuste
      * enlazado que deja el efecto neto en cero. Idempotente por movimiento
      * original: un segundo intento devuelve la reversión existente.
      */

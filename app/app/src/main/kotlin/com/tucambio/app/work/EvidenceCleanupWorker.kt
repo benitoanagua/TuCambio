@@ -10,7 +10,7 @@ import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 
 /**
- * G-EVI-03: limpieza diaria de archivos de evidencia huérfanos antiguos.
+ * limpieza diaria de archivos de evidencia huérfanos antiguos.
  * Solo borra archivos sin referencia en Room; los referenciados se conservan
  * (el historial de evidencias es inmutable).
  */

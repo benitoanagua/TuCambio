@@ -231,7 +231,7 @@ fun LiquidationsScreen(vm: AppViewModel) {
         )
     }
 
-    // Pago externo único del lote (PR-08)
+    // Pago externo único del lote
     batchPaying?.let { batch ->
         val batchOps = operations.filter { it.id in batch.operationIds }
         val batchCurrency = batchOps.firstOrNull()?.targetCurrencyCode ?: ""
@@ -326,7 +326,7 @@ fun CajaScreen(vm: AppViewModel) {
             }
         }
         item {
-            // G-CAJ-01/04, PR-19/20: saldos informativos por contraparte y
+            // saldos informativos por contraparte y
             // moneda, derivados de movimientos — nunca editables.
             TcSection(title = stringResource(R.string.saldos_por_contraparte)) {
                 TcCard {
@@ -834,7 +834,7 @@ fun EvidencesScreen(vm: AppViewModel) {
         }
     }
 
-    // G-EVI-02: imagen compartida (WhatsApp u otra app) → registro local.
+    // imagen compartida (WhatsApp u otra app) → registro local.
     val sharedPreview by produceState<android.graphics.Bitmap?>(null, shared?.uri) {
         value = shared?.let { img ->
             withContext(Dispatchers.IO) {
@@ -874,7 +874,7 @@ fun EvidencesScreen(vm: AppViewModel) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()), verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
         item { Text(stringResource(R.string.evidencias), style = TcType.HeadingCompact02) }
 
-        // Imagen compartida pendiente de registrar (G-EVI-02).
+        // Imagen compartida pendiente de registrar.
         shared?.let { img ->
             item {
                 TcSection(title = stringResource(R.string.imagen_compartida)) {

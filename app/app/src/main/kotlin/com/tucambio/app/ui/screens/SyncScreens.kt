@@ -19,7 +19,7 @@ import androidx.compose.ui.res.stringResource
 import com.tucambio.app.R
 
 /**
- * Pantalla "Sincronización" (PR-31 UI / ADR-018).
+ * Pantalla "Sincronización" (UI / ADR-018).
  * Lectura para ADMIN y OPERACIONES; acciones solo ADMIN con auditoría.
  * La app sigue operando sin red ni configuración: la pantalla solo
  * muestra el motivo de inactividad.

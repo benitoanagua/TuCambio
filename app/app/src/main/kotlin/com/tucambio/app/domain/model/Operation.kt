@@ -50,7 +50,7 @@ data class Operation(
     val version: Int = 1,
     /** Clave de idempotencia de la creación; única cuando no es nula. */
     val idempotencyKey: String? = null,
-    /** Canal de depósito mostrado al cliente al crear la operación (G-CTA-02). */
+    /** Canal de depósito mostrado al cliente al crear la operación. */
     val depositDestinationId: String? = null,
     val depositDestinationSnapshot: String? = null,
     /**

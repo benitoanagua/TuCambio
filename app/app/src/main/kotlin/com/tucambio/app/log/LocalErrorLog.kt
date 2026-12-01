@@ -7,7 +7,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * G-AUX-04: registro local rotativo de errores (sin envío externo).
+ * registro local rotativo de errores (sin envío externo).
  * Archivo `filesDir/logs/app-errors.log` con máximo MAX_BYTES; al superarlo
  * se conserva una sola generación anterior (`app-errors.log.1`).
  */

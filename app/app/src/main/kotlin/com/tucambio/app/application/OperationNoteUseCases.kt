@@ -5,10 +5,10 @@ import com.tucambio.app.domain.repository.*
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Hilo de notas por operación (G-OPS-06/PR-11, D12: solo texto).
+ * Hilo de notas por operación (D12: solo texto).
  *
  * - Append-only: solo se insertan notas; la corrección es una nota nueva.
- * - Un SOCIO solo nota sobre sus propias operaciones (G-OPS-01).
+ * - Un SOCIO solo nota sobre sus propias operaciones.
  * - SOLICITUD_INFORMACION la crea el personal y queda pendiente de
  *   respuesta del titular hasta que este comente.
  * - Las notas SISTEMA solo las generan los casos de uso.

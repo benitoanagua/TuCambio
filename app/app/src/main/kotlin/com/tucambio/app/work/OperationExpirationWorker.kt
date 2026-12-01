@@ -7,7 +7,7 @@ import com.tucambio.app.TuCambioApplication
 import kotlinx.coroutines.CancellationException
 
 /**
- * Expira operaciones pendientes cuyo `expiresAt` ya venció (G-OPS-02).
+ * Expira operaciones pendientes cuyo `expiresAt` ya venció.
  * Reutiliza la instancia Room compartida del contenedor; la transición a
  * EXPIRADA y su auditoría ocurren en el caso de uso, de forma idempotente.
  */

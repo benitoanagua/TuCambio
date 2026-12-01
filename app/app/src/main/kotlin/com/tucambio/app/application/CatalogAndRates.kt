@@ -48,7 +48,7 @@ class CatalogUseCases(
 
     /**
      * Habilitar un par exige un canal de depósito activo y vigente para la
-     * moneda base (G-ADM-01): sin canal compatible no hay forma real de
+     * moneda base: sin canal compatible no hay forma real de
      * recibir el depósito que la operación necesita.
      */
     private suspend fun requireDepositChannel(baseCurrencyCode: String) {
@@ -105,7 +105,7 @@ class RateUseCases(
     fun ratesForPair(pairId: String): Flow<List<ExchangeRate>> = rates.observeRates(pairId)
 
     /**
-     * Publica una tasa (G-MON-02/03, alineado con el servidor):
+     * Publica una tasa (alineado con el servidor)
      * - Ventanas semiabiertas `[validFrom, validUntil)`; `validUntil = null`
      *   es la tasa vigente y cierra las ventanas abiertas previas.
      * - Solapes prohibidos contra TODAS las ventanas del par; los huecos

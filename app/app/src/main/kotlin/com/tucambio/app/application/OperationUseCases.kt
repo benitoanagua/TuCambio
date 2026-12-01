@@ -45,7 +45,7 @@ class OperationUseCases(
     suspend fun operation(id: String): Operation? = operations.operation(id)
 
     /**
-     * Disponibilidad por dimensión para una operación candidata (G-MON-04).
+     * Disponibilidad por dimensión para una operación candidata.
      * No bloquea: devuelve las razones visibles para que la UI avise.
      */
     suspend fun checkAvailability(
@@ -92,7 +92,7 @@ class OperationUseCases(
         actor.require(Capability.OPERAR)
         require(requestedAmount.isPositive()) { "El monto debe ser positivo" }
 
-        // Idempotencia de creación (G-OPS-03): misma clave + mismo contenido
+        // Idempotencia de creación: misma clave + mismo contenido
         // devuelve la operación existente; contenido distinto se rechaza.
         idempotencyKey?.takeIf { it.isNotBlank() }?.let { key ->
             operations.findByIdempotencyKey(key)?.let { existing ->
@@ -165,7 +165,7 @@ class OperationUseCases(
 
         val now = System.currentTimeMillis()
         // Canal de depósito de la casa compatible con la moneda origen
-        // (G-CTA-02): se congela snapshot al crear para que el cliente sepa
+        // se congela snapshot al crear para que el cliente sepa
         // dónde depositar aunque el canal rote después.
         val depositChannel = destinations
             .usableDestinationsFor(sourceCurrencyCode, now)
@@ -226,7 +226,7 @@ class OperationUseCases(
     }
 
     /**
-     * Edición de datos declarados de la operación en BORRADOR (G-OPS-04/PR-12).
+     * Edición de datos declarados de la operación en BORRADOR.
      * Solo el monto solicitado; el resto del contexto (par, tipo, monedas) es
      * inmutable tras la creación. Recalcula la estimación con la tasa abierta.
      * Rechazada en cualquier otro estado y auditada.
@@ -335,7 +335,7 @@ class OperationUseCases(
     }
 
     /**
-     * Un SOCIO solo puede operar sobre sus propias operaciones (G-OPS-01).
+     * Un SOCIO solo puede operar sobre sus propias operaciones.
      * Los roles de gestión (OPERACIONES/TASAS/ADMIN) operan sobre cualquiera.
      */
     private fun requireOwnership(actor: UserProfile, op: Operation) {
@@ -449,8 +449,7 @@ class OperationUseCases(
     /**
      * Invocado cuando un movimiento queda CONFIRMADO.
      * ORIGEN en operación PENDIENTE: el depósito debe coincidir exactamente
-     * en monto y moneda con lo solicitado (política de paridad adoptada de
-     * Tu-Pago-App, registrada en el ADR de paridad de políticas); si difiere
+     * en monto y moneda con lo solicitado (ADR-035); si difiere
      * se registra incidencia y la operación NO avanza hasta que VERIFICAR la
      * resuelva con [acceptAmountDifference]. Con coincidencia exacta se
      * resuelve la tasa por instante efectivo; sin tasa → incidencia
@@ -483,7 +482,7 @@ class OperationUseCases(
             return
         }
 
-        // Política de paridad: el depósito debe coincidir exactamente en
+        // Política de depósito (ADR-035): el depósito debe coincidir exactamente en
         // monto y moneda. Money.equals compara por valor y moneda, así que
         // una moneda distinta también cuenta como diferencia.
         if (movement.amount != op.requestedAmount) {
@@ -694,7 +693,7 @@ class OperationUseCases(
 
     /**
      * El titular (o gestión) confirma o cambia el destino de pago mientras la
-     * operación está PENDIENTE_LIQUIDACION (G-LIQ-03). El destino debe ser de
+     * operación está PENDIENTE_LIQUIDACION. El destino debe ser de
      * pago, vigente, de la moneda destino y del propietario o de la casa.
      * El cambio queda auditado y el snapshot se actualiza.
      */
@@ -957,7 +956,7 @@ class OperationUseCases(
             "No se puede finalizar: hay ${blocking.size} incidencia(s) de pago/diferencia " +
                 "abiertas; OPERACIONES debe resolverlas con motivo"
         }
-        // Captura del hecho externo verificado (PR-07, como el servidor).
+        // Captura del hecho externo verificado (como el servidor).
         // ADR-023: en la misma transacción se encola finalize-settlement,
         // que el servidor solo acepta con el destino CONFIRMED y el pago
         // registrado (la evidencia mínima sigue siendo regla local hasta
@@ -979,7 +978,7 @@ class OperationUseCases(
     }
 
     /**
-     * Expira operaciones pendientes vencidas (G-OPS-02). Idempotente: los
+     * Expira operaciones pendientes vencidas. Idempotente: los
      * estados terminales no admiten nuevas transiciones. No expira una
      * operación cuyo movimiento de origen ya está CONFIRMADO (validada en
      * curso). Devuelve cuántas operaciones expiraron en esta pasada.

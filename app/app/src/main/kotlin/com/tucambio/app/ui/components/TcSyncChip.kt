@@ -8,7 +8,7 @@ import com.tucambio.app.ui.theme.TcColor
 /**
  * Chip de estado de sincronización (COMPONENTS.md §2) sobre
  * [OutboxStatus]: usa el `label` de dominio (nunca el código) y un tono
- * semántico. Sigue siendo informativo para TalkBack (G-AUX-03).
+ * semántico. Sigue siendo informativo para TalkBack.
  */
 @Composable
 fun TcSyncChip(

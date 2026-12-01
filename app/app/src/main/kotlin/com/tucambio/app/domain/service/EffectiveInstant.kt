@@ -9,7 +9,7 @@ import java.util.Locale
 
 /**
  * Resolución del instante efectivo de un movimiento a partir de una fecha
- * y hora locales expresadas en una zona horaria IANA explícita (G-MON-01).
+ * y hora locales expresadas en una zona horaria IANA explícita.
  *
  * El resultado es siempre un instante UTC inequívoco (`epochMillis`) más el
  * identificador de la zona utilizada, que se persiste junto al movimiento.

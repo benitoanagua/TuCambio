@@ -10,7 +10,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** G-AUX-05: el deep link `tucambio://operation/{id}` resuelve al detalle. */
+/** El deep link `tucambio://operation/{id}` resuelve al detalle. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class DeepLinkTest {

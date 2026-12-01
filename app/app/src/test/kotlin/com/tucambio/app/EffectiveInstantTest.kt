@@ -7,7 +7,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 /**
- * G-MON-01 / PR-04: la fecha/hora local se interpreta en una zona IANA
+ * la fecha/hora local se interpreta en una zona IANA
  * explícita y produce un instante UTC inequívoco. Los horarios inexistentes
  * (hueco DST) y ambiguos (repetición DST) se clasifican, nunca se resuelven
  * en silencio.

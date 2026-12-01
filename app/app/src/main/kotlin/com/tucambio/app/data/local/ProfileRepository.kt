@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.map
 private val Context.profileDataStore by preferencesDataStore(name = "profiles")
 
 /**
- * Perfiles de usuario persistidos en Room (G-IDP-02) con PIN local
+ * Perfiles de usuario persistidos en Room con PIN local
  * hasheado. La identidad remota Supabase se vincula por separado y nunca
  * sustituye al PIN para operar offline. La selección libre solo se permite en debug.
  */

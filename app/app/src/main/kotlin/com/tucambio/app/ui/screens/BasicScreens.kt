@@ -19,7 +19,7 @@ import com.tucambio.app.ui.theme.*
 import androidx.compose.ui.res.stringResource
 import com.tucambio.app.R
 
-// ── Selección de perfil con PIN local (G-IDP-01; libre solo en debug) ──
+// ── Selección de perfil con PIN local (libre solo en debug) ──
 
 @Composable
 fun ProfileSelectScreen(vm: AppViewModel) {

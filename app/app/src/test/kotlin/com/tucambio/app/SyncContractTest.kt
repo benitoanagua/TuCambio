@@ -16,7 +16,7 @@ import java.io.File
 import java.math.BigDecimal
 
 /**
- * PR-31/ADR-017: los payloads que genera `SyncPayloads` deben coincidir
+ * ADR-017: los payloads que genera `SyncPayloads` deben coincidir
  * con el contrato compartido `contracts/vectors/sync-contract.json`,
  * que el backend también valida (SyncContractTest). Los fixtures usan ids
  * con formato UUID porque el contrato define el payload que viaja por el

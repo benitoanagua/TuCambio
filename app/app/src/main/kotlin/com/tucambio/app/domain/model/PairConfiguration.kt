@@ -93,7 +93,7 @@ data class CajaClosing(
     val totalsSnapshot: String? = null,
     /** Motivo para cerrar con pendientes (operaciones/movimientos sin resolver). */
     val forceReason: String? = null,
-    /** Reapertura trazable (G-CAJ-02). */
+    /** Reapertura trazable. */
     val reopenedAt: Long? = null,
     val reopenedBy: String? = null,
     val reopenReason: String? = null,

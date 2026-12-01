@@ -3,7 +3,7 @@ package com.tucambio.app.domain.service
 import com.tucambio.app.domain.model.*
 
 /**
- * Evaluador de disponibilidad por dimensión (spec §28, G-MON-04/PR-10).
+ * Evaluador de disponibilidad por dimensión (spec §28).
  *
  * No bloquea la creación: devuelve las razones por las que una operación
  * podría no poder tasarse o liquidarse. La política de bloqueo/aviso sigue

@@ -44,7 +44,7 @@ data class DispatchReport(
 }
 
 /**
- * Dispatcher del outbox (PR-31/ADR-004, dependencias e ids en ADR-017).
+ * Dispatcher del outbox (ADR-004, dependencias e ids en ADR-017).
  * Fail-closed en cada nivel:
  *
  * 1. Sin configuración remota (`enabled() == false`) no hace nada.

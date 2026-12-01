@@ -14,7 +14,7 @@ fun UserProfile.require(capability: Capability) {
 }
 
 /**
- * G-OPS-01: un SOCIO solo opera sobre operaciones de las que es titular.
+ * un SOCIO solo opera sobre operaciones de las que es titular.
  * Los roles de gestión (OPERACIONES/TASAS/ADMIN) no están restringidos.
  */
 fun UserProfile.requireOperationOwnership(operation: Operation) {

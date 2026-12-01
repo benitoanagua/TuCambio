@@ -14,7 +14,7 @@ import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 
 /**
- * G-AUX-02: widget de cotización. Lee las tasas vigentes desde Room (misma
+ * widget de cotización. Lee las tasas vigentes desde Room (misma
  * fuente que la app) y pinta un RemoteViews. No recalcula nada: solo muestra
  * buy/sell publicados y vigentes en el instante actual.
  */
