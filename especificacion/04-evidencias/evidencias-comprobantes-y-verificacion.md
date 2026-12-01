@@ -182,3 +182,14 @@ Cada transición requiere `movements.verify`, se serializa bloqueando la fila de
 La revisión de evidencia no confirma ni rechaza un movimiento. La confirmación del hecho externo permanece en el ciclo independiente del movimiento.
 
 La asociación de una evidencia a una operación o movimiento es un vínculo histórico adicional; no cambia el archivo ni su estado de revisión. La misma evidencia no debe asociarse silenciosamente a hechos incompatibles.
+
+---
+
+# Confirmación proactiva de comprobante
+
+Al presentarse una evidencia, el sistema notifica de inmediato "comprobante
+recibido" en la bandeja local del operador y del cliente. Cuando el vínculo
+llega al servidor, el evento de dominio `EVIDENCE_LINKED_TO_*` se traduce en
+la misma notificación en los demás dispositivos durante el pull de
+sincronización (deduplicado por id remoto de evidencia). La notificación es
+informativa: no cambia el estado de revisión ni confirma el movimiento.

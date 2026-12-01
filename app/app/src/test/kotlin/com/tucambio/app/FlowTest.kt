@@ -96,7 +96,7 @@ class FlowTest {
             audit, notifications, opUC, counterparties)
         evUC = EvidenceUseCases(evidences, fileStore, operations, movements,
             audit, notifications)
-        destUC = DestinationUseCases(destinations, audit, catalog)
+        destUC = DestinationUseCases(destinations, audit, catalog, notifications)
         settleUC = SettlementUseCases(settlements, operations, movements,
             destinations, audit, notifications, opUC, noteUC)
         cajaUC = CajaUseCases(movements, CajaRepositoryImpl(db.cajaClosingDao()),
@@ -403,6 +403,31 @@ class FlowTest {
         } catch (e: IllegalStateException) {
             assertTrue(e.message.orEmpty().contains("Moneda inexistente"))
         }
+    }
+
+    @Test
+    fun `cambio de canal activo genera evento y es idempotente`() = runTest {
+        seedCatalog()
+        val dest = destinations.destinations().first {
+            it.direction == DestinationDirection.DEPOSITO
+        }
+        destUC.setActive(admin, dest.id, false)
+        assertFalse(destinations.destination(dest.id)!!.active)
+        assertTrue(notifications.notifications().any {
+            it.entityType == "Destination" && it.entityId == dest.id &&
+                it.title.contains("desactivado", ignoreCase = true)
+        })
+        // Repetir el mismo estado se rechaza: el evento no se duplica.
+        try {
+            destUC.setActive(admin, dest.id, false)
+            fail("no debe re-desactivar un canal ya inactivo")
+        } catch (e: IllegalArgumentException) { }
+        destUC.setActive(admin, dest.id, true)
+        assertTrue(destinations.destination(dest.id)!!.active)
+        assertTrue(notifications.notifications().any {
+            it.entityType == "Destination" && it.entityId == dest.id &&
+                it.title.contains("activado", ignoreCase = true)
+        })
     }
 
     @Test

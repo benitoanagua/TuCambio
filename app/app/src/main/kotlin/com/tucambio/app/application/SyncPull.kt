@@ -45,6 +45,7 @@ class SyncPull(
     private val movements: MovementRepository,
     private val incidences: IncidenceRepository,
     private val audit: AuditRepository,
+    private val notifications: NotificationRepository? = null,
     private val txRunner: suspend (suspend () -> Unit) -> Unit,
 ) {
 
@@ -254,6 +255,12 @@ class SyncPull(
             }
         }
 
+        // 5) Eventos remotos EVIDENCE_LINK → confirmación proactiva de
+        // comprobante (rescate Tu-Pago-App): el servidor ya emite
+        // EVIDENCE_LINKED_TO_* al vincular; el pull los convierte en
+        // notificaciones locales una sola vez por evidencia remota.
+        pullEvidenceNotifications(actor, fetchCollection)
+
         val report = PullReport(
             currenciesAdded, pairsAdded, pairsMapped, ratesAdded,
             movementsSynced, movementsUpdated, operationsSynced,
@@ -265,6 +272,38 @@ class SyncPull(
                 "ops=~$operationsSynced conflicts=$conflicts remoteOnly=$remoteOnly" +
                 if (failed.isEmpty()) "" else " failed=${failed.joinToString()}")
         return report
+    }
+
+    /**
+     * Traduce los eventos remotos `EVIDENCE_LINKED_TO_*` en notificaciones
+     * locales "Comprobante recibido". Dedup por `entityId` = id remoto de
+     * la evidencia; una evidencia subida por este dispositivo puede
+     * notificarse dos veces (id local ≠ id remoto) — aceptado y documentado.
+     */
+    private suspend fun pullEvidenceNotifications(
+        actor: UserProfile,
+        fetchCollection: suspend (path: String) -> List<JsonObject>?,
+    ) {
+        val notify = notifications ?: return
+        val items = fetchCollection("events?entityType=EVIDENCE_LINK") ?: return
+        val seen = notify.notifications()
+            .filter { it.title == "Comprobante recibido" }
+            .mapNotNull { it.entityId }
+            .toSet()
+        items.forEach { o ->
+            val type = o["event_type"]?.jsonPrimitive?.content ?: return@forEach
+            if (type != "EVIDENCE_LINKED_TO_OPERATION" &&
+                type != "EVIDENCE_LINKED_TO_MOVEMENT") return@forEach
+            val evidenceRemoteId = o["entity_id"]?.jsonPrimitive?.content
+                ?: return@forEach
+            if (evidenceRemoteId in seen) return@forEach
+            notify.notify(
+                "Comprobante recibido",
+                "Un comprobante fue registrado y vinculado en el servidor " +
+                    "($type)",
+                "Evidence", evidenceRemoteId,
+            )
+        }
     }
 
     private suspend fun reportConflict(

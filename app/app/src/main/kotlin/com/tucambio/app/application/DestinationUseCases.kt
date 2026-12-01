@@ -9,6 +9,7 @@ class DestinationUseCases(
     private val destinations: DestinationRepository,
     private val audit: AuditRepository,
     private val catalog: CatalogRepository,
+    private val notifications: NotificationRepository? = null,
 ) {
 
     fun observeDestinations(): Flow<List<Destination>> = destinations.observeDestinations()
@@ -264,6 +265,8 @@ class DestinationUseCases(
         }
         destinations.upsertDestination(current.copy(active = false, isDefault = false))
         audit.audit("Destination", id, "DESTINATION_DEACTIVATED", actor)
+        notifications?.notify("Destino desactivado",
+            "${current.label}: el cliente lo marcó como inactivo", "Destination", id)
     }
 
     private suspend fun validateDestination(
@@ -296,7 +299,16 @@ class DestinationUseCases(
     suspend fun setActive(actor: UserProfile, id: String, active: Boolean) {
         actor.require(Capability.ADMINISTRAR)
         val dest = destinations.destination(id) ?: error("Destino inexistente")
+        require(dest.active != active) { "El destino ya está ${if (active) "activo" else "inactivo"}" }
         destinations.upsertDestination(dest.copy(active = active))
         audit.audit("Destination", id, if (active) "DESTINATION_ACTIVATED" else "DESTINATION_DEACTIVATED", actor)
+        // Evento local al cambiar el canal/destino activo (spec: aviso al
+        // operador y al cliente cuando cambia la disponibilidad del canal).
+        notifications?.notify(
+            if (active) "Canal activado" else "Canal desactivado",
+            "${dest.label} (${dest.currencyCode}): " +
+                if (active) "vuelve a estar disponible" else "ya no admite operaciones nuevas",
+            "Destination", id,
+        )
     }
 }

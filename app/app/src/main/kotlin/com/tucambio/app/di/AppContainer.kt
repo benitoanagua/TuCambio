@@ -124,7 +124,7 @@ class AppContainer(context: Context, databaseName: String = "tucambio.db") {
         evidenceRepository, evidenceFileStore, operationRepository, movementRepository,
         auditRepository, notificationRepository, outboxRecorder, txRunner,
     )
-    val destinationUseCases = DestinationUseCases(destinationRepository, auditRepository, catalogRepository)
+    val destinationUseCases = DestinationUseCases(destinationRepository, auditRepository, catalogRepository, notificationRepository)
     val settlementUseCases = SettlementUseCases(
         settlementRepository, operationRepository, movementRepository,
         destinationRepository, auditRepository, notificationRepository, operationUseCases,
@@ -214,7 +214,7 @@ class AppContainer(context: Context, databaseName: String = "tucambio.db") {
     val syncPull = SyncPull(
         outboxRepository, catalogRepository, rateRepository,
         operationRepository, movementRepository,
-        incidenceRepository, auditRepository, txRunner,
+        incidenceRepository, auditRepository, notificationRepository, txRunner,
     )
 
     /** ADR-018: último DispatchReport para la pantalla de sincronización. */

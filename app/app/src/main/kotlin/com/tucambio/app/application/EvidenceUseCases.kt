@@ -83,6 +83,14 @@ class EvidenceUseCases(
         recordEvidenceCommands(actor, evidence)
         audit.audit("Evidence", evidence.id, "EVIDENCE_PRESENTED", actor,
             "kind=${kind.name} file=$fileName sha=$sha op=$operationId mov=$movementId")
+        // Confirmación proactiva (rescate Tu-Pago-App): aviso inmediato en
+        // la bandeja local para el operador y el cliente.
+        notifications.notify(
+            "Comprobante recibido",
+            "${evidence.fileName} quedó presentado para revisión" +
+                (operationId?.let { " (operación $it)" } ?: ""),
+            "Evidence", evidence.id,
+        )
         return evidence
     }
 
