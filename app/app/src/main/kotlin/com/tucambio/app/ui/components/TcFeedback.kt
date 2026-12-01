@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,7 +57,7 @@ fun TcErrorState(
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(
-            Icons.Filled.Warning,
+            TcIcons.Warning,
             contentDescription = stringResource(R.string.error),
             tint = TcColor.Error,
             modifier = Modifier.size(TcIcons.XxL),

@@ -2,9 +2,6 @@ package com.tucambio.app.ui
 
 import android.net.Uri
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -20,6 +17,7 @@ import androidx.navigation.navDeepLink
 import com.tucambio.app.R
 import com.tucambio.app.domain.model.UserProfile
 import com.tucambio.app.ui.components.TcTopBar
+import com.tucambio.app.ui.theme.TcIcons
 import com.tucambio.app.ui.theme.TcTheme
 import com.tucambio.app.ui.screens.*
 import kotlinx.coroutines.launch
@@ -31,13 +29,13 @@ private data class NavItem(
 )
 
 private val navIcons = mapOf(
-    "home" to Icons.Default.Home,
-    "operations" to Icons.Default.SwapHoriz,
-    "movements" to Icons.Default.AccountBalance,
-    "rates" to Icons.AutoMirrored.Filled.TrendingUp,
-    "liquidations" to Icons.Default.Payments,
-    "caja" to Icons.Default.Savings,
-    "more" to Icons.Default.Menu,
+    "home" to TcIcons.Home,
+    "operations" to TcIcons.ArrowsHorizontal,
+    "movements" to TcIcons.Finance,
+    "rates" to TcIcons.Currency,
+    "liquidations" to TcIcons.Money,
+    "caja" to TcIcons.Wallet,
+    "more" to TcIcons.Menu,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)

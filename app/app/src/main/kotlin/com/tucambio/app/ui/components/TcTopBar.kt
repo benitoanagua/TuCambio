@@ -1,8 +1,6 @@
 package com.tucambio.app.ui.components
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -17,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.tucambio.app.R
 import com.tucambio.app.ui.theme.TcColor
+import com.tucambio.app.ui.theme.TcIcons
 import com.tucambio.app.ui.theme.TcShapes
 import com.tucambio.app.ui.theme.TcSpacing
 import com.tucambio.app.ui.theme.TcType
@@ -67,7 +66,7 @@ fun TcTopBar(
                     },
                 ) {
                     Icon(
-                        Icons.Filled.Notifications,
+                        TcIcons.Notification,
                         contentDescription = stringResource(R.string.notificaciones),
                     )
                 }

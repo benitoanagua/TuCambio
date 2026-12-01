@@ -9,9 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Error
 import androidx.compose.material3.Icon
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -61,13 +58,13 @@ fun TcTextField(
                         strokeWidth = TcBorders.BorderThin,
                     )
                     ValidationState.VALID -> Icon(
-                        Icons.Filled.Check,
+                        TcIcons.Checkmark,
                         contentDescription = stringResource(R.string.valido),
                         tint = TcColor.PrimaryAction,
                         modifier = Modifier.size(TcIcons.Md),
                     )
                     ValidationState.INVALID -> Icon(
-                        Icons.Filled.Error,
+                        TcIcons.Error,
                         contentDescription = stringResource(R.string.invalido),
                         tint = TcColor.Error,
                         modifier = Modifier.size(TcIcons.Md),

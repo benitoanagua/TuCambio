@@ -2,9 +2,6 @@ package com.tucambio.app.ui.screens
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -56,7 +53,7 @@ private fun HomeHeader(me: UserProfile, onLogout: () -> Unit, subtitle: String? 
             Text(subtitle ?: me.role.label, style = TcType.Body01, color = TcColor.TextSecondary)
         }
         IconButton(onClick = onLogout) {
-            Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = stringResource(R.string.cerrar_sesion_local))
+            Icon(TcIcons.Logout, contentDescription = stringResource(R.string.cerrar_sesion_local))
         }
     }
 }
@@ -241,12 +238,12 @@ private fun HomeSocio(
             item {
                 TcTileGrid(columns = 2, modifier = Modifier.fillMaxWidth()) {
                     tile(span = 1) {
-                        QuickTile(Icons.Default.Add, stringResource(R.string.nueva_operacion)) {
+                        QuickTile(TcIcons.Add, stringResource(R.string.nueva_operacion)) {
                             onNavigate("operation/new")
                         }
                     }
                     tile(span = 1) {
-                        QuickTile(Icons.Default.AccountBalance, stringResource(R.string.movimientos)) {
+                        QuickTile(TcIcons.Finance, stringResource(R.string.movimientos)) {
                             onNavigate("movements")
                         }
                     }
@@ -271,7 +268,7 @@ private fun HomeSocio(
         if (me.can(Capability.OPERAR)) {
             item {
                 TcPrimaryButton(onClick = { onNavigate("operation/new") }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(TcIcons.Md))
+                    Icon(TcIcons.Add, contentDescription = null, modifier = Modifier.size(TcIcons.Md))
                     Spacer(Modifier.width(TcSpacing.Space03))
                     Text(stringResource(R.string.nueva_operacion), style = TcTypography.LabelLarge)
                 }
@@ -331,7 +328,7 @@ private fun HomeOperaciones(
         item { BalancesCard(balances) }
         item {
             TcPrimaryButton(onClick = { onNavigate("operations") }, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(TcIcons.Md))
+                Icon(TcIcons.ArrowsHorizontal, contentDescription = null, modifier = Modifier.size(TcIcons.Md))
                 Spacer(Modifier.width(TcSpacing.Space03))
                 Text(stringResource(R.string.ir_a_operaciones), style = TcTypography.LabelLarge)
             }
@@ -339,7 +336,7 @@ private fun HomeOperaciones(
         if (me.can(Capability.LIQUIDAR)) {
             item {
                 TcSecondaryButton(onClick = { onNavigate("caja") }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.Savings, contentDescription = null, modifier = Modifier.size(TcIcons.Md))
+                    Icon(TcIcons.Wallet, contentDescription = null, modifier = Modifier.size(TcIcons.Md))
                     Spacer(Modifier.width(TcSpacing.Space03))
                     Text(stringResource(R.string.caja))
                 }
@@ -385,7 +382,7 @@ private fun HomeTasas(
         item { BalancesCard(balances) }
         item {
             TcPrimaryButton(onClick = { onNavigate("rates") }, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Filled.DateRange, contentDescription = null, modifier = Modifier.size(TcIcons.Md))
+                Icon(TcIcons.Calendar, contentDescription = null, modifier = Modifier.size(TcIcons.Md))
                 Spacer(Modifier.width(TcSpacing.Space03))
                 Text(stringResource(R.string.gestionar_tasas), style = TcTypography.LabelLarge)
             }
@@ -448,7 +445,7 @@ private fun HomeAdmin(
         item { BalancesCard(balances) }
         item {
             TcPrimaryButton(onClick = { onNavigate("admin") }, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Default.AdminPanelSettings, contentDescription = null, modifier = Modifier.size(TcIcons.Md))
+                Icon(TcIcons.UserAdmin, contentDescription = null, modifier = Modifier.size(TcIcons.Md))
                 Spacer(Modifier.width(TcSpacing.Space03))
                 Text(stringResource(R.string.administracion), style = TcTypography.LabelLarge)
             }

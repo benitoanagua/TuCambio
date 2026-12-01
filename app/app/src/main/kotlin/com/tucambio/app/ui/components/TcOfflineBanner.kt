@@ -1,8 +1,6 @@
 package com.tucambio.app.ui.components
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,7 +37,7 @@ fun TcOfflineBanner(
             horizontalArrangement = Arrangement.spacedBy(TcSpacing.SM),
         ) {
             Icon(
-                imageVector = Icons.Filled.WifiOff,
+                imageVector = TcIcons.WifiOff,
                 contentDescription = null,
                 tint = TcColor.Warning,
                 modifier = Modifier.size(TcIcons.Md),

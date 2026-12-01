@@ -10,8 +10,6 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -80,7 +78,7 @@ fun TcStatusChip(
                     modifier = Modifier.size(TcSpacing.TouchTarget),
                 ) {
                     Icon(
-                        Icons.Filled.Close,
+                        TcIcons.Close,
                         contentDescription = stringResource(R.string.cerrar),
                         modifier = Modifier.size(TcComponentTokens.StatusChip.IconSize),
                     )

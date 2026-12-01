@@ -1,0 +1,17 @@
+TuCambio for Android
+====================
+
+Este producto incluye iconos derivados de @carbon/icons
+(https://github.com/carbon-design-system/carbon), Copyright IBM Corp.
+
+@carbon/icons se distribuye bajo la licencia Apache License, Version 2.0.
+El subconjunto curado está materializado como código fuente Kotlin
+generado por la tarea Gradle `syncCarbonIcons`
+(app/app/src/main/kotlin/com/tucambio/app/ui/theme/TcIconVectors.kt).
+
+Versión fijada: @carbon/icons 11.91.0
+
+Licencia Apache 2.0 (resumen): se permite el uso, copia, modificación y
+distribución siempre que se conserve este aviso y el texto completo de la
+licencia. El texto completo está disponible en:
+https://www.apache.org/licenses/LICENSE-2.0

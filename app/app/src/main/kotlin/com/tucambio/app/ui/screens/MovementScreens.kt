@@ -3,8 +3,6 @@ package com.tucambio.app.ui.screens
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -39,7 +37,7 @@ fun MovementsScreen(vm: AppViewModel, onOpen: (String) -> Unit, onCreate: () -> 
     Scaffold(
         floatingActionButton = {
             if (me?.can(Capability.OPERAR) == true) {
-                FloatingActionButton(onClick = onCreate) { Icon(Icons.Default.Add, stringResource(R.string.registrar_movimiento)) }
+                FloatingActionButton(onClick = onCreate) { Icon(TcIcons.Add, stringResource(R.string.registrar_movimiento)) }
             }
         },
     ) { padding ->

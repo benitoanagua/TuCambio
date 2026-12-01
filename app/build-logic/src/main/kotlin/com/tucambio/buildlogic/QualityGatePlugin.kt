@@ -95,6 +95,12 @@ class QualityGatePlugin : Plugin<Project> {
             testsDir.set(File(supabaseDir, "tests"))
         }
 
+        project.tasks.register("syncCarbonIcons", SyncCarbonIconsTask::class.java).configure {
+            group = "design-system"
+            description = "Regenera TcIconVectors.kt desde @carbon/icons (versión/checksum fijados)"
+            outputFile.set(File(project.rootDir, "app/src/main/kotlin/com/tucambio/app/ui/theme/TcIconVectors.kt"))
+        }
+
         project.tasks.register("qualityGate") {
             group = "verification"
             description = "Puerta de calidad: tests, cobertura, higiene del repo y ADR"
