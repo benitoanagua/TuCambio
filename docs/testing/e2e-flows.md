@@ -92,6 +92,19 @@ par USD/BOB; la ventana anterior queda cerrada.
 | `evidencia-observada` | `evidenceUseCases.review(OBSERVADA, nota)` | `ReviewStatus.OBSERVADA` con motivo visible en detalle | `01-detalle-con-evidencia-observada` |
 | `sync-offline` | `commandSync()` sin gateway (`sync_not_configured`) | Comandos del outbox quedan `PENDING`; pantalla "Sincronización" muestra `Inactiva`/`Pendientes` | `01-estado-de-sincronización` |
 
+## Escenarios de operación (`EscenariosOperacionE2ETest`)
+
+Casos borde reales rescatados de la app origen, conducidos por la UI
+(Robolectric + Compose UI test) salvo donde se indica:
+
+| Flujo | Escenario | Aserción | Capturas |
+|-------|-----------|----------|----------|
+| `canal-inhabilitado` | Par suspendido (`pair.enabled=false`) antes de confirmar el depósito | Incidencia `CANAL_NO_DISPONIBLE`; la operación queda `PENDIENTE` sin tasa aplicada | `01-depósito-con-canal-suspendido` |
+| `transferencia-tardia` | Movimiento origen registrado por use case con `effectiveAt` hace 3 días (fuera de la ventana de la tasa) y confirmado por UI | Incidencia `SIN_TASA_APLICABLE`; no se inventa tasa | `01-depósito-sin-tasa-aplicable` |
+| `confirmaciones-repetidas` | Reintento de `setVerification(CONFIRMADO)` y re-registro con misma clave de idempotencia | La FSM rechaza el reintento; la clave devuelve el mismo movimiento; sin duplicados | `01-reintentos-idempotentes` |
+| `comprobante-sin-remitente` | Evidencia imagen sin remitente en `EvidencesScreen` + campo OCR editable | Aviso condicional "no declara remitente" visible; el campo del movimiento es opcional | `01-evidencia-presentada`, `02-ocr-sin-remitente` |
+| `venta-liquidacion` | Operación VENTA completa hasta `FINALIZADA` con destino USD cuyo `qrPayload` declara la moneda | Pago y snapshot del destino en USD; `destinationSnapshot` conserva el QR | `01-selector-de-destino-usd`, `02-venta-finalizada-en-usd` |
+
 ## Notas de implementación
 
 - `FlowRecorder` (en `E2eSupport.kt`) numera los pasos por flujo/rol y

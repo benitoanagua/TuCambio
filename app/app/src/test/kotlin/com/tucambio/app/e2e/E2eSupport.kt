@@ -1,14 +1,23 @@
 package com.tucambio.app.e2e
 
 import android.content.Context
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.hasAnySibling
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.lifecycle.viewModelScope
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.tucambio.app.di.AppContainer
 import com.tucambio.app.domain.model.*
@@ -18,6 +27,7 @@ import com.tucambio.app.ui.theme.ThemeMode
 import java.io.File
 import java.math.BigDecimal
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
@@ -74,6 +84,11 @@ abstract class E2eTestBase {
     @OptIn(ExperimentalCoroutinesApi::class)
     @After
     fun e2eTearDown() {
+        // Los stateIn(WhileSubscribed) del ViewModel siguen colectando Room
+        // ~5 s tras la última suscripción: sin cancelar el scope, el flujo
+        // de incidencias explota contra la BD ya cerrada y la excepción se
+        // filtra al siguiente test.
+        runCatching { vm.viewModelScope.cancel() }
         runCatching { container.database.close() }
         Dispatchers.resetMain()
     }
@@ -175,6 +190,78 @@ abstract class E2eTestBase {
         activity.onBackPressedDispatcher.onBackPressed()
         rule.waitForIdle()
     }
+
+    // ── Helpers de conducción UI compartidos por la suite E2E ─────────
+    // Nombres con prefijo `ui` para no colisionar con helpers privados
+    // que cada clase de prueba ya define.
+
+    /** Click sobre la tarjeta de perfil aunque quede bajo el fold. */
+    protected fun uiClickProfile(rule: ComposeContentTestRule, name: String) {
+        rule.onNode(hasText(name) and hasClickAction())
+            .performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    protected fun uiLogin(rule: ComposeContentTestRule, profileName: String) {
+        uiClickProfile(rule, profileName)
+        rule.onAllNodesWithText("Entrar").filterToOne(hasClickAction()).performClick()
+    }
+
+    protected fun uiNav(rule: ComposeContentTestRule, label: String) {
+        rule.onNode(hasText(label) and hasClickAction()).performClick()
+    }
+
+    protected fun uiButton(rule: ComposeContentTestRule, label: String) {
+        ensureVisible(rule, label)
+        rule.onAllNodesWithText(label)
+            .filterToOne(hasClickAction()).performClick()
+    }
+
+    protected fun uiTextField(rule: ComposeContentTestRule, index: Int): androidx.compose.ui.test.SemanticsNodeInteraction {
+        ensureTextFieldVisible(rule)
+        return rule.onAllNodes(hasSetTextAction())[index]
+    }
+
+    /** RadioButton de una fila cuyo texto hermano identifica la opción. */
+    protected fun uiOption(rule: ComposeContentTestRule, text: String) {
+        ensureVisible(rule, text)
+        rule.onNode(
+            hasAnySibling(hasText(text)) and
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.Role,
+                    androidx.compose.ui.semantics.Role.RadioButton,
+                )
+        ).performClick()
+    }
+
+    /**
+     * RadioButton cuya posición vertical está más cerca del texto dado.
+     * Necesario cuando varios RadioButton comparten ancestro semántico y
+     * `hasAnySibling` no los distingue (p. ej. la lista de monedas).
+     */
+    protected fun uiRadioNearText(rule: ComposeContentTestRule, text: String) {
+        val textCenterY = rule.onAllNodesWithText(text, substring = true)
+            .fetchSemanticsNodes().first().boundsInRoot.center.y
+        val matcher = SemanticsMatcher.expectValue(
+            SemanticsProperties.Role,
+            androidx.compose.ui.semantics.Role.RadioButton,
+        ) and hasClickAction()
+        val radios = rule.onAllNodes(matcher).fetchSemanticsNodes()
+        val idx = radios.indices.minByOrNull {
+            kotlin.math.abs(radios[it].boundsInRoot.center.y - textCenterY)
+        } ?: error("Sin RadioButton cerca de '$text'")
+        rule.onAllNodes(matcher)[idx].performClick()
+    }
+
+    protected fun uiAwait(rule: ComposeContentTestRule, condition: () -> Boolean, what: String) {
+        rule.waitUntil(15_000) { condition() }
+        org.junit.Assert.assertTrue("Timeout esperando: $what", condition())
+    }
+
+    protected fun allOperations() = runBlocking { container.operationRepository.operations() }
+    protected fun operationById(id: String) = runBlocking { container.operationRepository.operation(id) }
+    protected fun allMovements() = runBlocking { container.movementRepository.movements() }
+    protected fun movementById(id: String) = runBlocking { container.movementRepository.movement(id) }
+    protected fun allIncidences() = runBlocking { container.incidenceRepository.incidences() }
 
     /** Captura la raíz de la UI en el paso actual del flujo. */
     protected fun capture(
