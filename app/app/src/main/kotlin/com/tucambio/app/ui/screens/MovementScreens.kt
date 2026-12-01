@@ -150,15 +150,14 @@ private fun EffectiveDateTimePickerDialog(
 ) {
     val zone = EffectiveInstant.zoneOrNull(zoneId) ?: ZoneId.systemDefault()
     val zonedNow = ZonedDateTime.ofInstant(Instant.ofEpochMilli(epochMillis), zone)
-    val dateState = rememberDatePickerState(
-        initialSelectedDateMillis = zonedNow.toLocalDate()
-            .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-    )
-    val timeState = rememberTimePickerState(
-        initialHour = zonedNow.hour,
-        initialMinute = zonedNow.minute,
-        is24Hour = true,
-    )
+    // Carbon prefiere entrada textual para fechas (ADR-034): campos
+    // AAAA-MM-DD / HH:MM en lugar del date picker de Material.
+    var dateText by remember {
+        mutableStateOf(zonedNow.toLocalDate().toString())
+    }
+    var timeText by remember {
+        mutableStateOf(zonedNow.toLocalTime().withSecond(0).withNano(0).toString().take(5))
+    }
 
     TcAlertDialog(
         onDismissRequest = onDismiss,
@@ -166,11 +165,20 @@ private fun EffectiveDateTimePickerDialog(
         title = { Text(stringResource(R.string.fecha_hora_efectiva), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
         text = {
             Column {
-                DatePicker(state = dateState, modifier = Modifier.height(TcSpacing.Space12 * 3 + TcSpacing.Space09))
+                TcTextField(
+                    value = dateText,
+                    onValueChange = { dateText = it.take(10) },
+                    label = "Fecha (AAAA-MM-DD)",
+                    singleLine = true,
+                )
                 Spacer(Modifier.height(TcSpacing.Space03))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    TimePicker(state = timeState)
-                }
+                TcTextField(
+                    value = timeText,
+                    onValueChange = { timeText = it.take(5) },
+                    label = "Hora (HH:MM)",
+                    singleLine = true,
+                )
+                Spacer(Modifier.height(TcSpacing.Space03))
                 Text(
                     "Zona: ${zone.id}",
                     style = TcType.Body01,
@@ -181,11 +189,14 @@ private fun EffectiveDateTimePickerDialog(
         confirmButton = {
             TcPrimaryButton(
                 onClick = {
-                    val dateMillis = dateState.selectedDateMillis
-                        ?: return@TcPrimaryButton onError("Selecciona una fecha")
-                    val date = Instant.ofEpochMilli(dateMillis)
-                        .atZone(ZoneOffset.UTC).toLocalDate()
-                    val local = LocalDateTime.of(date, LocalTime.of(timeState.hour, timeState.minute))
+                    val local = try {
+                        LocalDateTime.of(
+                            LocalDate.parse(dateText.trim()),
+                            LocalTime.parse(timeText.trim().padStart(5, '0')),
+                        )
+                    } catch (e: java.time.format.DateTimeParseException) {
+                        return@TcPrimaryButton onError("Formato inválido: usa AAAA-MM-DD y HH:MM")
+                    }
                     when (val r = EffectiveInstant.resolve(local, zone)) {
                         is EffectiveInstant.Resolution.Resolved ->
                             onConfirm(r.epochMillis, r.zoneId)
