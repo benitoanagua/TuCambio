@@ -110,19 +110,31 @@ class TuCambioTestingPlugin : Plugin<Project> {
             description = "Graba los goldens de regresión visual en build/ (revisión manual)"
             dependsOn("recordRoborazziDebug")
         }
-        project.tasks.register("visualVerify") {
+        // Guardia de baseline: verifyRoborazziDebug depende de ella, así
+        // que la ausencia de goldens falla ANTES de verificar. La ruta se
+        // captura como valor (File), no `project`: las lambdas deben ser
+        // serializables para la configuration cache.
+        val goldensDir = project.layout.buildDirectory.dir("roborazzi/goldens").get().asFile
+        val checkVisualGoldens = project.tasks.register("checkVisualGoldens") {
             group = "verification"
-            description = "Verifica regresión visual contra los goldens en build/"
-            dependsOn("verifyRoborazziDebug")
-            doFirst {
-                val goldens = project.layout.buildDirectory.dir("roborazzi/goldens").get().asFile
-                if (!goldens.isDirectory || goldens.listFiles()?.isNotEmpty() != true) {
+            description = "Comprueba que existan goldens de regresión visual en build/"
+            doLast {
+                if (!goldensDir.isDirectory || goldensDir.listFiles()?.isNotEmpty() != true) {
                     throw org.gradle.api.GradleException(
-                        "No hay goldens de regresión visual en $goldens. " +
+                        "No hay goldens de regresión visual en $goldensDir. " +
                             "Grábalos primero con ./gradlew visualRecord (revisar los PNG antes de aceptar).",
                     )
                 }
             }
+        }
+        project.tasks.matching { it.name == "verifyRoborazziDebug" }.configureEach {
+            dependsOn(checkVisualGoldens)
+        }
+
+        project.tasks.register("visualVerify") {
+            group = "verification"
+            description = "Verifica regresión visual contra los goldens en build/"
+            dependsOn("verifyRoborazziDebug")
         }
         project.tasks.register("visualCompare") {
             group = "verification"
