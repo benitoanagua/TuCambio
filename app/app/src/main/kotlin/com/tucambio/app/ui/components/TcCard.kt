@@ -1,66 +1,64 @@
 package com.tucambio.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CardDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.Role
 import com.tucambio.app.ui.theme.*
+import com.tucambio.app.ui.theme.TcRadii.None
 
+/**
+ * Tarjeta Carbon: superficie plana con borde sutil, esquinas rectas
+ * (0 dp), sin elevación tonal ni sombra (ADR-034). La separación entre
+ * superficies se logra con color de fondo (`layer-01` por defecto) y
+ * borde `border-subtle`, nunca con `elevation`.
+ */
 @Composable
 fun TcCard(
     modifier: Modifier = Modifier,
     containerColor: Color = TcColor.SuperficiePrimaria,
     contentColor: Color = TcColor.TextPrimary,
-    contentPadding: PaddingValues = PaddingValues(TcComponentTokens.Card.Padding),
+    contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(TcComponentTokens.Card.Padding),
     onClick: (() -> Unit)? = null,
     shape: Shape = TcComponentTokens.Card.Shape,
     borderColorOverride: Color? = null,
-    // ColumnScope (igual que Material3 Card): varios hijos directos se apilan
-    // verticalmente. Antes el contenido iba dentro de un Box y los callers
-    // con múltiples hijos directos (p. ej. QrCard en MisQrsContent) renderizaban
-    // todo superpuesto.
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val borderModifier = if (borderColorOverride != null) {
-        Modifier.border(BorderStroke(TcComponentTokens.Card.BorderWidth, borderColorOverride), shape)
-    } else {
-        Modifier
-    }
     val cardModifier = modifier
-        .then(borderModifier)
-        .border(
-            BorderStroke(TcComponentTokens.Card.BorderWidth, TcColor.BorderSubtle),
-            shape
+        .background(containerColor, shape = RectangleShape)
+        .then(
+            Modifier.border(
+                BorderStroke(TcComponentTokens.Card.BorderWidth, borderColorOverride ?: TcColor.BorderSubtle),
+                RectangleShape,
+            )
         )
+        .then(Modifier.padding(contentPadding))
+        .defaultMinSize(minWidth = TcSpacing.TouchTarget, minHeight = TcSpacing.TouchTarget)
+
     if (onClick != null) {
-        androidx.compose.material3.Card(
-            onClick = onClick,
-            modifier = cardModifier,
-            shape = shape,
-            colors = CardDefaults.cardColors(
-                containerColor = containerColor,
-                contentColor = contentColor,
+        Column(
+            modifier = cardModifier.clickable(
+                enabled = true,
+                onClick = onClick,
+                role = Role.Button,
             ),
-        ) {
-            Column(modifier = Modifier.padding(contentPadding), content = content)
-        }
+            content = content,
+        )
     } else {
-        androidx.compose.material3.Card(
+        Column(
             modifier = cardModifier,
-            shape = shape,
-            colors = CardDefaults.cardColors(
-                containerColor = containerColor,
-                contentColor = contentColor,
-            ),
-        ) {
-            Column(modifier = Modifier.padding(contentPadding), content = content)
-        }
+            content = content,
+        )
     }
 }

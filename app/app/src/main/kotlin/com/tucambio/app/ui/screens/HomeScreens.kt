@@ -169,13 +169,13 @@ private fun QuickTile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Surface(
-                shape = TcShapes.Avatar,
-                color = TcColor.PrimaryActionContainer,
-                tonalElevation = TcElevation.Tonal0,
+            Box(
+                modifier = Modifier
+                    .size(TcIcons.Lg + TcSpacing.Space02)
+                    .padding(TcSpacing.SM)
+                    .background(TcColor.PrimaryActionContainer, shape = TcShapes.Avatar),
             ) {
-                Icon(icon, contentDescription = null, tint = TcColor.TextPrimary,
-                    modifier = Modifier.padding(TcSpacing.SM).size(TcIcons.Lg))
+                Icon(icon, contentDescription = null, tint = TcColor.TextPrimary, modifier = Modifier.size(TcIcons.Lg))
             }
             Spacer(Modifier.height(TcSpacing.XS))
             Text(label, style = TcTypography.LabelMedium, color = TcColor.TextPrimary,

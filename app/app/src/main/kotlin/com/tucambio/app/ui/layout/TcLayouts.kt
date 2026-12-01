@@ -2,6 +2,7 @@ package com.tucambio.app.ui.layout
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -10,7 +11,9 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -20,6 +23,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
+import com.tucambio.app.ui.theme.TcBorders
 import com.tucambio.app.ui.theme.TcColor
 import com.tucambio.app.ui.theme.TcGrid
 import com.tucambio.app.ui.theme.TcScreenMargin
@@ -84,7 +88,13 @@ fun TcPageHeader(
                     Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03), content = actions)
                 }
             }
-            HorizontalDivider(Modifier.padding(top = TcSpacing.Space05), color = TcColor.BorderSubtle)
+            Box(
+                modifier = Modifier
+                    .padding(top = TcSpacing.Space05)
+                    .fillMaxWidth()
+                    .height(TcBorders.BorderThin)
+                    .background(TcColor.BorderSubtle),
+            )
         }
     }
 }

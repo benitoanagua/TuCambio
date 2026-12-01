@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -140,3 +141,64 @@ fun TcSelectableTile(
         }
     }
 }
+
+/**
+ * Pestañas Carbon (segmented tabs): fila de opciones con indicador de línea
+ * inferior de 2dp en `interactive` para la activa. Texto activo en
+ * `text-primary`, inactivo en `text-secondary`. Sin relleno de fondo ni
+ * ripple (ADR-034).
+ */
+@Composable
+fun TcTabs(
+    tabs: List<TcTab>,
+    selectedIndex: Int,
+    onTabClick: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val activeColor = TcColor.PrimaryAction
+    val inactiveColor = TcColor.TextSecondary
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(
+                    BorderStroke(TcBorders.BorderThin, TcColor.BorderSubtle),
+                ),
+        ) {
+            tabs.forEachIndexed { index, tab ->
+                val selected = index == selectedIndex
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .heightIn(min = TcSpacing.ControlLarge)
+                        .clickable(
+                            onClick = { onTabClick(index) },
+                            role = Role.Tab,
+                        )
+                        .border(
+                            BorderStroke(
+                                if (selected) TcBorders.BorderFocus else TcBorders.BorderThin,
+                                if (selected) activeColor else Color.Transparent,
+                            ),
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = tab.label,
+                        style = TcTypography.LabelLarge,
+                        color = if (selected) TcColor.TextPrimary else inactiveColor,
+                    )
+                }
+            }
+        }
+    }
+}
+
+data class TcTab(
+    val label: String,
+    val icon: ImageVector? = null,
+)

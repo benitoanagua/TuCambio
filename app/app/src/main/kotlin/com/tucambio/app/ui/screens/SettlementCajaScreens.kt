@@ -698,14 +698,16 @@ fun ReportsScreen(vm: AppViewModel) {
 
     Column(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin())) {
         Spacer(Modifier.height(TcSpacing.Space03))
-        TabRow(selectedTabIndex = tab) {
-            listOf(stringResource(R.string.operaciones), stringResource(R.string.movimientos),
-                stringResource(R.string.pagos), stringResource(R.string.incidencias),
-                stringResource(R.string.cierres), stringResource(R.string.arqueo))
-                .forEachIndexed { i, title ->
-                    Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title) })
-                }
-        }
+        TcTabs(
+            tabs = listOf(
+                R.string.operaciones, R.string.movimientos,
+                R.string.pagos, R.string.incidencias,
+                R.string.cierres, R.string.arqueo
+            ).map { resId -> TcTab(stringResource(resId)) },
+            selectedIndex = tab,
+            onTabClick = { tab = it },
+            modifier = Modifier.padding(bottom = TcSpacing.Space03),
+        )
         TcTextField(query, { query = it },
             label = stringResource(R.string.buscar_id_referencia_estado_ordenante),
             modifier = Modifier.fillMaxWidth(), singleLine = true)

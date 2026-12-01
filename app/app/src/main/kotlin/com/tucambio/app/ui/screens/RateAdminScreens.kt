@@ -163,10 +163,12 @@ fun AdminScreen(vm: AppViewModel) {
 
     Column(Modifier.fillMaxSize().padding(horizontal = TcScreenMargin())) {
         Spacer(Modifier.height(TcSpacing.Space03))
-        TabRow(selectedTabIndex = tab) {
-            tabs.forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) }) }
-        }
-        Spacer(Modifier.height(TcSpacing.Space03))
+        TcTabs(
+            tabs = tabs.map { TcTab(it) },
+            selectedIndex = tab,
+            onTabClick = { tab = it },
+            modifier = Modifier.padding(bottom = TcSpacing.Space03),
+        )
         when (tab) {
             0 -> CurrenciesAdmin(vm)
             1 -> PairsAdmin(vm)
