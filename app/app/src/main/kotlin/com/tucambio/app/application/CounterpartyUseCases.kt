@@ -51,4 +51,41 @@ class CounterpartyUseCases(
             if (active) "COUNTERPARTY_ACTIVATED" else "COUNTERPARTY_DEACTIVATED", actor)
         return updated
     }
+
+    /**
+     * Límite de crédito por contraparte y moneda (ADR-038): `null` elimina
+     * el límite. La exposición se mide como saldo "en contra"
+     * (confirmedOut − confirmedIn) y la alerta es una incidencia, nunca
+     * un bloqueo del movimiento.
+     */
+    suspend fun creditLimits(): List<CounterpartyCreditLimit> =
+        counterparties.creditLimits()
+
+    suspend fun setCreditLimit(
+        actor: UserProfile,
+        counterpartyId: String,
+        currencyCode: String,
+        limit: Money?,
+    ) {
+        actor.require(Capability.ADMINISTRAR)
+        val cp = counterparties.counterparty(counterpartyId) ?: error("Contraparte inexistente")
+        require(cp.active) { "La contraparte está inactiva" }
+        val code = Currency.codeOf(currencyCode)
+        if (limit == null) {
+            counterparties.deleteCreditLimit(counterpartyId, code)
+            audit.audit("Counterparty", counterpartyId, "CREDIT_LIMIT_REMOVED", actor, code)
+            return
+        }
+        require(limit.isPositive()) { "El límite debe ser positivo" }
+        require(limit.currencyCode == code) { "La moneda del límite no coincide" }
+        counterparties.upsertCreditLimit(CounterpartyCreditLimit(
+            counterpartyId = counterpartyId,
+            currencyCode = code,
+            limitAmount = limit.amount,
+            updatedBy = actor.id,
+            updatedAt = System.currentTimeMillis(),
+        ))
+        audit.audit("Counterparty", counterpartyId, "CREDIT_LIMIT_SET", actor,
+            "$code=${limit.toPlainString()}")
+    }
 }

@@ -20,3 +20,13 @@ La incidencia **no reemplaza el hecho original**.
 Registra el problema y su resolución.
 
 ---
+
+---
+
+# Tipos adicionales
+
+- **Límite de crédito excedido**: la exposición "en contra" de una
+  contraparte (pagos confirmados a su favor menos cobros recibidos) supera
+  el límite configurado por moneda. Es informativa: no bloquea el
+  movimiento ni revierte el hecho; OPERACIONES la resuelve con motivo.
+  Una sola incidencia abierta por contraparte.

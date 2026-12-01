@@ -306,6 +306,10 @@ class MovementUseCases(
             notifications.notify("Movimiento confirmado",
                 "${movement.amount.toPlainString()} ${movement.amount.currencyCode} verificado", "Movement", movementId)
             operationUseCases.onSourceMovementConfirmed(updated)
+            // ADR-038: si el movimiento tiene contraparte con límite de
+            // crédito, la exposición en contra puede generar incidencia.
+            CreditLimitGuard.checkAfterConfirm(
+                counterparties, movements, incidences, notifications, updated)
         }
         return updated
     }

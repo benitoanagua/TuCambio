@@ -313,6 +313,22 @@ val MIGRATION_17_18 = object : Migration(17, 18) {
     }
 }
 
+/**
+ * Límite de crédito por contraparte y moneda (ADR-038): tabla nueva,
+ * sin datos que migrar.
+ */
+val MIGRATION_18_19 = object : Migration(18, 19) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS counterparty_credit_limits (" +
+                "counterpartyId TEXT NOT NULL, currencyCode TEXT NOT NULL, " +
+                "limitAmount TEXT NOT NULL, updatedBy TEXT NOT NULL, " +
+                "updatedAt INTEGER NOT NULL, " +
+                "PRIMARY KEY (counterpartyId, currencyCode))"
+        )
+    }
+}
+
 @Database(
     entities = [
         CurrencyEntity::class,
@@ -336,11 +352,12 @@ val MIGRATION_17_18 = object : Migration(17, 18) {
         OrganizationEntity::class,
         OrganizationMembershipEntity::class,
         CounterpartyEntity::class,
+        CounterpartyCreditLimitEntity::class,
         OrganizationSettingsEntity::class,
         OutboxEntryEntity::class,
         RemoteIdMapEntity::class,
     ],
-    version = 18,
+    version = 19,
     exportSchema = true,
 )
 

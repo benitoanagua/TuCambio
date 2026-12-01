@@ -222,6 +222,10 @@ interface CounterpartyRepository {
     suspend fun counterparties(): List<Counterparty>
     suspend fun counterparty(id: String): Counterparty?
     suspend fun upsertCounterparty(counterparty: Counterparty)
+    suspend fun creditLimits(): List<CounterpartyCreditLimit>
+    suspend fun creditLimit(counterpartyId: String, currencyCode: String): CounterpartyCreditLimit?
+    suspend fun upsertCreditLimit(limit: CounterpartyCreditLimit)
+    suspend fun deleteCreditLimit(counterpartyId: String, currencyCode: String)
 }
 
 /**

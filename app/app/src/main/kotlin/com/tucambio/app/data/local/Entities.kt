@@ -390,6 +390,19 @@ data class CounterpartyEntity(
     val createdAt: Long,
 )
 
+/** Límite de crédito por contraparte y moneda (ADR-038). */
+@Entity(
+    tableName = "counterparty_credit_limits",
+    primaryKeys = ["counterpartyId", "currencyCode"],
+)
+data class CounterpartyCreditLimitEntity(
+    val counterpartyId: String,
+    val currencyCode: String,
+    val limitAmount: String,
+    val updatedBy: String,
+    val updatedAt: Long,
+)
+
 /** Configuración local por organización (no es caché remota). */
 @Entity(tableName = "organization_settings")
 data class OrganizationSettingsEntity(

@@ -201,6 +201,13 @@ class CounterpartyRepositoryImpl(private val dao: CounterpartyDao) : Counterpart
     override suspend fun counterparty(id: String) = dao.byId(id)?.toDomain()
     override suspend fun upsertCounterparty(counterparty: Counterparty) =
         dao.upsert(counterparty.toEntity())
+    override suspend fun creditLimits() = dao.allCreditLimits().map { it.toDomain() }
+    override suspend fun creditLimit(counterpartyId: String, currencyCode: String) =
+        dao.creditLimit(counterpartyId, currencyCode)?.toDomain()
+    override suspend fun upsertCreditLimit(limit: CounterpartyCreditLimit) =
+        dao.upsertCreditLimit(limit.toEntity())
+    override suspend fun deleteCreditLimit(counterpartyId: String, currencyCode: String) =
+        dao.deleteCreditLimit(counterpartyId, currencyCode)
 }
 
 class OutboxRepositoryImpl(

@@ -21,10 +21,12 @@ object OcrSuggestions {
         val dateIso: String?,
         val reference: String?,
         val institution: String?,
+        /** Nombre del remitente/ordenante declarado en el comprobante, si existe. */
+        val senderName: String?,
     ) {
         val isEmpty: Boolean
             get() = amount == null && dateIso == null &&
-                reference == null && institution == null
+                reference == null && institution == null && senderName == null
     }
 
     private val AMOUNT = Pattern.compile(
@@ -36,21 +38,25 @@ object OcrSuggestions {
     private val INSTITUTION_HINT = Pattern.compile(
         "(?i)\\b(banco|bank|bancor|bcp|bnb|gtb|bac|solicitud|transferencia|yape|plin|pagos|qr| billetera|wallet)\\b"
     )
+    private val SENDER_LABEL = Pattern.compile(
+        "(?im)^\\s*(?:de|ordenante|remitente|pagador|emisor|from|sender|originante)\\s*[:\\-–—]\\s*(\\S.*)$"
+    )
 
     private val SYMBOL_CURRENCY = mapOf(
         "$" to "USD", "Bs" to "BOB", "Bs." to "BOB", "€" to "EUR", "£" to "GBP",
     )
 
     fun parse(text: String): Suggestions {
-        if (text.isBlank()) return Suggestions(null, null, null, null, null)
+        if (text.isBlank()) return Suggestions(null, null, null, null, null, null)
 
         val amount = firstAmount(text)
         val currency = firstCurrency(text)
         val date = firstDate(text)
         val reference = firstReference(text)
         val institution = firstInstitution(text)
+        val sender = firstSenderName(text)
 
-        return Suggestions(amount?.first, currency, date, reference, institution)
+        return Suggestions(amount?.first, currency, date, reference, institution, sender)
     }
 
     /** Primer número con formato monetario y su moneda adyacente si existe. */
@@ -131,6 +137,16 @@ object OcrSuggestions {
             }
         }
         return best
+    }
+
+    /**
+     * Nombre del remitente declarado: primera línea con etiqueta conocida
+     * ("De:", "Ordenante:", "Remitente:", "From:"…). null si el
+     * comprobante no lo declara — la UI avisa y el campo queda opcional.
+     */
+    private fun firstSenderName(text: String): String? {
+        val m = SENDER_LABEL.matcher(text)
+        return if (m.find()) m.group(1)?.trim()?.take(80)?.takeIf { it.isNotEmpty() } else null
     }
 
     /** Institución: primera línea con pista bancaria conocida, o null. */

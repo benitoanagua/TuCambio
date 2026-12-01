@@ -425,6 +425,14 @@ private fun CounterpartiesAdmin(vm: AppViewModel) {
     var name by remember { mutableStateOf("") }
     var kind by remember { mutableStateOf(CounterpartyKind.SUCURSAL) }
     var parentId by remember { mutableStateOf<String?>(null) }
+    // ADR-038: límites de crédito por contraparte y moneda.
+    var creditLimits by remember { mutableStateOf<List<CounterpartyCreditLimit>>(emptyList()) }
+    var limitTarget by remember { mutableStateOf<Pair<Counterparty, String>?>(null) }
+    var limitAmount by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        creditLimits = vm.container.counterpartyUseCases.creditLimits()
+    }
 
     LazyColumn(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
         item {
@@ -450,6 +458,20 @@ private fun CounterpartiesAdmin(vm: AppViewModel) {
                     Text("${cp.kind.label}" +
                         (parent?.let { " · bajo ${it.name}" } ?: ""),
                         style = TcType.Label01)
+                    // ADR-038: límite de crédito por moneda (SOCIO/cualquier
+                    // contraparte con límite configurado).
+                    val limits = creditLimits.filter { it.counterpartyId == cp.id }
+                    if (limits.isNotEmpty()) {
+                        limits.forEach { l ->
+                            Text("Límite ${l.currencyCode}: ${l.limitAmount.toPlainString()}",
+                                style = TcType.Label01,
+                                color = TcColor.TextSecondary)
+                        }
+                    }
+                    TcTextButton(onClick = {
+                        limitTarget = cp to (limits.firstOrNull()?.currencyCode ?: "USD")
+                        limitAmount = limits.firstOrNull()?.limitAmount?.toPlainString() ?: ""
+                    }) { Text(stringResource(R.string.limite_de_credito)) }
                 }
             }
         }
@@ -509,6 +531,38 @@ private fun CounterpartiesAdmin(vm: AppViewModel) {
                 ) { Text(stringResource(R.string.crear)) }
             },
             dismissButton = { TcTextButton(onClick = { showCreate = false }) { Text(stringResource(R.string.cancelar)) } },
+        )
+    }
+
+    // ADR-038: editor del límite de crédito por moneda.
+    limitTarget?.let { (cp, currency) ->
+        AlertDialog(
+            onDismissRequest = { limitTarget = null },
+            containerColor = TcColor.SuperficiePrimaria,
+            title = { Text("${stringResource(R.string.limite_de_credito)} — ${cp.name}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                    Text(currency, style = TcType.Label01,
+                        color = TcColor.TextSecondary)
+                    TcTextField(limitAmount, { limitAmount = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
+                        label = stringResource(R.string.monto_limite_vacio_quita),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {
+                TcTextButton(onClick = {
+                    vm.run {
+                        val m = limitAmount.trim().replace(',', '.')
+                            .takeIf { it.isNotBlank() }
+                            ?.let { Money.of(currency, it) }
+                        counterpartyUC.setCreditLimit(me, cp.id, currency, m)
+                        creditLimits = counterpartyUC.creditLimits()
+                    }
+                    limitTarget = null
+                }) { Text(stringResource(R.string.guardar)) }
+            },
+            dismissButton = { TcTextButton(onClick = { limitTarget = null }) { Text(stringResource(R.string.cancelar)) } },
         )
     }
 }

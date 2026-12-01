@@ -106,6 +106,10 @@
     <string name="inicia_sesion_con_tu_perfil_local">Inicia sesión con tu perfil local</string>
     <string name="institucion">Institución</string>
     <string name="institucion_sugerida">Institución sugerida</string>
+    <string name="nombre_remitente_sugerido">Nombre del remitente sugerido</string>
+    <string name="comprobante_sin_remitente">El comprobante no declara remitente: completa el nombre del ordenante en el movimiento (opcional)</string>
+    <string name="limite_de_credito">Límite de crédito</string>
+    <string name="monto_limite_vacio_quita">Monto límite (vacío = quitar)</string>
     <string name="invalido">Inválido</string>
     <string name="la_cuenta_remota_no_reemplaza_el_pin_local_ni_co">La cuenta remota no reemplaza el PIN local ni concede permisos de tenant.</string>
     <string name="la_publicacion_cierra_la_ventana_abierta_previa">La publicación cierra la ventana abierta previa (historial inmutable).</string>

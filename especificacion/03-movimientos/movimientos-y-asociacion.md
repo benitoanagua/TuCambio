@@ -77,3 +77,13 @@ Por tanto:
 Esta separación queda definitivamente establecida.
 
 ---
+
+---
+
+# Nombre del remitente declarado
+
+El movimiento puede registrar el nombre del ordenante/remitente de forma
+**opcional** (`counterpartyName`), ya sea el declarado por el comprobante
+o el que el operador conoce. Cuando el comprobante (texto OCR o revisión
+manual) no declara remitente, el formulario muestra un aviso condicional;
+nunca bloquea el registro ni sustituye la verificación del hecho externo.

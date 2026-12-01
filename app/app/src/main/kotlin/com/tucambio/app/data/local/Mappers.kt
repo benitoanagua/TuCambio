@@ -432,6 +432,13 @@ fun Counterparty.toEntity() = CounterpartyEntity(
     id, organizationId, name, kind.name, parentId, active, createdBy, createdAt,
 )
 
+fun CounterpartyCreditLimitEntity.toDomain() = CounterpartyCreditLimit(
+    counterpartyId, currencyCode, java.math.BigDecimal(limitAmount), updatedBy, updatedAt,
+)
+fun CounterpartyCreditLimit.toEntity() = CounterpartyCreditLimitEntity(
+    counterpartyId, currencyCode, limitAmount.toPlainString(), updatedBy, updatedAt,
+)
+
 // ── Outbox ───────────────────────────────────────────────────────────
 
 private fun encodeDependsOnKeys(keys: List<String>): String? =

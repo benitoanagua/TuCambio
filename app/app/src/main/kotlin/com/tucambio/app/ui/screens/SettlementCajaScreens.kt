@@ -1006,6 +1006,9 @@ fun EvidencesScreen(vm: AppViewModel) {
                             var sugInst by remember(ocrText) {
                                 mutableStateOf(parsed.institution ?: "")
                             }
+                            var sugSender by remember(ocrText) {
+                                mutableStateOf(parsed.senderName ?: "")
+                            }
                             TcTextField(sugAmount, { sugAmount = it },
                                 label = stringResource(R.string.monto_sugerido) + (parsed.currencyCode?.let { " ($it)" } ?: ""),
                                 modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -1018,6 +1021,18 @@ fun EvidencesScreen(vm: AppViewModel) {
                             TcTextField(sugInst, { sugInst = it },
                                 label = stringResource(R.string.institucion_sugerida),
                                 modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            TcTextField(sugSender, { sugSender = it },
+                                label = stringResource(R.string.nombre_remitente_sugerido),
+                                modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        }
+                        // Regla del nombre del remitente declarado: si el
+                        // comprobante no lo trae (OCR o manual), se avisa de
+                        // forma condicional; el campo en el movimiento es
+                        // opcional y nunca bloquea el registro.
+                        if (ocrText.isNotBlank() && parsed.senderName == null) {
+                            Text(stringResource(R.string.comprobante_sin_remitente),
+                                style = TcType.Label01,
+                                color = TcColor.TextSecondary)
                         }
                     }
                     if (previewEvidenceId == e.id) {

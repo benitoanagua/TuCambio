@@ -40,6 +40,7 @@ enum class IncidenceType(val label: String) {
     FUERA_VENTANA_DEPOSITO("Depósito fuera de ventana configurada"),
     SIN_TASA_APLICABLE("Sin tasa aplicable"),
     VERIFICACION("Problema de verificación"),
+    LIMITE_CREDITO_EXCEDIDO("Límite de crédito excedido"),
     POST_FINALIZACION("Problema posterior a finalización"),
     OTRO("Otro"),
 }

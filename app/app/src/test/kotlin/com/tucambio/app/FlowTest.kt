@@ -431,6 +431,62 @@ class FlowTest {
     }
 
     @Test
+    fun `limite de credito excedido genera incidencia al confirmar egreso`() = runTest {
+        seedCatalog()
+        val cpUC = CounterpartyUseCases(counterparties, audit)
+        counterparties.upsertCounterparty(Counterparty(
+            id = "cp-socio", organizationId = null, name = "Socio Crédito",
+            kind = CounterpartyKind.SOCIO, parentId = null, active = true,
+            createdBy = admin.id, createdAt = System.currentTimeMillis(),
+        ))
+        cpUC.setCreditLimit(admin, "cp-socio", "USD", Money.of("USD", "100"))
+
+        // La casa paga 150 al socio: exposición en contra = 150 > límite 100.
+        val mov = movUC.registerMovement(
+            socio, "USD", Money.of("USD", "150"), MovementDirection.EGRESO,
+            effectiveAt = System.currentTimeMillis(), institution = null,
+            reference = null, accountLabel = null, notes = null,
+            counterpartyId = "cp-socio",
+        )
+        movUC.setVerification(operaciones, mov.id, MovementStatus.CONFIRMADO)
+
+        val inc = incidences.openIncidencesFor("Counterparty", "cp-socio")
+            .firstOrNull { it.type == IncidenceType.LIMITE_CREDITO_EXCEDIDO }
+        assertNotNull("debió registrarse incidencia de límite de crédito", inc)
+        assertTrue(notifications.notifications().any {
+            it.title.contains("crédito", ignoreCase = true)
+        })
+
+        // Un segundo movimiento no duplica la incidencia abierta.
+        val mov2 = movUC.registerMovement(
+            socio, "USD", Money.of("USD", "10"), MovementDirection.EGRESO,
+            effectiveAt = System.currentTimeMillis(), institution = null,
+            reference = null, accountLabel = null, notes = null,
+            counterpartyId = "cp-socio",
+        )
+        movUC.setVerification(operaciones, mov2.id, MovementStatus.CONFIRMADO)
+        assertEquals(1, incidences.openIncidencesFor("Counterparty", "cp-socio")
+            .count { it.type == IncidenceType.LIMITE_CREDITO_EXCEDIDO })
+
+        // Dentro del límite no hay incidencia.
+        val cp2 = Counterparty(
+            id = "cp-ok", organizationId = null, name = "Socio OK",
+            kind = CounterpartyKind.SOCIO, parentId = null, active = true,
+            createdBy = admin.id, createdAt = System.currentTimeMillis(),
+        )
+        counterparties.upsertCounterparty(cp2)
+        cpUC.setCreditLimit(admin, "cp-ok", "USD", Money.of("USD", "1000"))
+        val mov3 = movUC.registerMovement(
+            socio, "USD", Money.of("USD", "50"), MovementDirection.EGRESO,
+            effectiveAt = System.currentTimeMillis(), institution = null,
+            reference = null, accountLabel = null, notes = null,
+            counterpartyId = "cp-ok",
+        )
+        movUC.setVerification(operaciones, mov3.id, MovementStatus.CONFIRMADO)
+        assertTrue(incidences.openIncidencesFor("Counterparty", "cp-ok").isEmpty())
+    }
+
+    @Test
     fun roleMatrixDeniesActionsOutsideRole() = runTest {
         seedCatalog()
         try {

@@ -58,4 +58,20 @@ class OcrSuggestionsTest {
         val s = OcrSuggestions.parse("Total 0.00 hoy")
         assertNull(s.amount)
     }
+
+    @Test
+    fun `extrae nombre del remitente declarado cuando existe`() {
+        val s = OcrSuggestions.parse("""
+            Transferencia recibida
+            De: Juan Perez
+            Monto: 100.00 USD
+        """.trimIndent())
+        assertEquals("Juan Perez", s.senderName)
+    }
+
+    @Test
+    fun `sin etiqueta de remitente devuelve null`() {
+        val s = OcrSuggestions.parse("Comprobante sin ordenante visible")
+        assertNull(s.senderName)
+    }
 }

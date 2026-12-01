@@ -254,6 +254,14 @@ interface CounterpartyDao {
     suspend fun byId(id: String): CounterpartyEntity?
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: CounterpartyEntity)
+    @Query("SELECT * FROM counterparty_credit_limits")
+    suspend fun allCreditLimits(): List<CounterpartyCreditLimitEntity>
+    @Query("SELECT * FROM counterparty_credit_limits WHERE counterpartyId = :counterpartyId AND currencyCode = :currencyCode")
+    suspend fun creditLimit(counterpartyId: String, currencyCode: String): CounterpartyCreditLimitEntity?
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCreditLimit(entity: CounterpartyCreditLimitEntity)
+    @Query("DELETE FROM counterparty_credit_limits WHERE counterpartyId = :counterpartyId AND currencyCode = :currencyCode")
+    suspend fun deleteCreditLimit(counterpartyId: String, currencyCode: String)
 }
 
 @Dao
