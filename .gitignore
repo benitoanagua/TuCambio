@@ -55,3 +55,6 @@ app/app/src/androidTest/**/*.jpg
 
 # Los recursos de imagen de la app (src/main/res/) SÍ se versionan;
 # las reglas anteriores no aplican a src/main.
+
+# Directorio de trabajo de agentes
+.work/
