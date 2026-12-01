@@ -241,8 +241,6 @@ class CaminoFelizE2ETest : E2eTestBase() {
         waitFor({ runBlocking {
             container.settlementRepository.payoutsForOperation(op.id).size == 1
         } }, "payout registrado")
-        capture(composeTestRule, "ciclo-operacion", "admin", 19,
-            "Pago registrado", "Movimiento de destino creado DECLARADO")
 
         // ── 9. Verificar destino + evidencia + recepción ────────────
         val destMovement = runBlocking {
@@ -271,6 +269,11 @@ class CaminoFelizE2ETest : E2eTestBase() {
             .performClick()
         waitFor({ vm.movements.value.any { it.id == destMovement.id } },
             "detalle destino")
+        // La evidencia del pago es el movimiento de destino en DECLARADO:
+        // se muestra en su detalle antes de capturar (paso 19).
+        ensureVisible(composeTestRule, "Declarado")
+        capture(composeTestRule, "ciclo-operacion", "admin", 19,
+            "Pago registrado", "Movimiento de destino creado DECLARADO")
         button("Confirmar movimiento")
         waitFor({ runBlocking {
             container.movementRepository.movement(destMovement.id)?.status == MovementStatus.CONFIRMADO

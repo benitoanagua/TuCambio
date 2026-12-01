@@ -991,7 +991,13 @@ fun EvidencesScreen(vm: AppViewModel) {
                             vm.run {
                                 val bytes = evUC.readFile(e)
                                 val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                                    ?: error(context.getString(R.string.imagen_no_decodificable))
+                                if (bitmap == null) {
+                                    // Fallo recuperable: el campo queda
+                                    // editable y vacío, no "Procesando…".
+                                    ocrText = ""
+                                    notify(context.getString(R.string.imagen_no_decodificable))
+                                    return@run
+                                }
                                 val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
                                 try {
                                     val result = withContext(Dispatchers.IO) {
@@ -999,6 +1005,9 @@ fun EvidencesScreen(vm: AppViewModel) {
                                     }
                                     ocrText = result.text
                                     notify(context.getString(R.string.ocr_terminado))
+                                } catch (ex: Exception) {
+                                    ocrText = ""
+                                    notify(context.getString(R.string.ocr_no_disponible))
                                 } finally {
                                     recognizer.close()
                                 }

@@ -48,6 +48,21 @@ class EscenariosOperacionE2ETest : E2eTestBase() {
         rule.onNode(hasText(displayAmount) and hasClickAction()).performClick()
     }
 
+    /**
+     * La pestaña Operaciones restaura su back stack: tras crear la
+     * operación el detalle suele quedar abierto. Si en cambio se
+     * restauró la lista (botón «Nueva operación» visible), abre el
+     * detalle desde la tarjeta.
+     */
+    private fun ensureOperationDetailOpen(displayAmount: String) {
+        rule.waitForIdle()
+        if (rule.onAllNodesWithText("Nueva operación")
+                .fetchSemanticsNodes().isNotEmpty()
+        ) {
+            openPendingOperation(displayAmount)
+        }
+    }
+
     private fun submitOperationToPending() {
         uiButton(rule, "Enviar a pendiente")
     }
@@ -142,6 +157,11 @@ class EscenariosOperacionE2ETest : E2eTestBase() {
                 it.entityId == op.id && it.type == IncidenceType.CANAL_NO_DISPONIBLE
             }
         }, "incidencia CANAL_NO_DISPONIBLE")
+        // La incidencia vive en el detalle de la operación: navegar y
+        // hacer scroll hasta ella antes de capturar.
+        uiNav(rule, "Operaciones")
+        ensureOperationDetailOpen("100 USD")
+        ensureVisible(rule, "Canal no disponible", substring = true)
         capture(rule, "canal-inhabilitado", "admin", 1,
             "Depósito con canal suspendido", "Incidencia CANAL_NO_DISPONIBLE, operación no avanza")
     }
@@ -186,6 +206,9 @@ class EscenariosOperacionE2ETest : E2eTestBase() {
                 it.entityId == op.id && it.type == IncidenceType.SIN_TASA_APLICABLE
             }
         }, "incidencia SIN_TASA_APLICABLE")
+        uiNav(rule, "Operaciones")
+        ensureOperationDetailOpen("100 USD")
+        ensureVisible(rule, "Sin tasa aplicable", substring = true)
         capture(rule, "transferencia-tardia", "admin", 1,
             "Depósito sin tasa aplicable", "Incidencia SIN_TASA_APLICABLE, sin tasa inventada")
     }
@@ -251,8 +274,13 @@ class EscenariosOperacionE2ETest : E2eTestBase() {
             )
         }
         assertEquals(idem.id, idem2.id)
+        // La evidencia del reintento es el estado de la operación:
+        // sigue EN_VERIFICACION, sin duplicados.
+        uiNav(rule, "Operaciones")
+        ensureOperationDetailOpen("100 USD")
+        ensureVisible(rule, "En verificación", substring = true)
         capture(rule, "confirmaciones-repetidas", "admin", 1,
-            "Reintentos idempotentes", "Sin duplicados tras reintentos")
+            "Reintentos idempotentes", "Operación sigue EN_VERIFICACION, sin duplicados")
     }
 
     @Test
@@ -282,16 +310,31 @@ class EscenariosOperacionE2ETest : E2eTestBase() {
             "Evidencia presentada", "Comprobante recibido, pendiente de revisión")
 
         uiButton(rule, "Reconocer texto (OCR)")
-        // En Robolectric el OCR no produce texto real: el campo queda
-        // editable con el placeholder y la regla condicional evalúa el
-        // texto presente (sin remitente → aviso).
+        // En Robolectric el OCR real no produce texto: el fixture es una
+        // imagen inválida (cabecera PNG de 9 bytes) y no hay Play
+        // Services. La UI deja el campo editable y vacío tras el fallo
+        // recuperable; se escribe el texto "reconocido" para ejercer la
+        // regla condicional del remitente.
         uiAwait(rule, {
             rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty()
         }, "campo OCR editable")
+        // Esperar a que el fallo de decodificación se procese: si se
+        // escribe antes, el handler lo sobrescribe con "" al fallar.
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithText("No se pudo decodificar la imagen")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        ensureVisible(rule, "Texto OCR", substring = true)
+        rule.onAllNodes(hasSetTextAction())[0]
+            .performTextInput("TRANSFERENCIA 150 BOB ENTIDAD DEMO")
+        // El snackbar de error no debe salir en la captura.
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithText("No se pudo decodificar la imagen")
+                .fetchSemanticsNodes().isEmpty()
+        }
+        ensureVisible(rule, "no declara remitente", substring = true)
         capture(rule, "comprobante-sin-remitente", "admin", 2,
             "OCR sin remitente", "Aviso condicional de remitente ausente")
-
-        ensureVisible(rule, "no declara remitente", substring = true)
         rule.onNode(hasText("no declara remitente", substring = true))
             .assertExists()
     }

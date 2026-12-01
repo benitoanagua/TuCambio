@@ -155,9 +155,11 @@ class AlternatePathsE2ETest : E2eTestBase() {
         waitFor({ vm.evidences.value.any { it.id == evidence.id } },
             "evidencia cargada en detalle")
         composeTestRule.waitForIdle()
+        // El estado OBSERVADA puede quedar bajo el fold: hacer scroll
+        // hasta él ANTES de capturar para que la evidencia lo muestre.
+        ensureVisible(composeTestRule, "Observada")
         capture(composeTestRule, "evidencia-observada", "admin", 1,
             "Detalle con evidencia observada", "ReviewStatus OBSERVADA con motivo")
-        ensureVisible(composeTestRule, "Observada")
         assertTrue(composeTestRule.onAllNodesWithText("Observada")
             .fetchSemanticsNodes().isNotEmpty())
     }

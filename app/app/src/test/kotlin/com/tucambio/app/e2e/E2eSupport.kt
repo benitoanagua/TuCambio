@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.lifecycle.viewModelScope
@@ -329,12 +330,26 @@ class FlowRecorder(
             b.width * b.height
         }
         val files = mutableListOf<String>()
+        // Volcado semántico junto a cada captura: el árbol de semántica
+        // (no fusionado) permite verificar con `rg` qué texto/estado
+        // muestra realmente la pantalla, sin depender de visión ni OCR.
+        val unmerged = rule.onAllNodes(isRoot(), useUnmergedTree = true)
+        val unmergedCount = unmerged.fetchSemanticsNodes().size
+        val unmergedOrder = (0 until unmergedCount).sortedByDescending { i ->
+            val b = unmerged[i].fetchSemanticsNode().boundsInRoot
+            b.width * b.height
+        }
         order.forEachIndexed { rank, idx ->
-            val name = if (rank == 0) "%02d-%s%s.png".format(step, slug, if (dark) "-dark" else "")
-                else "%02d-%s%s-r%d.png".format(step, slug, if (dark) "-dark" else "", rank + 1)
-            val png = File(dir, name)
+            val base = if (rank == 0) "%02d-%s%s".format(step, slug, if (dark) "-dark" else "")
+                else "%02d-%s%s-r%d".format(step, slug, if (dark) "-dark" else "", rank + 1)
+            val png = File(dir, "$base.png")
             interactions[idx].captureRoboImage(png)
-            files += name
+            files += "$base.png"
+            // El orden de las raíces no fusionadas puede diferir del de
+            // las fusionadas; se vuelca la raíz de mayor área primero.
+            unmergedOrder.getOrNull(rank)?.let { uidx ->
+                File(dir, "$base.txt").writeText(unmerged[uidx].printToString())
+            }
         }
 
         File(dir, "%02d-%s%s.json".format(step, slug, if (dark) "-dark" else "")).writeText(

@@ -307,7 +307,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (St
                             color = TcColor.TextPrimary,
                             maxLines = 2,
                         )
-                        Text("op-${op.id.take(8)}", style = TcType.Label01, color = TcColor.TextSecondary)
+                        Text("op-${op.id.removePrefix("op-").take(8)}", style = TcType.Label01, color = TcColor.TextSecondary)
                     }
                     TcStatusChip(label = op.status.label, color = tcStatusTone(op.status.name))
                 }

@@ -488,4 +488,5 @@
     <string name="sincronizacion_programada">Sincronización programada</string>
     <string name="comando_restaurado">Comando restaurado</string>
     <string name="reescaneo_datos_locales_programado">Re-escaneo de datos locales programado</string>
+    <string name="ocr_no_disponible">OCR no disponible: revisa el texto manualmente</string>
 </resources>
