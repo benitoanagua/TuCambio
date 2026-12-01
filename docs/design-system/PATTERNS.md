@@ -88,6 +88,8 @@ El cambio de tasa puede tener una señal visual breve. El valor nuevo debe perma
 
 La navegación es condicional a las **capacidades** del perfil (`Capability`), no al nombre del rol. Una sección no disponible no debe aparecer deshabilitada como si fuera una capacidad del usuario.
 
+La barra inferior (`TcBottomNav`) tiene **máximo 5 destinos** (ADR-045): Inicio, Operaciones, Movimientos, Caja y Más. Los destinos de gestión que no quepan (Tasas, Liquidaciones, Administración, Sincronización) viven en **Más → Gestión**. La barra se filtra por perfil sin rellenar huecos, usa etiquetas de una sola línea, icono de 20 dp, indicador de selección de 3 dp y punto de insignia en Más cuando hay pendientes en sus entradas.
+
 ## 13. Estado de sincronización (offline-first)
 
 Un cambio local se guarda primero y se envía después. La UI comunica `Pendiente → Enviado`, y solo `Fallido` o `Bloqueado` piden atención. Detalle de componentes y reglas en `UX.md` §11. Ningún patrón de este documento puede depender de conectividad para completarse.

@@ -335,10 +335,18 @@ private fun HomeOperaciones(
         }
         if (me.can(Capability.LIQUIDAR)) {
             item {
-                TcSecondaryButton(onClick = { onNavigate("caja") }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(TcIcons.Wallet, contentDescription = null, modifier = Modifier.size(TcIcons.Md))
-                    Spacer(Modifier.width(TcSpacing.Space03))
-                    Text(stringResource(R.string.caja))
+                Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                    TcSecondaryButton(onClick = { onNavigate("caja") }, modifier = Modifier.weight(1f)) {
+                        Icon(TcIcons.Wallet, contentDescription = null, modifier = Modifier.size(TcIcons.Md))
+                        Spacer(Modifier.width(TcSpacing.Space03))
+                        Text(stringResource(R.string.caja))
+                    }
+                    // ADR-045: Liquidaciones salió de la barra; acceso rápido.
+                    TcSecondaryButton(onClick = { onNavigate("liquidations") }, modifier = Modifier.weight(1f)) {
+                        Icon(TcIcons.Money, contentDescription = null, modifier = Modifier.size(TcIcons.Md))
+                        Spacer(Modifier.width(TcSpacing.Space03))
+                        Text(stringResource(R.string.liquidaciones))
+                    }
                 }
             }
         }
@@ -443,6 +451,21 @@ private fun HomeAdmin(
         }
         item { PendingOpsSection(stringResource(R.string.pendientes_de_verificacion), pendingOps, onOpenOperation) }
         item { BalancesCard(balances) }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                // ADR-045: accesos rápidos a Gestión (salieron de la barra).
+                TcSecondaryButton(onClick = { onNavigate("rates") }, modifier = Modifier.weight(1f)) {
+                    Icon(TcIcons.Currency, contentDescription = null, modifier = Modifier.size(TcIcons.Md))
+                    Spacer(Modifier.width(TcSpacing.Space03))
+                    Text(stringResource(R.string.tasas))
+                }
+                TcSecondaryButton(onClick = { onNavigate("liquidations") }, modifier = Modifier.weight(1f)) {
+                    Icon(TcIcons.Money, contentDescription = null, modifier = Modifier.size(TcIcons.Md))
+                    Spacer(Modifier.width(TcSpacing.Space03))
+                    Text(stringResource(R.string.liquidaciones))
+                }
+            }
+        }
         item {
             TcPrimaryButton(onClick = { onNavigate("admin") }, modifier = Modifier.fillMaxWidth()) {
                 Icon(TcIcons.UserAdmin, contentDescription = null, modifier = Modifier.size(TcIcons.Md))

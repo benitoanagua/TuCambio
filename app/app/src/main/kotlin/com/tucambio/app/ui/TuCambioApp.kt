@@ -34,8 +34,6 @@ private val navIcons = mapOf(
     "home" to TcIcons.Home,
     "operations" to TcIcons.ArrowsHorizontal,
     "movements" to TcIcons.Finance,
-    "rates" to TcIcons.Currency,
-    "liquidations" to TcIcons.Money,
     "caja" to TcIcons.Wallet,
     "more" to TcIcons.Menu,
 )
@@ -103,6 +101,14 @@ fun TuCambioApp(container: com.tucambio.app.di.AppContainer,
         // campana con contador de no leídas (paridad RoleAwareTopBar).
         val notifications by vm.notificationsFlow.collectAsStateWithLifecycle()
         val unreadNotifications = notifications.count { !it.read }
+        // ADR-045: insignia de «Más» cuando sus entradas tienen pendientes
+        // (notificaciones sin leer o incidencias abiertas/en revisión).
+        val incidences by vm.incidences.collectAsStateWithLifecycle()
+        val pendingIncidences = incidences.count {
+            it.status == com.tucambio.app.domain.model.IncidenceStatus.ABIERTA ||
+                it.status == com.tucambio.app.domain.model.IncidenceStatus.EN_REVISION
+        }
+        val moreBadge = unreadNotifications > 0 || pendingIncidences > 0
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
@@ -135,6 +141,7 @@ fun TuCambioApp(container: com.tucambio.app.di.AppContainer,
                             label = stringResource(it.label),
                             route = it.route,
                             icon = it.icon,
+                            badge = it.route == NavGraph.MORE && moreBadge,
                         )
                     },
                     selectedRoute = selectedRoute,
@@ -164,7 +171,8 @@ fun TuCambioApp(container: com.tucambio.app.di.AppContainer,
                     deepLinks = listOf(navDeepLink { uriPattern = "tucambio://operation/{id}" }),
                 ) { entry ->
                     GuardedDestination("operation/{id}", me, navController) {
-                        OperationDetailScreen(vm, entry.arguments?.getString("id") ?: "")
+                        OperationDetailScreen(vm, entry.arguments?.getString("id") ?: "",
+                            onNavigate = { navController.navigate(it) { launchSingleTop = true } })
                     }
                 }
                 composable("movements") { GuardedDestination("movements", me, navController) { MovementsScreen(vm, onOpen = { navController.navigate("movement/$it") }, onCreate = { navController.navigate("movement/new") }) } }

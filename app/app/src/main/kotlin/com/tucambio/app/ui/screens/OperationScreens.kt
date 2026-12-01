@@ -208,7 +208,7 @@ fun OperationCreateScreen(vm: AppViewModel, onDone: () -> Unit) {
 // ── Detalle de operación ─────────────────────────────────────────────
 
 @Composable
-fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
+fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (String) -> Unit = {}) {
     val operations by vm.operations.collectAsStateWithLifecycle()
     val movements by vm.movements.collectAsStateWithLifecycle()
     val evidences by vm.evidences.collectAsStateWithLifecycle()
@@ -548,6 +548,29 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
                                         noteBody = ""
                                     }
                                 }) { Text(stringResource(R.string.agregar)) }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ADR-045: Tasas/Liquidaciones salieron de la barra; acceso
+            // rápido directo desde la operación cuando el perfil puede verlos.
+            if (NavGraph.isAccessible("rates", me) || NavGraph.isAccessible("liquidations", me)) {
+                item {
+                    TcSection(title = stringResource(R.string.gestion)) {
+                        TcCard {
+                            Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                                if (NavGraph.isAccessible("rates", me)) {
+                                    TcSecondaryButton(onClick = { onNavigate("rates") }, modifier = Modifier.weight(1f)) {
+                                        Text(stringResource(R.string.tasas))
+                                    }
+                                }
+                                if (NavGraph.isAccessible("liquidations", me)) {
+                                    TcSecondaryButton(onClick = { onNavigate("liquidations") }, modifier = Modifier.weight(1f)) {
+                                        Text(stringResource(R.string.liquidaciones))
+                                    }
+                                }
                             }
                         }
                     }

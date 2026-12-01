@@ -11,25 +11,28 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import com.tucambio.app.ui.theme.*
 
 /**
- * Navegación inferior Carbon (ADR-034): equivalente móvil de la side nav
- * de Carbon. Barra con borde superior, items de icono 20 dp + etiqueta
- * helper-text; el activo se marca con color `interactive` y una barra
- * indicadora inferior de 3 dp. Sin píldora de selección ni ripple.
+ * Navegación inferior Carbon (ADR-034, enmendado por ADR-045): equivalente
+ * móvil de la side nav de Carbon con máximo 5 destinos. Barra con borde
+ * superior, items de icono 20 dp + etiqueta helper-text de una sola línea;
+ * el activo se marca con color `interactive` y una barra indicadora
+ * inferior de 3 dp. Soporta insignia (punto) para pendientes. Sin píldora
+ * de selección ni ripple.
  */
 @Composable
 fun TcBottomNav(
@@ -51,7 +54,8 @@ fun TcBottomNav(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = TcSpacing.ControlLarge)
+                        .widthIn(min = TcComponentTokens.BottomNav.MinItemWidth)
+                        .heightIn(min = TcSpacing.TouchTarget)
                         .clickable(
                             onClick = { onSelect(item.route) },
                             role = Role.Tab,
@@ -60,22 +64,36 @@ fun TcBottomNav(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Icon(
-                        item.icon,
-                        contentDescription = null,
-                        tint = accent,
-                        modifier = Modifier.size(TcIcons.Md),
-                    )
+                    Box {
+                        Icon(
+                            item.icon,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(TcIcons.Md),
+                        )
+                        if (item.badge) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .offset(x = TcSpacing.Space01, y = -TcSpacing.Space01)
+                                    .size(TcComponentTokens.BottomNav.BadgeSize)
+                                    .background(TcColor.PrimaryAction),
+                            )
+                        }
+                    }
                     Text(
                         item.label,
                         style = TcTypography.LabelSmall,
                         color = accent,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         }
         // Indicador de selección: barra inferior alineada al item activo.
-        Row(modifier = Modifier.fillMaxWidth().height(TcBorders.BorderFocus)) {
+        Row(modifier = Modifier.fillMaxWidth().height(TcComponentTokens.BottomNav.IndicatorHeight)) {
             items.forEach { item ->
                 Box(
                     modifier = Modifier
@@ -95,4 +113,6 @@ data class TcBottomNavItem(
     val label: String,
     val route: String,
     val icon: ImageVector,
+    /** Punto indicador de pendientes (p. ej. notificaciones sin leer). */
+    val badge: Boolean = false,
 )

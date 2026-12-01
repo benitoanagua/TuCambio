@@ -17,10 +17,19 @@ object NavGraph {
     const val HOME = "home"
     const val MORE = "more"
 
-    /** Destino de la barra inferior, en orden visual. */
+    /**
+     * Destino de la barra inferior, en orden visual (ADR-045: máximo 5).
+     * Tasas y Liquidaciones viven en *Más*, sección Gestión.
+     */
     val bottomBarRoutes = listOf(
-        HOME, "operations", "movements", "rates", "liquidations", "caja", MORE,
+        HOME, "operations", "movements", "caja", MORE,
     )
+
+    /**
+     * Entradas de gestión dentro de *Más* (ADR-045): destinos que antes
+     * ocupaban la barra y ahora cuelgan de la sección «Gestión».
+     */
+    val gestionRoutes = listOf("rates", "liquidations", "admin", "sync")
 
     /** Labels centralizados de destinos (barra inferior y *Más*). */
     val labels = mapOf<String, Int>(
@@ -46,8 +55,8 @@ object NavGraph {
      */
     val moreRoutes = listOf(
         "notifications", "incidences", "reports", "evidences",
-        "sync", "myDestinations", "admin",
-    )
+        "myDestinations",
+    ) + gestionRoutes
 
     /**
      * Patrón de ruta (tal como lo registra Navigation) → capacidad mínima
@@ -80,6 +89,10 @@ object NavGraph {
     /** Entradas de *Más* visibles para el perfil, en orden. */
     fun visibleMoreRoutes(profile: UserProfile): List<String> =
         moreRoutes.filter { isAccessible(it, profile) }
+
+    /** Entradas de la sección Gestión de *Más* visibles para el perfil. */
+    fun visibleGestionRoutes(profile: UserProfile): List<String> =
+        gestionRoutes.filter { isAccessible(it, profile) }
 
     /**
      * Guardia de rutas (UX.md §4 «Defensa de navegación»): si el perfil no

@@ -158,7 +158,7 @@
     <string name="observaciones">Observaciones</string>
     <string name="observar">Observar</string>
     <string name="operacion">Operación</string>
-    <string name="operaciones_movimientos_tasas_liquidaciones_y_ca">Operaciones, movimientos, tasas, liquidaciones y caja están en la barra inferior.</string>
+    <string name="operaciones_movimientos_tasas_liquidaciones_y_ca">Operaciones, movimientos y caja están en la barra inferior; tasas y liquidaciones en Más → Gestión.</string>
     <string name="ordenante_opcional">Ordenante (opcional)</string>
     <string name="organizacion_activa">Organización activa</string>
     <string name="origen">Origen</string>
@@ -271,6 +271,7 @@
     <string name="operaciones">Operaciones</string>
     <string name="movimientos">Movimientos</string>
     <string name="mas">Más</string>
+    <string name="gestion">Gestión</string>
     <string name="sincronizacion">Sincronización</string>
     <string name="nueva_operacion">Nueva operación</string>
     <string name="estimacion">Estimación</string>

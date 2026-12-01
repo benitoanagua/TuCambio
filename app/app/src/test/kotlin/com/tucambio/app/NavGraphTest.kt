@@ -7,9 +7,10 @@ import org.junit.Assert.*
 import org.junit.Test
 
 /**
- * (UX.md §4) La barra inferior y *Más* se filtran por capacidad, y
- * el guard de rutas redirige a Home cuando el perfil no tiene acceso —
- * incl. deep links y restauración de back-stack (mismo código de ruta).
+ * (UX.md §4, ADR-045) La barra inferior tiene máximo 5 destinos
+ * (Inicio, Operaciones, Movimientos, Caja, Más); Tasas y Liquidaciones
+ * viven en *Más* → Gestión. El guard de rutas redirige a Home cuando el
+ * perfil no tiene acceso — incl. deep links y restauración de back-stack.
  */
 class NavGraphTest {
 
@@ -18,50 +19,82 @@ class NavGraphTest {
     )
 
     @Test
-    fun `socio no ve tasas liquidaciones caja ni entradas de gestion en mas`() {
+    fun `barra inferior tiene maximo 5 destinos y rates liquidations estan en mas`() {
+        assertTrue("bottomBarRoutes no puede superar 5", NavGraph.bottomBarRoutes.size <= 5)
+        assertEquals(
+            listOf(NavGraph.HOME, "operations", "movements", "caja", NavGraph.MORE),
+            NavGraph.bottomBarRoutes,
+        )
+        assertFalse("rates" in NavGraph.bottomBarRoutes)
+        assertFalse("liquidations" in NavGraph.bottomBarRoutes)
+        assertTrue("rates" in NavGraph.gestionRoutes)
+        assertTrue("liquidations" in NavGraph.gestionRoutes)
+        assertTrue("rates" in NavGraph.moreRoutes && "liquidations" in NavGraph.moreRoutes)
+    }
+
+    @Test
+    fun `socio ve 4 destinos sin caja y gestion vacia en mas`() {
         val socio = profile(Role.SOCIO)
         val bottom = NavGraph.visibleBottomBar(socio)
-        assertFalse("rates" in bottom)
-        assertFalse("liquidations" in bottom)
-        assertFalse("caja" in bottom)
-        assertTrue("home" in bottom && "operations" in bottom && "movements" in bottom && "more" in bottom)
+        assertEquals(
+            listOf(NavGraph.HOME, "operations", "movements", NavGraph.MORE),
+            bottom,
+        )
 
         val more = NavGraph.visibleMoreRoutes(socio)
-        assertFalse("admin" in more)
-        assertFalse("sync" in more)
         assertTrue("notifications" in more && "incidences" in more && "reports" in more && "evidences" in more)
+        assertTrue("myDestinations" in more)
+        assertTrue(NavGraph.visibleGestionRoutes(socio).isEmpty())
     }
 
     @Test
-    fun `tasas ve rates pero no liquidaciones caja ni admin`() {
+    fun `tasas ve rates en gestion pero no liquidaciones caja ni admin`() {
         val tasas = profile(Role.TASAS)
         val bottom = NavGraph.visibleBottomBar(tasas)
-        assertTrue("rates" in bottom)
-        assertFalse("liquidations" in bottom)
-        assertFalse("caja" in bottom)
+        assertEquals(
+            listOf(NavGraph.HOME, "operations", "movements", NavGraph.MORE),
+            bottom,
+        )
 
-        val more = NavGraph.visibleMoreRoutes(tasas)
-        assertFalse("admin" in more)
-        assertFalse("sync" in more)
+        val gestion = NavGraph.visibleGestionRoutes(tasas)
+        assertEquals(listOf("rates"), gestion)
+        assertTrue("admin" !in NavGraph.visibleMoreRoutes(tasas))
+        assertTrue("sync" !in NavGraph.visibleMoreRoutes(tasas))
     }
 
     @Test
-    fun `operaciones ve liquidaciones caja y sync pero no rates ni admin`() {
+    fun `operaciones ve caja liquidaciones y sync pero no rates ni admin`() {
         val ops = profile(Role.OPERACIONES)
         val bottom = NavGraph.visibleBottomBar(ops)
-        assertFalse("rates" in bottom)
-        assertTrue("liquidations" in bottom && "caja" in bottom)
+        assertEquals(NavGraph.bottomBarRoutes, bottom)
+        assertTrue("caja" in bottom)
 
-        val more = NavGraph.visibleMoreRoutes(ops)
-        assertTrue("sync" in more)
-        assertFalse("admin" in more)
+        val gestion = NavGraph.visibleGestionRoutes(ops)
+        assertTrue("liquidations" in gestion && "sync" in gestion)
+        assertFalse("rates" in gestion)
+        assertFalse("admin" in gestion)
     }
 
     @Test
-    fun `admin ve todos los destinos`() {
+    fun `admin ve todos los destinos y gestion completa`() {
         val admin = profile(Role.ADMIN)
         assertEquals(NavGraph.bottomBarRoutes, NavGraph.visibleBottomBar(admin))
         assertEquals(NavGraph.moreRoutes, NavGraph.visibleMoreRoutes(admin))
+        assertEquals(NavGraph.gestionRoutes, NavGraph.visibleGestionRoutes(admin))
+    }
+
+    @Test
+    fun `toda ruta visible para un perfil esta en la barra o en mas`() {
+        // Ninguna ruta de menú queda inalcanzable: cada ruta del grafo de
+        // navegación accesible aparece en la barra inferior o en Más.
+        Role.entries.forEach { role ->
+            val p = profile(role)
+            val reachable = (NavGraph.visibleBottomBar(p) + NavGraph.visibleMoreRoutes(p)).toSet()
+            val menuRoutes = (NavGraph.bottomBarRoutes + NavGraph.moreRoutes).toSet()
+            menuRoutes.filter { NavGraph.isAccessible(it, p) }.forEach { route ->
+                assertTrue("rol $role no alcanza $route", route in reachable)
+            }
+        }
     }
 
     @Test
@@ -79,6 +112,7 @@ class NavGraphTest {
         val ops = profile(Role.OPERACIONES)
         assertNull(NavGraph.guardRedirect("liquidations", ops))
         assertNull(NavGraph.guardRedirect("sync", ops))
+        assertNull(NavGraph.guardRedirect("caja", ops))
         assertEquals(NavGraph.HOME, NavGraph.guardRedirect("admin", ops))
         assertEquals(NavGraph.HOME, NavGraph.guardRedirect("rates", ops))
     }

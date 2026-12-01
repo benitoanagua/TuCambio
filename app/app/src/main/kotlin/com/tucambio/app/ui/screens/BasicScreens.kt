@@ -118,7 +118,10 @@ fun MoreScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
     var linkedRemoteId by remember { mutableStateOf<String?>(null) }
     val themeMode by vm.themeMode.collectAsStateWithLifecycle()
     LaunchedEffect(me.id) { linkedRemoteId = vm.remoteIdentityForCurrentProfile() }
-    val items = NavGraph.visibleMoreRoutes(me)
+    val allItems = NavGraph.visibleMoreRoutes(me)
+    // ADR-045: las entradas de gestión cuelgan de su propia sección.
+    val gestionItems = NavGraph.visibleGestionRoutes(me)
+    val otherItems = allItems - gestionItems.toSet()
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()),
         contentPadding = PaddingValues(vertical = TcSpacing.Space06),
@@ -171,7 +174,20 @@ fun MoreScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
                 }
             }
         }
-        items(items) { route ->
+        if (gestionItems.isNotEmpty()) {
+            item {
+                TcSection(title = stringResource(R.string.gestion)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                        gestionItems.forEach { route ->
+                            TcCard(onClick = { onNavigate(route) }, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(NavGraph.labels.getValue(route)), style = TcType.Heading02, color = TcColor.TextPrimary)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        items(otherItems) { route ->
             TcCard(onClick = { onNavigate(route) }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(NavGraph.labels.getValue(route)), style = TcType.Heading02, color = TcColor.TextPrimary)
             }

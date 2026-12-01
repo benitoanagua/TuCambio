@@ -58,7 +58,7 @@ Los detalles preservan el contexto de origen: filtros, selección y estado de la
 
 ### Estructura actual y objetivo
 
-- **Barra inferior** con destinos de uso diario y un destino **Más** para el resto (patrón ya presente en `TuCambioApp`).
+- **Barra inferior** con **máximo 5 destinos** (ADR-045): Inicio, Operaciones, Movimientos, Caja y Más. Tasas y Liquidaciones viven en **Más → Gestión**, junto a Administración y Sincronización, con accesos rápidos desde Inicio y desde la pantalla de la operación. La barra solo muestra los destinos que el perfil puede ver; si hay menos de 5 no se rellena. Etiquetas de una sola línea, icono de 20 dp, indicador de selección de 3 dp y área táctil ≥ 48 dp. **Más** muestra un punto indicador cuando sus entradas tienen pendientes (notificaciones sin leer o incidencias abiertas).
 - **Home** es un panel operativo (HUD): 2–3 acciones frecuentes del perfil, no un catálogo. Las nuevas capacidades entran en **Más** salvo que justifiquen uso diario.
 - Una entrada de **Más** o de la barra se muestra solo si el perfil tiene la capacidad requerida.
 

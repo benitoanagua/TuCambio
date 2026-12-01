@@ -40,6 +40,14 @@ object TcComponentTokens {
         val Hairline = TcBorders.BorderHairline
     }
 
+    /** Barra inferior de navegación (ADR-045: máx. 5 destinos). */
+    object BottomNav {
+        /** Ancho mínimo por destino: 5 destinos legibles en 320 dp. */
+        val MinItemWidth = 56.dp
+        val IndicatorHeight = 3.dp
+        val BadgeSize = TcSpacing.Space03
+    }
+
     object Modal {
         val MaxWidth = TcGrid.ModalMaxWidth
         val HorizontalMargin = TcSpacing.Screen.Compact
