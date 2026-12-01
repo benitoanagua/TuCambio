@@ -5,7 +5,7 @@
 > **Versión:** 1.0
 > **Estado:** Canónico
 > **Estándar objetivo:** WCAG 2.1 AA
-> **Design Influence:** IBM Carbon Design System — TuCambio adopta el principio de Carbon de "Accessibility by default" como requisito de calidad, no como mejora opcional. Las reglas de contraste, áreas de toque, foco visible y navegación por TalkBack siguen las mejores prácticas de Carbon adaptadas a Android.
+> **Implementación:** IBM Carbon Design System — TuCambio implementa el principio de Carbon de "Accessibility by default" como requisito de calidad, no como mejora opcional (ADR-034). Las reglas de contraste, áreas de toque, foco visible y navegación por TalkBack siguen las mejores prácticas de Carbon adaptadas a Android.
 
 ---
 

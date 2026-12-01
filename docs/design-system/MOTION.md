@@ -5,7 +5,7 @@
 > **Versión:** 1.0  
 > **Estado:** Canónico  
 > **Fuente:** `TcMotion`  
-> **Referencia:** enfoque productivo de IBM Carbon, adaptado a Compose.
+> **Referencia:** movimiento productivo/expresivo de IBM Carbon, implementado en Compose (ADR-034, `TcMotion`).
 
 ## 1. Principios
 

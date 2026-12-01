@@ -3,6 +3,8 @@ package com.tucambio.app.ui.components
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.Role
 import com.tucambio.app.ui.theme.*
 import androidx.compose.ui.res.stringResource
 import com.tucambio.app.R
@@ -189,3 +192,40 @@ fun TcTextButton(
     }
 }
 
+
+/**
+ * Acción flotante Carbon (ADR-034): equivalente del FAB de Material pero
+ * cuadrado, sin elevación y con el color `interactive` — Carbon no define
+ * un FAB; se resuelve como un botón primario flotante.
+ */
+@Composable
+fun TcFloatingActionButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier = modifier
+            .size(TcSpacing.Space9)
+            .background(TcColor.PrimaryAction)
+            .let { m ->
+                if (enabled) {
+                    m.then(
+                        Modifier.clickable(
+                            onClick = onClick,
+                            role = Role.Button,
+                        )
+                    )
+                } else m
+            },
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides TcColor.TextOnColor,
+        ) {
+            ProvideTextStyle(TcTypography.LabelLarge) { content() }
+        }
+    }
+}

@@ -1,5 +1,7 @@
 package com.tucambio.app.ui.theme
 
+import androidx.compose.ui.unit.dp
+
 /**
  * Component-level tokens derived from the foundation and semantic layers.
  *
@@ -46,5 +48,13 @@ object TcComponentTokens {
 
     object TileGrid {
         val Gap = TcSpacing.MD
+    }
+
+    /** Geometría del editor de recorte de evidencias (canvas). */
+    object CropEditor {
+        val HandleSize = 22.dp
+        val HandleVisualSize = 8.dp
+        val SelectionStrokeWidth = 3.dp
+        val SelectionBorderWidth = 1.dp
     }
 }

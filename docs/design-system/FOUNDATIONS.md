@@ -2,7 +2,7 @@
 
 La implementación separa **foundation tokens → semantic tokens → component tokens → componentes/patrones**. `TcComponentTokens` deriva la anatomía de los componentes sin crear un namespace paralelo.
 
-TuCambio uses the `Tc*` design-system API and adopts the decision model of IBM Carbon without exposing vendor names in product APIs.
+TuCambio uses the `Tc*` design-system API and implements IBM Carbon natively in Compose without exposing vendor names in product APIs (ADR-034).
 
 ## Typography
 

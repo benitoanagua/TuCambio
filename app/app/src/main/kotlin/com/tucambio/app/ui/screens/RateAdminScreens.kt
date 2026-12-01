@@ -105,7 +105,7 @@ private fun PublishRateDialog(vm: AppViewModel, pair: CurrencyPair, onDismiss: (
     var validFrom by remember { mutableStateOf(System.currentTimeMillis()) }
     val fmt = remember { SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()) }
 
-    AlertDialog(
+    TcAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = TcColor.SuperficiePrimaria,
         title = { Text("Publicar tasa — ${pair.baseCurrencyCode}/${pair.quoteCurrencyCode}") },
@@ -223,7 +223,7 @@ private fun UsersAdmin(vm: AppViewModel) {
     }
 
     if (showCreate) {
-        AlertDialog(
+        TcAlertDialog(
             onDismissRequest = { showCreate = false },
             containerColor = TcColor.SuperficiePrimaria,
             title = { Text(stringResource(R.string.nuevo_usuario)) },
@@ -252,7 +252,7 @@ private fun UsersAdmin(vm: AppViewModel) {
     }
 
     pinTarget?.let { p ->
-        AlertDialog(
+        TcAlertDialog(
             onDismissRequest = { pinTarget = null },
             containerColor = TcColor.SuperficiePrimaria,
             title = { Text("Cambiar PIN de ${p.displayName}") },
@@ -399,7 +399,7 @@ private fun OrganizationAdmin(vm: AppViewModel) {
     }
 
     if (showUnlink) {
-        AlertDialog(
+        TcAlertDialog(
             onDismissRequest = { showUnlink = false },
             containerColor = TcColor.SuperficiePrimaria,
             title = { Text(stringResource(R.string.desvincular_identidad_remota)) },
@@ -485,7 +485,7 @@ private fun CounterpartiesAdmin(vm: AppViewModel) {
     }
 
     if (showCreate) {
-        AlertDialog(
+        TcAlertDialog(
             onDismissRequest = { showCreate = false },
             containerColor = TcColor.SuperficiePrimaria,
             title = { Text(stringResource(R.string.nueva_contraparte)) },
@@ -536,7 +536,7 @@ private fun CounterpartiesAdmin(vm: AppViewModel) {
 
     // ADR-038: editor del límite de crédito por moneda.
     limitTarget?.let { (cp, currency) ->
-        AlertDialog(
+        TcAlertDialog(
             onDismissRequest = { limitTarget = null },
             containerColor = TcColor.SuperficiePrimaria,
             title = { Text("${stringResource(R.string.limite_de_credito)} — ${cp.name}") },
@@ -602,7 +602,7 @@ private fun CurrenciesAdmin(vm: AppViewModel) {
 
 
     if (showCreate) {
-        AlertDialog(
+        TcAlertDialog(
             onDismissRequest = { showCreate = false },
             containerColor = TcColor.SuperficiePrimaria,
             title = { Text(stringResource(R.string.nueva_moneda)) },
@@ -676,7 +676,7 @@ private fun PairsAdmin(vm: AppViewModel) {
         val startMinute = parseMinuteOfDay(windowStart)
         val endMinute = parseMinuteOfDay(windowEnd)
         val zoneValid = runCatching { java.time.ZoneId.of(windowZone) }.isSuccess
-        AlertDialog(
+        TcAlertDialog(
             onDismissRequest = { windowPair = null },
             containerColor = TcColor.SuperficiePrimaria,
             title = { Text(stringResource(R.string.ventana_de_depositos)) },
@@ -730,7 +730,7 @@ private fun PairsAdmin(vm: AppViewModel) {
     }
 
     if (showCreate) {
-        AlertDialog(
+        TcAlertDialog(
             onDismissRequest = { showCreate = false },
             containerColor = TcColor.SuperficiePrimaria,
             title = { Text(stringResource(R.string.nuevo_par)) },
@@ -869,7 +869,7 @@ private fun DestinationsAdmin(vm: AppViewModel) {
     }
 
     if (showEditor) {
-        AlertDialog(
+        TcAlertDialog(
             onDismissRequest = { showEditor = false },
             containerColor = TcColor.SuperficiePrimaria,
             title = { Text(if (editing == null) stringResource(R.string.nuevo_destino) else stringResource(R.string.editar_destino)) },
@@ -904,7 +904,7 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                     }
                     if (direction == DestinationDirection.PAGO) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = thirdParty, onCheckedChange = { thirdParty = it })
+                            TcCheckbox(checked = thirdParty, onCheckedChange = { thirdParty = it })
                             Text(stringResource(R.string.cuenta_de_terceros_exige_autorizacion_por_operac),
                                 style = TcType.Label01)
                         }
@@ -1172,7 +1172,7 @@ fun MyDestinationsScreen(vm: AppViewModel) {
     }
 
     if (showEditor) {
-        AlertDialog(
+        TcAlertDialog(
             onDismissRequest = { showEditor = false },
             containerColor = TcColor.SuperficiePrimaria,
             title = { Text(if (editing == null) stringResource(R.string.nuevo_destino_de_pago) else stringResource(R.string.editar_destino)) },
@@ -1198,7 +1198,7 @@ fun MyDestinationsScreen(vm: AppViewModel) {
                     TcTextField(wallet, { wallet = it }, label = stringResource(R.string.direccion_de_billetera), singleLine = true)
                     TcTextField(qr, { qr = it }, label = stringResource(R.string.payload_qr), singleLine = true)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = isDefault, onCheckedChange = { isDefault = it })
+                        TcCheckbox(checked = isDefault, onCheckedChange = { isDefault = it })
                         Text(stringResource(R.string.usar_como_destino_predeterminado))
                     }
                 }

@@ -16,6 +16,8 @@ import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import com.tucambio.app.R
 import com.tucambio.app.domain.model.UserProfile
+import com.tucambio.app.ui.components.TcBottomNav
+import com.tucambio.app.ui.components.TcBottomNavItem
 import com.tucambio.app.ui.components.TcTopBar
 import com.tucambio.app.ui.theme.TcIcons
 import com.tucambio.app.ui.theme.TcTheme
@@ -120,27 +122,32 @@ fun TuCambioApp(container: com.tucambio.app.di.AppContainer,
                 )
             },
             bottomBar = {
-                NavigationBar {
-                    val backStack by navController.currentBackStackEntryAsState()
-                    val currentRoute = backStack?.destination?.route
-                    navItems.forEach { item ->
-                        NavigationBarItem(
-                            selected = currentRoute == item.route ||
-                                (item.route == "more" && currentRoute in MORE_ROUTES),
-                            onClick = {
-                                navController.navigate(item.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = { Icon(item.icon, contentDescription = stringResource(item.label)) },
-                            label = { Text(stringResource(item.label)) },
-                        )
-                    }
+                val backStack by navController.currentBackStackEntryAsState()
+                val currentRoute = backStack?.destination?.route
+                val selectedRoute = when {
+                    currentRoute == "more" || currentRoute in MORE_ROUTES -> "more"
+                    currentRoute != null -> currentRoute
+                    else -> "home"
                 }
+                TcBottomNav(
+                    items = navItems.map {
+                        TcBottomNavItem(
+                            label = stringResource(it.label),
+                            route = it.route,
+                            icon = it.icon,
+                        )
+                    },
+                    selectedRoute = selectedRoute,
+                    onSelect = { route ->
+                        navController.navigate(route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                )
             },
         ) { padding ->
             NavHost(

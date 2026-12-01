@@ -4,7 +4,7 @@
 
 > **Versión:** 1.0
 > **Estado:** Canónico
-> **Referencia:** principios de claridad, eficiencia y divulgación progresiva de IBM Carbon, adaptados a operaciones de cambio multimoneda **offline-first**.
+> **Referencia:** claridad, eficiencia y divulgación progresiva de IBM Carbon, implementados en operaciones de cambio multimoneda **offline-first** (ADR-034).
 > **Lenguaje:** se priorizan roles y descripciones funcionales sobre nombres propios (ver `CONTENT.md`).
 
 ## 1. Principios

@@ -41,7 +41,7 @@ fun OperationsScreen(vm: AppViewModel, onOpen: (String) -> Unit, onCreate: () ->
     Scaffold(
         floatingActionButton = {
             if (me?.can(Capability.OPERAR) == true) {
-                FloatingActionButton(onClick = onCreate) { Icon(TcIcons.Add, stringResource(R.string.nueva_operacion)) }
+                TcFloatingActionButton(onClick = onCreate) { Icon(TcIcons.Add, stringResource(R.string.nueva_operacion)) }
             }
         },
     ) { padding ->
@@ -569,7 +569,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
         if (showEditDraft) {
             // Diálogo con campo de texto: TcConfirmationDialog no admite
             // contenido libre; campos y botones ya son Tc*.
-            AlertDialog(
+            TcAlertDialog(
                 onDismissRequest = { showEditDraft = false },
                 containerColor = TcColor.SuperficiePrimaria,
                 title = { Text(stringResource(R.string.editar_borrador), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
@@ -596,7 +596,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
         }
 
         if (showDestPicker) {
-            AlertDialog(
+            TcAlertDialog(
                 onDismissRequest = { showDestPicker = false },
                 containerColor = TcColor.SuperficiePrimaria,
                 title = { Text(stringResource(R.string.seleccionar_destino), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
@@ -629,7 +629,7 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
         }
 
         if (showThirdPartyDeclare) {
-            AlertDialog(
+            TcAlertDialog(
                 onDismissRequest = { showThirdPartyDeclare = false },
                 containerColor = TcColor.SuperficiePrimaria,
                 title = { Text(stringResource(R.string.declarar_cuenta_de_terceros), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },

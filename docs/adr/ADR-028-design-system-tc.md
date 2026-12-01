@@ -1,6 +1,11 @@
 # ADR-028 — Design system `Tc*` adoptado de Tu-Pago-App
 
 **Estado:** Aceptada provisionalmente, pendiente de ratificación.
+**Parcialmente reemplazada por ADR-034** en iconografía y estilo: los
+iconos son ahora `@carbon/icons` vendorizados y la apariencia es la
+implementación nativa de Carbon (esquinas rectas, sin ripple). El resto
+de esta decisión (prefijo `Tc*`, docs en `docs/design-system/`,
+adopción incremental) sigue vigente.
 
 ## Contexto
 

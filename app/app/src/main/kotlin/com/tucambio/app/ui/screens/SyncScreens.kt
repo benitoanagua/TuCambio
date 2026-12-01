@@ -125,7 +125,7 @@ fun SyncStatusScreen(vm: AppViewModel) {
     }
 
     discardTarget?.let { target ->
-        AlertDialog(
+        TcAlertDialog(
             onDismissRequest = { discardTarget = null },
             containerColor = TcColor.SuperficiePrimaria,
             title = { Text(stringResource(R.string.descartar_comando), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
@@ -170,7 +170,7 @@ fun SyncStatusScreen(vm: AppViewModel) {
     }
 
     restoreTarget?.let { target ->
-        AlertDialog(
+        TcAlertDialog(
             onDismissRequest = { restoreTarget = null },
             containerColor = TcColor.SuperficiePrimaria,
             title = { Text(stringResource(R.string.restaurar_comando), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },

@@ -52,10 +52,16 @@ class DesignSystemTokensTest {
         assertTrue(LightTcPalette.compraAccent != LightTcPalette.ventaAccent)
     }
 
-    @Test fun radiiKeepARestrainedScale() {
+    @Test fun carbonShapesAreSquareExceptTagPill() {
+        // ADR-034: Carbon es un sistema de esquinas rectas; la única
+        // excepción permitida es la píldora de tags.
         assertEquals(0, TcRadii.None.value.toInt())
-        assertEquals(2, TcRadii.XS.value.toInt())
-        assertEquals(4, TcRadii.SM.value.toInt())
-        assertEquals(8, TcRadii.MD.value.toInt())
+        assertTrue(TcRadii.TagPill.value.toInt() > 100)
+        assertEquals(androidx.compose.ui.graphics.RectangleShape, TcShapes.Button)
+        assertEquals(androidx.compose.ui.graphics.RectangleShape, TcShapes.Input)
+        assertEquals(androidx.compose.ui.graphics.RectangleShape, TcShapes.Card)
+        assertEquals(androidx.compose.ui.graphics.RectangleShape, TcShapes.CardCompact)
+        assertEquals(androidx.compose.ui.graphics.RectangleShape, TcShapes.FullScreen)
+        assertTrue(TcShapes.Tag is androidx.compose.foundation.shape.CornerBasedShape)
     }
 }

@@ -98,9 +98,9 @@ fun TcTextField(
         colors = TextFieldDefaults.colors(
             focusedTextColor = TcColor.TextPrimary,
             unfocusedTextColor = TcColor.TextPrimary,
-            focusedContainerColor = TcColor.SuperficiePrimaria,
-            unfocusedContainerColor = TcColor.SuperficiePrimaria,
-            disabledContainerColor = TcColor.SuperficieTerciaria,
+            focusedContainerColor = TcColor.Field,
+            unfocusedContainerColor = TcColor.Field,
+            disabledContainerColor = TcColor.Field,
             focusedIndicatorColor = TcColor.PrimaryAction,
             unfocusedIndicatorColor = TcColor.BorderMedium,
             errorIndicatorColor = TcColor.Error,

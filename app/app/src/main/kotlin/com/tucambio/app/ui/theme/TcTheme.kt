@@ -1,6 +1,10 @@
 package com.tucambio.app.ui.theme
 
+import androidx.compose.foundation.IndicationNodeFactory
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -73,6 +77,9 @@ fun TcTheme(
 
     CompositionLocalProvider(
         LocalTcPalette provides tcPalette,
+        // Carbon no usa ripple: el feedback de pulsación es una capa de
+        // estado sutil, no una onda. Se desactiva de forma global.
+        LocalIndication provides NoIndication,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
@@ -81,4 +88,17 @@ fun TcTheme(
             content = content,
         )
     }
+}
+
+/** Indication vacío: desactiva el ripple en toda la app (ver TcTheme). */
+private object NoIndication : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode =
+        object : DelegatableNode {
+            override val node: androidx.compose.ui.Modifier.Node = NoopNode()
+        }
+
+    private class NoopNode : androidx.compose.ui.Modifier.Node()
+
+    override fun equals(other: Any?): Boolean = other === this
+    override fun hashCode(): Int = 0
 }

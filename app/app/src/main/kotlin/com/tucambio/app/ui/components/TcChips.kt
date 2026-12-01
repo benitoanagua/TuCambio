@@ -6,10 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -21,7 +17,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import com.tucambio.app.ui.theme.*
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.res.stringResource
 import com.tucambio.app.R
 
@@ -88,7 +83,51 @@ fun TcStatusChip(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Chip/tag Carbon interactivo (ADR-034): píldora con borde, fondo layer
+ * y estado seleccionado con borde y texto `interactive`. Sin ripple.
+ */
+@Composable
+private fun TcChipBase(
+    onClick: () -> Unit,
+    label: String,
+    modifier: Modifier,
+    enabled: Boolean,
+    selected: Boolean,
+    containerColor: Color,
+    contentColor: Color,
+    borderColor: Color,
+    leadingIcon: ImageVector?,
+    trailingIcon: ImageVector?,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = TcComponentTokens.StatusChip.MinHeight),
+        enabled = enabled,
+        shape = TcShapes.Tag,
+        color = containerColor,
+        contentColor = contentColor,
+        border = BorderStroke(TcBorders.BorderThin, borderColor),
+    ) {
+        Row(
+            modifier = Modifier.padding(
+                horizontal = TcComponentTokens.StatusChip.HorizontalPadding,
+                vertical = TcComponentTokens.StatusChip.VerticalPadding,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(TcSpacing.XXS),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            leadingIcon?.let {
+                Icon(it, contentDescription = null, modifier = Modifier.size(TcIcons.Sm))
+            }
+            Text(label, style = TcTypography.LabelMedium)
+            trailingIcon?.let {
+                Icon(it, contentDescription = null, modifier = Modifier.size(TcIcons.Sm))
+            }
+        }
+    }
+}
+
 @Composable
 fun TcAssistChip(
     onClick: () -> Unit,
@@ -100,23 +139,17 @@ fun TcAssistChip(
     containerColor: Color = TcColor.SuperficiePrimaria,
     contentColor: Color = TcColor.TextSecondary,
 ) {
-    AssistChip(
+    TcChipBase(
         onClick = onClick,
-        label = { Text(label, style = TcTypography.LabelMedium) },
-        modifier = modifier.heightIn(min = TcComponentTokens.StatusChip.MinHeight),
+        label = label,
+        modifier = modifier,
         enabled = enabled,
-        leadingIcon = leadingIcon?.let {
-            { Icon(it, contentDescription = null, modifier = Modifier.size(TcIcons.Sm)) }
-        },
-        trailingIcon = trailingIcon?.let {
-            { Icon(it, contentDescription = null, modifier = Modifier.size(TcIcons.Sm)) }
-        },
-        colors = AssistChipDefaults.assistChipColors(
-            containerColor = containerColor,
-            labelColor = contentColor,
-        ),
-        shape = TcShapes.Tag,
-        border = AssistChipDefaults.assistChipBorder(enabled = enabled),
+        selected = false,
+        containerColor = containerColor,
+        contentColor = contentColor,
+        borderColor = TcColor.BorderMedium,
+        leadingIcon = leadingIcon,
+        trailingIcon = trailingIcon,
     )
 }
 
@@ -130,24 +163,16 @@ fun TcFilterChip(
     containerColor: Color = if (selected) TcColor.PrimaryActionContainer else TcColor.SuperficiePrimaria,
     contentColor: Color = if (selected) TcColor.OnPrimaryContainer else TcColor.TextSecondary,
 ) {
-    FilterChip(
+    TcChipBase(
         onClick = onClick,
-        label = { Text(label, style = TcTypography.LabelMedium) },
-        modifier = modifier.heightIn(min = TcComponentTokens.StatusChip.MinHeight),
+        label = label,
+        modifier = modifier,
         enabled = enabled,
         selected = selected,
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = containerColor,
-            labelColor = contentColor,
-            selectedContainerColor = TcColor.PrimaryActionContainer,
-            selectedLabelColor = TcColor.OnPrimaryContainer,
-        ),
-        shape = TcShapes.Tag,
-        border = FilterChipDefaults.filterChipBorder(
-            enabled = enabled,
-            selected = selected,
-            borderColor = TcColor.BorderMedium,
-            selectedBorderColor = TcColor.PrimaryAction,
-        ),
+        containerColor = containerColor,
+        contentColor = contentColor,
+        borderColor = if (selected) TcColor.PrimaryAction else TcColor.BorderMedium,
+        leadingIcon = null,
+        trailingIcon = null,
     )
 }

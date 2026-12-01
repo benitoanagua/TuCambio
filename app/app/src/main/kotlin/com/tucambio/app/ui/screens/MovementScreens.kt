@@ -37,7 +37,7 @@ fun MovementsScreen(vm: AppViewModel, onOpen: (String) -> Unit, onCreate: () -> 
     Scaffold(
         floatingActionButton = {
             if (me?.can(Capability.OPERAR) == true) {
-                FloatingActionButton(onClick = onCreate) { Icon(TcIcons.Add, stringResource(R.string.registrar_movimiento)) }
+                TcFloatingActionButton(onClick = onCreate) { Icon(TcIcons.Add, stringResource(R.string.registrar_movimiento)) }
             }
         },
     ) { padding ->
@@ -160,7 +160,7 @@ private fun EffectiveDateTimePickerDialog(
         is24Hour = true,
     )
 
-    AlertDialog(
+    TcAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = TcColor.SuperficiePrimaria,
         title = { Text(stringResource(R.string.fecha_hora_efectiva), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
@@ -301,7 +301,7 @@ fun RegisterMovementScreen(vm: AppViewModel, onDone: () -> Unit) {
     }
 
     if (showCpPicker) {
-        AlertDialog(
+        TcAlertDialog(
             onDismissRequest = { showCpPicker = false },
             containerColor = TcColor.SuperficiePrimaria,
             title = { Text(stringResource(R.string.seleccionar_contraparte), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
@@ -446,7 +446,7 @@ fun MovementDetailScreen(vm: AppViewModel, movementId: String, onOpenOperation: 
             }
         }
         if (showEditDeclared) {
-            AlertDialog(
+            TcAlertDialog(
                 onDismissRequest = { showEditDeclared = false },
                 containerColor = TcColor.SuperficiePrimaria,
                 title = { Text(stringResource(R.string.editar_declaracion), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
@@ -483,7 +483,7 @@ fun MovementDetailScreen(vm: AppViewModel, movementId: String, onOpenOperation: 
         }
 
         if (showAssociate) {
-            AlertDialog(
+            TcAlertDialog(
                 onDismissRequest = { showAssociate = false },
                 containerColor = TcColor.SuperficiePrimaria,
                 title = { Text(stringResource(R.string.asociar_movimiento), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },

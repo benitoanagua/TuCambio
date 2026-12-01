@@ -2,7 +2,7 @@
 
 ## Componentes — TuCambio Design System
 
-> **Versión:** 1.0
+> **Versión:** 1.1 (ADR-034)
 > **Estado:** Canónico
 > **Fuente:** `app/app/src/main/kotlin/com/tucambio/app/ui/components/`
 
@@ -35,8 +35,32 @@ Los nombres y APIs son propios de TuCambio. La referencia externa orienta compor
 
 Diferencias deliberadas respecto al origen:
 
-- Los íconos usan **Material Icons Extended** (`Icons.Filled.*`), que ya es dependencia de TuCambio. El origen usaba Lucide; cambiarlo es una decisión de ADR-028, no un descuido.
+- Los íconos son **`@carbon/icons` vendorizados** como `ImageVector` en `TcIcons`/`TcIconVectors` (Apache-2.0, `NOTICE-carbon-icons.txt`), regenerados por la tarea Gradle `syncCarbonIcons`. Material Icons Extended ya no es dependencia (ADR-034).
 - `MoneyDisplay` usa `TcColor.TextPrimary` por defecto. El origen usaba el verde `Success`, que confunde "monto" con "éxito". El color de un importe lo decide el contexto (p. ej. diferencia de caja), no el componente.
+
+## 1bis. Mapeo Carbon → `Tc*` (ADR-034)
+
+| Carbon | `Tc*` |
+|---|---|
+| Button (primary/secondary/tertiary/danger, sm–xl) | `TcPrimaryButton`, `TcSecondaryButton`, `TcTextButton`, `TcDangerButton` |
+| Icon button | `IconButton`/`Box.clickable` con `TcIcons` (48 dp) |
+| Text input / password / textarea | `TcTextField` (fondo `Field`, borde inferior, foco 2 px) |
+| Dropdown / select | `TcTextField` + opciones `TcFilterChip`/diálogo |
+| Checkbox | `TcCheckbox` (caja cuadrada) |
+| Radio / toggle | `RadioButton` / `Switch` M3 (equivalentes visuales Carbon) |
+| Tabs | `TcFilterChip` / navegación por estado |
+| Tile | `TcCard` (clickable/selectable) |
+| Tag | `TcStatusChip` (píldora) |
+| Inline notification | `TcOfflineBanner`, `TcStatePanel` |
+| Toast notification | `SnackbarHost` con tokens Carbon |
+| Modal | `TcAlertDialog`, `TcConfirmationDialog` |
+| Data table | `LazyColumn` + `TcCard`/`TcKvRow` (pendiente tabla densa dedicada) |
+| Progress / steps | `CircularProgressIndicator` en `TcLoading` |
+| Loading / skeleton | `TcLoading` |
+| Header / side nav | `TcTopBar`, `TcBottomNav` |
+| Structured list | `LazyColumn` + `Tc*Card` |
+| Breadcrumb | `TcTopBar` (título de ruta) |
+| Date/time picker | `TcTextField` con formato validado |
 
 ## 2. Componentes de dominio (por construir)
 

@@ -4,7 +4,7 @@
 
 > **Versión:** 1.0  
 > **Estado:** Canónico  
-> **Referencia:** IBM Carbon Design System, adaptada a TuCambio (plataforma de cambio multimoneda, offline-first) y a Material 3.
+> **Referencia:** IBM Carbon Design System, **implementada de forma nativa** en Compose para TuCambio (plataforma de cambio multimoneda, offline-first) según ADR-034; Material 3 solo como infraestructura interna.
 
 ## 1. Propósito
 
@@ -131,7 +131,7 @@ La tipografía productiva es **IBM Plex Sans** (interfaz) e **IBM Plex Mono** (i
 
 ## 11. Iconografía
 
-Los iconos son **Material Icons Extended** (`Icons.Filled.*`) con los tamaños de `TcIcons` (16/20/24/32/48 dp); deben ser consistentes en familia, tamaño y alineación. No usar iconos como sustituto de texto cuando la acción pueda ser ambigua.
+Los iconos son **`@carbon/icons` vendorizados** (`TcIcons`/`TcIconVectors`, Apache-2.0) a los tamaños Carbon 16/20/24/32 dp; deben ser consistentes en familia, tamaño y alineación. No usar iconos como sustituto de texto cuando la acción pueda ser ambigua.
 
 ## 12. Checklist
 

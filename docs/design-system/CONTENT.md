@@ -4,7 +4,7 @@
 
 > **Versión:** 1.0
 > **Estado:** Canónico
-> **Referencia:** principios de lenguaje claro y productivo de IBM Carbon, adaptados al español de TuCambio.
+> **Referencia:** lenguaje claro y productivo de IBM Carbon, implementado en TuCambio (ADR-034).
 > **Lenguaje:** se priorizan roles y descripciones funcionales sobre nombres propios. La simplicidad se describe como claridad y baja carga cognitiva, nunca como una valoración de la capacidad de la persona usuaria.
 
 ## 1. Voz

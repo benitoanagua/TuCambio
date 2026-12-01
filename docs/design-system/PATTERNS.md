@@ -4,7 +4,7 @@
 
 > **Versión:** 1.0  
 > **Estado:** Canónico  
-> **Referencia:** patrones productivos de IBM Carbon, adaptados a los flujos de TuCambio (operación, movimiento, evidencia, liquidación, caja).
+> **Referencia:** patrones productivos de IBM Carbon, implementados en los flujos de TuCambio (operación, movimiento, evidencia, liquidación, caja) según ADR-034.
 
 Un patrón combina componentes, contenido, layout, estados y comportamiento para resolver una tarea recurrente.
 

@@ -67,7 +67,7 @@ fun ProfileSelectScreen(vm: AppViewModel) {
     pinTarget?.let { p ->
         // Diálogo con campo de texto: TcConfirmationDialog no admite
         // contenido libre; se mantiene AlertDialog con tokens Tc*.
-        AlertDialog(
+        TcAlertDialog(
             onDismissRequest = { pinTarget = null },
             containerColor = TcColor.SuperficiePrimaria,
             title = {
@@ -179,7 +179,7 @@ fun MoreScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
     }
     if (showRemoteLink) {
         // Diálogo con campos de texto: mismo criterio que el diálogo de PIN.
-        AlertDialog(
+        TcAlertDialog(
             onDismissRequest = { showRemoteLink = false; remotePassword = "" },
             containerColor = TcColor.SuperficiePrimaria,
             title = {
@@ -223,7 +223,7 @@ fun MoreScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
     if (me.passwordChangeRequired && vm.container.authPort.remoteAuthAvailable) {
         var newPass by remember { mutableStateOf("") }
         var confirmPass by remember { mutableStateOf("") }
-        AlertDialog(
+        TcAlertDialog(
             onDismissRequest = { },
             containerColor = TcColor.SuperficiePrimaria,
             title = {

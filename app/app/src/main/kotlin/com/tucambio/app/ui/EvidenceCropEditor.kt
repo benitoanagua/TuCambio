@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,12 +21,13 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import com.tucambio.app.R
+import com.tucambio.app.ui.components.TcAlertDialog
 import com.tucambio.app.ui.components.TcPrimaryButton
 import com.tucambio.app.ui.components.TcSecondaryButton
 import com.tucambio.app.ui.components.TcTextButton
 import com.tucambio.app.ui.theme.TcColor
+import com.tucambio.app.ui.theme.TcComponentTokens
 import com.tucambio.app.ui.theme.TcSpacing
 import com.tucambio.app.ui.theme.TcType
 import kotlin.math.roundToInt
@@ -39,7 +39,7 @@ private data class CropRect(val left: Float, val top: Float, val right: Float, v
 }
 
 private const val MIN_CROP = 0.08f
-private val HANDLE = 22.dp
+private val HANDLE = TcComponentTokens.CropEditor.HandleSize
 private val FRAME = Color.White
 
 /**
@@ -58,7 +58,7 @@ fun EvidenceCropDialog(
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
 
     if (bitmap == null) {
-        AlertDialog(
+        TcAlertDialog(
             onDismissRequest = onDismiss,
             containerColor = TcColor.SuperficiePrimaria,
             title = { Text(stringResource(R.string.imagen_no_valida), color = TcColor.TextPrimary) },
@@ -102,7 +102,7 @@ fun EvidenceCropDialog(
         )
     }
 
-    AlertDialog(
+    TcAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = TcColor.SuperficiePrimaria,
         title = { Text(stringResource(R.string.editar_evidencia), color = TcColor.TextPrimary) },
@@ -145,7 +145,7 @@ fun EvidenceCropDialog(
                             size = androidx.compose.ui.geometry.Size(size.width - r, b - t))
                         drawRect(Color.Transparent, topLeft = Offset(l, t),
                             size = androidx.compose.ui.geometry.Size(r - l, b - t),
-                            style = Stroke(width = 3.dp.toPx()))
+                            style = Stroke(width = TcComponentTokens.CropEditor.SelectionStrokeWidth.toPx()))
                     }
                     // Esquinas arrastrables (orden: TL, BR, BL, TR).
                     val density = LocalDensity.current
@@ -165,7 +165,7 @@ fun EvidenceCropDialog(
                                 }
                                 .size(HANDLE)
                                 .background(FRAME)
-                                .border(1.dp, Color.Black)
+                                .border(TcComponentTokens.CropEditor.SelectionBorderWidth, Color.Black)
                                 .pointerInput(index) {
                                     detectDragGestures { change, drag ->
                                         change.consume()
@@ -175,7 +175,7 @@ fun EvidenceCropDialog(
                             contentAlignment = Alignment.Center,
                         ) {
                             // Punto guía para ubicar visualmente la esquina.
-                            Box(Modifier.size(8.dp).background(Color.Black))
+                            Box(Modifier.size(TcComponentTokens.CropEditor.HandleVisualSize).background(Color.Black))
                         }
                     }
                 }

@@ -2,10 +2,10 @@
 
 ## Design System — TuCambio
 
-> **Versión:** 1.0 (ver ADR-028)
+> **Versión:** 1.1 (ver ADR-028 y ADR-034)
 > **Estado:** Modularizado — este archivo es un índice, no la fuente de valores
 > **Plataforma:** Android (minSdk 26) · Kotlin · Jetpack Compose · Material3
-> **Design Influence:** IBM Carbon Design System — TuCambio adapta los principios de Carbon (data-first, jerarquía tipográfica, consistencia modular, accesibilidad por defecto) al ecosistema Material3 de Jetpack Compose.
+> **Implementación:** IBM Carbon Design System — TuCambio implementa Carbon de forma nativa en Compose (iconos `@carbon/icons` vendorizados, esquinas rectas, sin ripple, componentes `Tc*`); Material 3 solo actúa como infraestructura interna sin aspecto visible (ADR-034).
 > **Prefijo de API:** `Tc*` (tokens `TcColor`, `TcSpacing`, `TcType`…; componentes `TcPrimaryButton`, `TcCard`…).
 
 ---
@@ -42,7 +42,7 @@ Otros documentos de apoyo copiados del origen: [FOUNDATIONS.md](docs/design-syst
 | Componentes base | `app/app/src/main/kotlin/com/tucambio/app/ui/components/` |
 | Layouts | `app/app/src/main/kotlin/com/tucambio/app/ui/layout/` |
 | Fuentes (IBM Plex, SIL OFL 1.1) | `app/app/src/main/res/font/` |
-| Pantallas actuales (por migrar) | `app/app/src/main/kotlin/com/tucambio/app/ui/screens/` |
+| Pantallas (todas migradas a `Tc*`) | `app/app/src/main/kotlin/com/tucambio/app/ui/screens/` |
 
 ## Para agentes IA
 

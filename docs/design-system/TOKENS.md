@@ -5,7 +5,7 @@
 > **Versión:** 1.0  
 > **Estado:** Canónico  
 > **Fuente:** `app/app/src/main/kotlin/com/tucambio/app/ui/theme/`  
-> **Referencia visual:** IBM Carbon Design System, adaptada a Jetpack Compose. La identidad de marca de TuCambio está **pendiente** (ver §Marca).
+> **Referencia visual:** IBM Carbon Design System, implementada de forma nativa en Compose (ADR-034). La identidad de marca de TuCambio está **pendiente** (ver §Marca).
 
 Este archivo es la fuente de verdad de los valores visuales. Las pantallas no deben inventar colores, tamaños, radios, espaciados, duraciones ni breakpoints.
 
@@ -108,17 +108,14 @@ Un control puede ser visualmente pequeño, pero su área interactiva no debe ser
 
 ## 5. Radios
 
-La geometría evita el exceso de redondeo:
+Carbon es un sistema de **esquinas rectas** (ADR-034): todos los
+componentes — botones, inputs, tiles, modales, dropdowns, cards y
+navegación — usan 0 dp. La única excepción es la píldora de los tags.
 
 | Token | dp |
 |---|---:|
 | `None` | 0 |
-| `XS` | 2 |
-| `SM` | 4 |
-| `MD` | 8 |
-| `TagPill` / `ButtonPill` | cápsula |
-
-Los alias existentes (`Input`, `Button`, `Card`, etc.) se conservan para no romper la UI actual.
+| `TagPill` / `ButtonPill` | cápsula (solo tags) |
 
 ## 6. Bordes y elevación
 

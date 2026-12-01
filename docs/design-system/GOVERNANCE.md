@@ -4,7 +4,7 @@
 
 > **Versión:** 1.0
 > **Estado:** Canónico
-> **Design Influence:** IBM Carbon Design System — el modelo de gobernanza de TuCambio (principio de fuente única, proceso de cambio, quality gates, versionado semántico y política de deprecación) está inspirado en las prácticas de evolución de Carbon adaptadas a un equipo pequeño de producto fintech.
+> **Implementación:** IBM Carbon Design System — el modelo de gobernanza de TuCambio (principio de fuente única, proceso de cambio, quality gates, versionado semántico y política de deprecación) está inspirado en las prácticas de evolución de Carbon adaptadas a un equipo pequeño de producto fintech.
 
 ---
 

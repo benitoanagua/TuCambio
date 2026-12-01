@@ -301,6 +301,8 @@ object TcColor {
     val SuperficieSecundaria: Color @Composable get() = MaterialTheme.colorScheme.surfaceVariant
     val SuperficieTerciaria: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainerHigh
     val SuperficieElevada: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainerHighest
+    /** Carbon `field`: fondo de inputs (layer-01 en ambos temas). */
+    val Field: Color @Composable get() = MaterialTheme.colorScheme.surface
 
     // Color de acción principal (Carbon Interactive Blue, MaterialTheme.colorScheme.primary).
     // Históricamente se llamó "PrimaryGreen*" porque antes devolvía el verde de
@@ -359,7 +361,7 @@ object TcColor {
     val BorderMedium: Color @Composable get() = MaterialTheme.tcPalette.borderDefault
     val BorderStrong: Color @Composable get() = MaterialTheme.tcPalette.borderStrong
     val BorderAccent: Color @Composable get() = MaterialTheme.colorScheme.primary
-    val BorderFocus: Color @Composable get() = MaterialTheme.colorScheme.tertiary
+    val BorderFocus: Color @Composable get() = MaterialTheme.colorScheme.primary
 
     val Scrim: Color @Composable get() = MaterialTheme.colorScheme.scrim
     val DisabledAlpha: Color @Composable get() = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)

@@ -5,7 +5,7 @@
 > **Versión:** 1.0
 > **Estado:** Canónico
 > **Audiencia:** cualquier agente IA que modifique código, diseño o documentación de TuCambio.
-> **Design Influence:** IBM Carbon Design System — reusar antes que crear, tokens en lugar de valores literales, consistencia y accesibilidad como requisito. Sin afirmar compatibilidad oficial con Carbon.
+> **Implementación:** IBM Carbon Design System — reusar antes que crear, tokens en lugar de valores literales, consistencia y accesibilidad como requisito. TuCambio implementa Carbon de forma nativa en Compose (ADR-034); los nombres de proveedor no aparecen en las APIs `Tc*`.
 
 ---
 
@@ -84,7 +84,7 @@ SIEMPRE:
 • verificar accesibilidad (contraste, foco, contentDescription) antes de cerrar un cambio de UI
 • actualizar la documentación afectada en el mismo cambio
 • preservar la navegación y la jerarquía existentes por capacidad
-• mencionar que el sistema está inspirado en IBM Carbon sin afirmar compatibilidad oficial
+• mencionar que el sistema implementa IBM Carbon de forma nativa (ADR-034), sin exponer nombres de proveedor en las APIs `Tc*`
 ```
 
 ---

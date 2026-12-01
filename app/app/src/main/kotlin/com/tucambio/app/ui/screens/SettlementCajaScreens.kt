@@ -160,7 +160,7 @@ fun LiquidationsScreen(vm: AppViewModel) {
 
     // Selector de lote
     if (showBatchCreate) {
-        AlertDialog(
+        TcAlertDialog(
             onDismissRequest = { showBatchCreate = false },
             containerColor = TcColor.SuperficiePrimaria,
             title = { Text(stringResource(R.string.crear_lote)) },
@@ -169,7 +169,7 @@ fun LiquidationsScreen(vm: AppViewModel) {
                     operations.filter { it.status == OperationStatus.EN_LIQUIDACION }
                         .forEach { op ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(
+                                TcCheckbox(
                                     checked = op.id in selectedOps,
                                     onCheckedChange = {
                                         selectedOps = if (it) selectedOps + op.id else selectedOps - op.id
@@ -196,7 +196,7 @@ fun LiquidationsScreen(vm: AppViewModel) {
 
     // Registrar pago individual
     payoutOp?.let { op ->
-        AlertDialog(
+        TcAlertDialog(
             onDismissRequest = { payoutOp = null },
             containerColor = TcColor.SuperficiePrimaria,
             title = { Text("Registrar pago — ${op.id.take(13)}") },
@@ -237,7 +237,7 @@ fun LiquidationsScreen(vm: AppViewModel) {
         val batchCurrency = batchOps.firstOrNull()?.targetCurrencyCode ?: ""
         val expectedTotal = batchOps.mapNotNull { it.finalTargetAmount }
             .reduceOrNull { acc, m -> acc + m }
-        AlertDialog(
+        TcAlertDialog(
             onDismissRequest = { batchPaying = null },
             containerColor = TcColor.SuperficiePrimaria,
             title = { Text(stringResource(R.string.pago_externo_del_lote)) },
@@ -443,7 +443,7 @@ fun CajaScreen(vm: AppViewModel) {
     if (showClose) {
         var note by remember { mutableStateOf("") }
         var forceReason by remember { mutableStateOf("") }
-        AlertDialog(
+        TcAlertDialog(
             onDismissRequest = { showClose = false },
             containerColor = TcColor.SuperficiePrimaria,
             title = { Text(stringResource(R.string.cerrar_caja)) },
@@ -476,7 +476,7 @@ fun CajaScreen(vm: AppViewModel) {
 
     reverseTarget?.let { id ->
         var reason by remember(id) { mutableStateOf("") }
-        AlertDialog(
+        TcAlertDialog(
             onDismissRequest = { reverseTarget = null },
             containerColor = TcColor.SuperficiePrimaria,
             title = { Text(stringResource(R.string.revertir_ajuste)) },
@@ -496,7 +496,7 @@ fun CajaScreen(vm: AppViewModel) {
 
     reopenTarget?.let { id ->
         var reason by remember(id) { mutableStateOf("") }
-        AlertDialog(
+        TcAlertDialog(
             onDismissRequest = { reopenTarget = null },
             containerColor = TcColor.SuperficiePrimaria,
             title = { Text(stringResource(R.string.reabrir_cierre)) },
@@ -515,7 +515,7 @@ fun CajaScreen(vm: AppViewModel) {
     }
 
     if (showAdjustment) {
-        AlertDialog(
+        TcAlertDialog(
             onDismissRequest = { showAdjustment = false },
             containerColor = TcColor.SuperficiePrimaria,
             title = { Text(stringResource(R.string.ajuste_contable)) },

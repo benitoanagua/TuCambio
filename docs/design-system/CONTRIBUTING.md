@@ -4,7 +4,7 @@
 
 > **Versión:** 1.0
 > **Estado:** Canónico
-> **Design Influence:** IBM Carbon Design System — las reglas de contribución de TuCambio siguen el modelo de governance de Carbon: reusar antes que extender, extender antes que crear, documentar toda decisión, mantener consistencia en todo el sistema.
+> **Implementación:** IBM Carbon Design System — las reglas de contribución de TuCambio siguen el modelo de governance de Carbon: reusar antes que extender, extender antes que crear, documentar toda decisión, mantener consistencia en todo el sistema.
 
 ---
 
