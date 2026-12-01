@@ -1,190 +1,122 @@
 # Estrategia de testing — TuCambio (sin emulador Android)
 
-Fecha: 2026-11-30. Complementa a `testing-baseline.md` (auditoría previa).
-Todos los números citados provienen de ejecuciones reales en este entorno
-(WSL2, JDK 17, sin ADB ni AVD).
+Todo el pipeline corre en JVM con Robolectric: **no se usa ADB ni emulador**
+en desarrollo, validación cotidiana ni CI principal. Las pruebas
+instrumentadas (`androidTest`) quedan en un job de CI separado, manual o
+por agenda (hoy no hay fuentes `androidTest`).
 
 ## 1. Arquitectura de testing final
 
+```text
+app/app/src/test/                     (todo en JVM — sin ADB)
+├── JVM puro            Money, calculadora, estados, vectores, NavGraph, tema
+├── Robolectric 4.15    Room en memoria, migraciones, DataStore, casos de uso,
+│                       AppViewModel, flujos funcionales
+├── Roborazzi 1.26      snapshots Compose (ui.snapshots.*) → goldens en build/
+└── e2e/                suite E2E: app real + Room :memory: + capturas de flujo
+
+app/build-logic/        convention plugin com.tucambio.tucambio-testing
+                        (todas las tareas de verificación, en Kotlin DSL)
 ```
-src/test/  (todo corre en JVM — NO requiere emulador ni ADB)
-├── JVM puro          → Money, calculadora, estados, vectores, NavGraph, tema
-├── Robolectric 4.15  → Room en memoria, migraciones, DataStore,
-│                        casos de uso, AppViewModel, flujos funcionales
-└── Roborazzi 1.26    → snapshots Compose (ComponentSnapshotsTest)
 
-src/androidTest/      → no existe hoy; el job de CI queda preparado
-scripts/*.sh          → puntos de entrada locales
-.github/workflows/ci.yml → pipeline principal (sin emulador) + job instrumentado manual
-```
+### Tareas Gradle (grupo `verification`, desde `app/`)
 
-### Ejecución real medida
+| Tarea | Qué hace |
+|---|---|
+| `unitTests` | `testDebugUnitTest` excluyendo `com.tucambio.app.e2e.*` |
+| `e2eTests` | task `e2eTest`: solo `com.tucambio.app.e2e.*`, con Roborazzi en modo record para las capturas |
+| `visualRecord` | graba goldens en `app/app/build/roborazzi/goldens` (revisión manual) |
+| `visualVerify` | verifica contra esos goldens; **falla con mensaje claro si no hay baseline** e indica `visualRecord` |
+| `visualCompare` | genera actual/diff en `build/outputs/roborazzi/` |
+| `coverage` | `jacocoTestReport` XML+HTML en `build/reports/`, excluye `jdk.internal.*` |
+| `e2eGallery` | depende de `e2eTests`; genera `build/reports/e2e-gallery/index.html` |
+| `testAll` | `unitTests` + `e2eTests` + `visualVerify` + `coverage` + `e2eGallery` |
 
-- `./gradlew :app:testDebugUnitTest` → **273 tests, 0 fallos, 0 errores, 1 omitido**
-  en 39 clases (baseline previo: 242). Duración observada con JaCoCo activo y
-  sistema cargado: ~48 min; sin instrumentación de cobertura es considerablemente
-  menor (la suite es inherentemente lenta por Robolectric + Room reales).
-- `./gradlew :app:verifyRoborazziDebug` → **11/11 snapshots verificados, 0 diffs**.
-- `./gradlew :app:jacocoTestReport` → XML + HTML generados.
-- **No se usó ADB ni emulador en ninguna ejecución.**
+Regla: los goldens visuales **no se versionan**. En CI se restauran de
+`actions/cache` con clave = hash de `app/app/src/main/**` +
+`libs.versions.toml`; en un clone local nuevo hay que ejecutar
+`./gradlew visualRecord` una vez antes del primer `visualVerify`/`testAll`.
 
-## 2. Dependencias
+## 2. Pruebas implementadas
+
+| Suite | Nivel | Cobertura |
+|---|---|---|
+| `DomainTest`, `FlowTest`, `SyncHardeningTest`, `CommandSync*`, `RoomSchemaMigrationTest`, `SyncContractTest`, `ExchangeParityVectorTest`, `NavGraphTest`, etc. | JVM/Robolectric | Dominio financiero, máquina de estados, outbox, migraciones Room 1→17, contratos |
+| `PinHashTest` | JVM puro | Hash PIN salted |
+| `DataStoreStoresTest` | Robolectric | Theme/SyncStatus stores |
+| `AppViewModelTest` | Robolectric + `StandardTestDispatcher` | Estado, perfil, tasas, tema, errores, logout |
+| `ComponentSnapshotsTest` | Roborazzi | 11 goldens de componentes (botones, campos, tarjetas, estados, banner) |
+| `e2e/CaminoFelizE2ETest` | Robolectric + Compose UI | Ciclo completo compra USD→BOB: perfil → operación → movimientos → asociación → verificación → destino → liquidación → pago → recepción → `FINALIZADA` → caja |
+| `e2e/RolesFlowE2ETest` | Robolectric + Compose UI | Rol SOCIO (sin VERIFICAR) y publicación de tasa por rol TASAS |
+| `e2e/AlternatePathsE2ETest` | Robolectric + Compose UI | Operación expirada, evidencia OBSERVADA con motivo, sync offline con outbox pendiente |
+
+Los flujos E2E y sus capturas están documentados en
+[`e2e-flows.md`](e2e-flows.md). Las pruebas E2E también afirman estado en
+Room y en el outbox, no solo la UI.
+
+## 3. Dependencias
 
 ### Añadidas
 
 | Dependencia | Motivo |
 |---|---|
-| `io.github.takahirom.roborazzi` plugin + `roborazzi`, `roborazzi-compose` 1.26.0 | Regresión visual de componentes Compose bajo Robolectric, sin emulador. Compatible con Kotlin 2.2.20 / AGP 8.11.1 / Robolectric 4.15.1 (verificado ejecutando). |
-| `androidx.compose.ui:ui-test-junit4` en `testImplementation` | `createComposeRule`/`onRoot` dentro de tests JVM-Robolectric. Ya existía en `androidTestImplementation`; se reutilizó el mismo catálogo, sin duplicar versión. |
+| `io.github.takahirom.roborazzi` (plugin + `roborazzi`, `roborazzi-compose` 1.26.0) | Snapshots Compose y capturas de flujo bajo Robolectric, sin emulador. Compatible con Kotlin 2.2.20 / AGP 8.11.1 / Robolectric 4.15.1. |
+| `androidx.compose.ui:ui-test-junit4` en `testImplementation` | Compose UI test dentro de tests JVM. Misma versión de catálogo que la variante `androidTest`. |
 
-### Reutilizadas (ya existían)
+### Reutilizadas
 
-JUnit 4.13.2, Robolectric 4.15.1, `androidx.test:core`, `room:room-testing`,
-`kotlinx-coroutines-test` 1.9.0, `unitTests.isIncludeAndroidResources = true`,
-esquemas Room exportados como assets para `MigrationTestHelper`, vector de
-paridad `contracts/vectors/` vía `-Dtucambio.vectors`.
+JUnit 4, Robolectric 4.15.1, `androidx.test:core`, `room:room-testing`,
+`kotlinx-coroutines-test`, `unitTests.isIncludeAndroidResources`, esquemas
+Room exportados, vectores `contracts/vectors/`.
 
-### Cambios de configuración
+## 4. Cobertura (JaCoCo)
 
-- `app/app/build.gradle.kts`: plugin Roborazzi, bloque `roborazzi { outputDir }`,
-  deps de test, extensión JaCoCo en `tasks.withType<Test>`
-  (`excludes = jdk.internal.*`, `destfile` por task) y task `jacocoTestReport`.
-- `app/gradle.properties`: `roborazzi.record.filePathStrategy=
-  relativePathFromRoborazziContextOutputDirectory` (requerido por el plugin
-  para que los goldens caigan en `src/test/screenshots`).
-- `AppContainer(context, databaseName = "tucambio.db")`: nuevo parámetro
-  opcional para que los tests aíslen su base de datos del seed demo que
-  `TuCambioApplication.onCreate` escribe en `tucambio.db` bajo Robolectric.
-  Sin cambio de comportamiento en producción.
+`jacocoTestReport` genera XML+HTML en `app/app/build/reports/jacoco/`.
 
-## 3. Pruebas nuevas (todas ejecutadas y en verde)
+**Limitación permanente (medida, no supuesta):** JaCoCo no atribuye
+cobertura a clases cargadas por el `SandboxClassLoader` de Robolectric —
+`data/`, `application/` y ViewModels aparecen con 0% aunque los tests las
+ejecutan y pasan. El reporte solo refleja tests JVM puros (domain,
+theme, reports). **No hay umbral global** porque sería engañoso con esta
+limitación; los objetivos progresivos se plantean por capa cuando se
+resuelva la medición (p. ej. cobertura en dispositivo).
 
-| Suite | Tests | Nivel | Qué cubre |
-|---|---|---|---|
-| `PinHashTest` | 5 | JVM puro | Hash PIN con sal: determinismo, sal única, longitudes, caracteres especiales |
-| `DataStoreStoresTest` | 3 | Robolectric | `ThemePreferenceStore`, `SyncStatusStore` (round-trip `DispatchReport`, marcas de backfill por org) |
-| `AppViewModelTest` | 12 | Robolectric + `StandardTestDispatcher` | Estado inicial, selección de perfil/PIN, carga de tasas, `rateSummaryForCurrency`, cambio de tema, errores de repositorio, sync, logout |
-| `ComponentSnapshotsTest` | 11 | Roborazzi | Snapshots ligeros/oscuros de botones, campos+chips, tarjetas de dominio, estados vacío/error/loading, banner offline |
+## 5. CI (`.github/workflows/ci.yml`)
 
-### Pruebas existentes reutilizadas (sin modificar)
+- **Job principal** (push/PR): `./gradlew testAll` — compila, tests
+  unitarios+Robolectric, E2E con capturas, verificación visual, cobertura
+  y galería. Caché de Gradle y de goldens visuales (clave = hash de UI +
+  `libs.versions.toml`); en miss de caché graba con `visualRecord` y la
+  guarda. Artefactos: reportes JUnit, cobertura, galería E2E + capturas,
+  resultados Roborazzi (actual/diff).
+- **Job `instrumented-tests`**: solo `workflow_dispatch`/`schedule`, con
+  emulador, para `connectedDebugAndroidTest` cuando existan fuentes.
 
-Las 242 del baseline: `DomainTest` (Money, calculadora, estados, roles),
-`FlowTest` (53, golden path operación→depósito→verificación→tasa→liquidación→
-pago→finalización, idempotencia, lotes), `SyncHardeningTest` (25),
-`RoomSchemaMigrationTest` (14, todas las migraciones 1→17), `CommandSync*`,
-`OrganizationContextTest`, `SyncUseCaseTest`, `SyncContractTest`,
-`ExchangeParityVectorTest`, `NavGraphTest`, etc.
+## 6. Lo que sigue necesitando dispositivo
 
-## 4. Cobertura (JaCoCo) — medición real y limitación conocida
+Nada implementado hoy (no hay `androidTest`). Candidatos: cámara/OCR,
+permisos, widgets, WorkManager real, Activity/navegación E2E sobre SO.
 
-`jacocoTestReport.xml` / `html/` en `app/app/build/reports/jacoco/` y
-copiados a `artifacts/reports/`.
-
-**Limitación importante (verificada, no supuesta):** JaCoCo + Robolectric no
-atribuye cobertura a las clases cargadas dentro del sandbox de Robolectric
-(clases de `data/`, `application/` y ViewModels aparecen con 0% aunque los
-tests las ejercitan y pasan). Es un problema conocido de classloaders: el
-bytecode reescrito por `SandboxClassLoader` no coincide con los `.class`
-analizados. Por tanto:
-
-- La cobertura medida **solo refleja tests JVM puros**.
-- Paquetes con cobertura real medida: `domain/model` 57.2% líneas,
-  `domain/service` 89.7%, `ui/theme` 56.8%, `ui/reports` 96.2%, más
-  `NavGraph`/`EvidenceImages` parcialmente.
-- `data/local`, `data/repository`, `application`, `di`, `ui` (ViewModels)
-  figuran en 0% **por el artefacto de medición**, no por falta de tests —
-  FlowTest/SyncHardeningTest/AppViewModelTest los ejecutan de verdad.
-
-Se decidió **no imponer umbral global** (sería engañoso con esta limitación)
-y documentar la lectura correcta del reporte. Si se quiere cobertura real de
-la capa Robolectric haría falta otra estrategia (p. ej. cobertura vía
-`connectedDebugAndroidTest` con device, o reformular tests de integración
-como JVM puros donde sea posible — Room lo impide).
-
-## 5. Flujos funcionales cubiertos sin dispositivo
-
-Ya existían y siguen verdes (FlowTest + nuevos):
-
-1. Operación completa: creación → depósito → verificación → tasa → liquidación
-   → pago → finalización, con persistencia real en Room en memoria.
-2. Idempotencia de operaciones, movimientos, payouts y outbox.
-3. Endurecimiento del outbox: adopción, edición de payload, cascadas,
-   dependencias entre comandos (SyncHardeningTest, CommandSyncTest).
-4. Contexto de organización, membresías, verificación remota fail-closed.
-5. Migraciones Room 1→17 con `MigrationTestHelper` sobre esquemas exportados.
-6. Nuevo: ciclo de `AppViewModel` (selección de perfil → carga → tasas →
-   acciones de usuario → logout) con `StandardTestDispatcher`.
-
-No son E2E sobre Activity real: son integraciones JVM con Room/DataStore
-reales y dominio real.
-
-## 6. Snapshots visuales
-
-`ComponentSnapshotsTest` (11 goldens en `app/app/src/test/screenshots/components/`):
-
-- `buttons_{light,dark}`, `fields_chips_{light,dark}`,
-  `domain_cards_{light,dark}`, `state_empty_{light,dark}`,
-  `state_error_light`, `state_loading_light`, `offline_banner`.
-
-Fixtures 100% deterministas (`Instant` fijo, nombres estables, sin red).
-`recordRoborazziDebug` regraba (revisión manual obligatoria — nunca
-actualizar goldens para ocultar diffs); `verifyRoborazziDebug` falla ante
-cualquier diferencia; `compareRoborazziDebug` genera `_compare`/`_actual`.
-
-**Pendiente**: pantallas completas (Login, selección de perfil, Inicio,
-Tasas, Operaciones) — los componentes base ya están; las pantallas requieren
-montar NavHost/estado y son el siguiente incremento natural.
-
-## 7. Comandos locales
-
-Desde la raíz del repo `TuCambio/`:
-
-```bash
-./scripts/test-all.sh        # compile + testDebugUnitTest + verifyRoborazzi + jacoco
-./scripts/test-unit.sh       # solo :app:testDebugUnitTest
-./scripts/test-integration.sh# solo suites Robolectric/Room/DataStore/flujo
-./scripts/test-visual.sh verify|record|compare
-./scripts/coverage.sh        # solo jacocoTestReport
-./scripts/report.sh          # todo + copia evidencias a artifacts/
-```
-
-Filtros directos: `cd app && ./gradlew :app:testDebugUnitTest --tests "com.tucambio.app.ui.AppViewModelTest"`.
-
-## 8. CI (`.github/workflows/ci.yml`)
-
-- **Job principal** `unit-and-visual-tests` (push/PR): JDK 17 + caché Gradle,
-  ejecuta `assembleDebug testDebugUnitTest verifyRoborazziDebug jacocoTestReport`.
-  **Sin emulador, sin ADB, sin `connectedDebugAndroidTest`.**
-  Artefactos: reportes JUnit, cobertura XML/HTML, resultados Roborazzi.
-- **Job `instrumented-tests`**: solo `workflow_dispatch` o `schedule`.
-  Usa `reactivecircus/android-emulator-runner` para `connectedDebugAndroidTest`.
-  Hoy `src/androidTest` está vacío, así que no hay nada que ejecutar aún;
-  el job documenta el cauce para cuando existan pruebas de dispositivo.
-
-## 9. Pruebas que siguen necesitando dispositivo
-
-Ninguna existente (no hay `androidTest`). Candidatas futuras: cámara/OCR
-real, permisos, widgets, WorkManager real, navegación E2E sobre Activity.
-
-## 10. Gaps pendientes
+## 7. Gaps
 
 - Cobertura JaCoCo real de la capa Robolectric (ver §4).
-- Snapshots de pantallas completas, no solo componentes.
-- Tests de límites de operaciones (montos min/máx) si el dominio los define.
-- Umbrales de cobertura progresivos por capa una vez resuelta la limitación.
+- Snapshots de pantallas completas (hoy componentes; las capturas E2E
+  cubren pantallas pero no son baseline).
 - `androidTest` real cuando haga falta validar en dispositivo.
 
-## 11. Estado de verificación
+## 8. Estado de verificación
 
 | Elemento | Implementado | Ejecutado | Pasó |
 |---|---|---|---|
-| Suite JVM+Robolectric (273 tests) | sí | sí | sí (0 fallos) |
-| Snapshots Roborazzi (11) | sí | sí | sí (verify 0 diffs) |
-| JaCoCo XML+HTML | sí | sí | sí (con limitación §4) |
-| Scripts locales | sí | parcial* | — |
-| CI sin emulador | sí | no (sin remoto configurado) | — |
-| Job instrumentado separado | sí | no (sin fuentes androidTest) | — |
+| `unitTests` | sí | sí | sí |
+| `e2eTests` (7 tests, 40 capturas) | sí | sí, 3 ejecuciones seguidas | sí |
+| `visualVerify` (11 goldens en build/) | sí | sí | sí |
+| `coverage` (XML+HTML) | sí | sí | sí (con limitación §4) |
+| `e2eGallery` | sí | sí | sí |
+| `testAll` | sí | sí | sí |
+| CI sin emulador | sí | pendiente de push | — |
+| Job instrumentado separado | sí | no (sin fuentes) | — |
 
-\* Los scripts replican exactamente los comandos Gradle verificados arriba;
-`report.sh` no se ejecutó de punta a punta para no repetir ~48 min de suite,
-pero cada comando que invoca está verificado individualmente.
+Los conteos exactos de tests/cobertura se consultan en los reportes de
+cada ejecución (`build/reports/tests/`, `build/reports/jacoco/`); no se
+copian aquí porque cambian con cada cambio del código.
