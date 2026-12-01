@@ -300,6 +300,19 @@ val MIGRATION_16_17 = object : Migration(16, 17) {
     }
 }
 
+/**
+ * Ventana de gracia de reapertura de caja (spec 11/13, ADR-011): el cierre
+ * congela `reopenWindowEndsAt` al crearse y la configuración guarda los
+ * minutos configurables por ADMIN (defecto 30).
+ */
+val MIGRATION_17_18 = object : Migration(17, 18) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE app_settings ADD COLUMN cajaReopenWindowMinutes INTEGER")
+        db.execSQL("ALTER TABLE caja_closings ADD COLUMN reopenWindowEndsAt INTEGER")
+        db.execSQL("UPDATE app_settings SET cajaReopenWindowMinutes = 30 WHERE `key` = 'app'")
+    }
+}
+
 @Database(
     entities = [
         CurrencyEntity::class,
@@ -327,7 +340,7 @@ val MIGRATION_16_17 = object : Migration(16, 17) {
         OutboxEntryEntity::class,
         RemoteIdMapEntity::class,
     ],
-    version = 17,
+    version = 18,
     exportSchema = true,
 )
 

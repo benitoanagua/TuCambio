@@ -505,8 +505,8 @@ fun CajaScreen(vm: AppViewModel) {
                     label = stringResource(R.string.motivo_de_la_reapertura), modifier = Modifier.fillMaxWidth())
             },
             confirmButton = {
-                TcTextButton(enabled = reason.isNotBlank(), onClick = {
-                    vm.run { cajaUC.reopenCaja(me, id, reason) }
+                TcTextButton(onClick = {
+                    vm.run { cajaUC.reopenCaja(me, id, reason.ifBlank { null }) }
                     reopenTarget = null
                 }) { Text(stringResource(R.string.reabrir)) }
             },

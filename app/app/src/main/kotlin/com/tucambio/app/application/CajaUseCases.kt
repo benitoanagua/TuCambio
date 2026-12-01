@@ -176,6 +176,9 @@ class CajaUseCases(
         val snapshot = balances.entries.joinToString(";") { (code, value) ->
             "$code=${value.setScale(8, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString()}"
         }
+        // Ventana de gracia de reapertura (spec 11/13, ADR-011): se congela
+        // al cerrar según la configuración vigente; null = 30 min por defecto.
+        val reopenWindowMinutes = catalog.settings().cajaReopenWindowMinutes ?: 30
         val closing = CajaClosing(
             id = Ids.newId("caja"),
             closedBy = actor.id,
@@ -185,6 +188,7 @@ class CajaUseCases(
             periodStart = periodStart.takeIf { it > 0 },
             totalsSnapshot = totalsSnapshot.ifBlank { null },
             forceReason = forceReason?.takeIf { it.isNotBlank() && pending > 0 },
+            reopenWindowEndsAt = now + reopenWindowMinutes * 60_000L,
         )
         caja.upsertClosing(closing)
         audit.audit("CajaClosing", closing.id, "CAJA_CLOSED", actor,
@@ -193,22 +197,32 @@ class CajaUseCases(
         return closing
     }
 
-    /** Reabre un cierre para corregirlo; queda trazado y no borra el registro. */
-    suspend fun reopenCaja(actor: UserProfile, closingId: String, reason: String): CajaClosing {
+    /**
+     * Reabre un cierre dentro de su ventana de gracia (spec 11/13, ADR-011):
+     * solo ADMIN, motivo opcional, y únicamente mientras `reopenWindowEndsAt`
+     * siga vigente. El registro reabierto queda en el historial y el
+     * siguiente [closeCaja] recalcula y genera un cierre nuevo que lo
+     * sustituye como vigente.
+     */
+    suspend fun reopenCaja(actor: UserProfile, closingId: String, reason: String?): CajaClosing {
         actor.require(Capability.ADMINISTRAR)
-        require(reason.isNotBlank()) { "La reapertura requiere motivo" }
         val closing = caja.closings().firstOrNull { it.id == closingId }
             ?: error("Cierre inexistente")
-        require(!closing.isReopened) { "El cierre ya fue reabierto" }
+        require(closing.canReopenAt(System.currentTimeMillis())) {
+            "La ventana de gracia para reabrir este cierre ya venció " +
+                "(reopenWindowEndsAt=${closing.reopenWindowEndsAt ?: "sin ventana"})"
+        }
         val reopened = closing.copy(
             reopenedAt = System.currentTimeMillis(),
             reopenedBy = actor.id,
-            reopenReason = reason.trim(),
+            reopenReason = reason?.takeIf { it.isNotBlank() }?.trim(),
         )
         caja.upsertClosing(reopened)
-        audit.audit("CajaClosing", closingId, "CAJA_REOPENED", actor, reason.trim())
+        audit.audit("CajaClosing", closingId, "CAJA_REOPENED", actor,
+            reason?.takeIf { it.isNotBlank() }?.trim() ?: "sin motivo")
         notifications.notify("Cierre reabierto",
-            "${closingId}: $reason", "CajaClosing", closingId)
+            "${closingId}${reason?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: ""}",
+            "CajaClosing", closingId)
         return reopened
     }
 

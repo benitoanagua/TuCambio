@@ -59,6 +59,12 @@ data class AppSettings(
      * Minuto del día UTC para el cierre automático de caja. null = sin cierre programado.
      */
     val cajaClosingTimeMinutes: Int? = null,
+    /**
+     * Ventana de gracia en minutos para reabrir un cierre de caja
+     * (spec 11/13, ADR-011): defecto 30 min; 0 deshabilita la reapertura.
+     * null en filas antiguas se resuelve a 30.
+     */
+    val cajaReopenWindowMinutes: Long? = 30,
     val seedCompleted: Boolean = false,
 )
 
@@ -91,6 +97,16 @@ data class CajaClosing(
     val reopenedAt: Long? = null,
     val reopenedBy: String? = null,
     val reopenReason: String? = null,
+    /**
+     * Fin de la ventana de gracia para reabrir (spec 11/13): congelado al
+     * cerrar según `AppSettings.cajaReopenWindowMinutes`. null en cierres
+     * antiguos se interpreta como ventana expirada.
+     */
+    val reopenWindowEndsAt: Long? = null,
 ) {
     val isReopened: Boolean get() = reopenedAt != null
+
+    /** ¿Se puede reabrir en `now`? Requiere ventana vigente y no reabierto. */
+    fun canReopenAt(now: Long): Boolean =
+        !isReopened && reopenWindowEndsAt != null && now <= reopenWindowEndsAt
 }

@@ -60,8 +60,8 @@ fun PairConfiguration.toEntity(pairIdDefault: String? = null) = PairConfiguratio
     depositWindowTimeZone = depositWindowTimeZone,
 )
 
-fun AppSettingsEntity.toDomain() = AppSettings(roundingModeName, operationExpirationHours, cajaClosingTimeMinutes, seedCompleted)
-fun AppSettings.toEntity() = AppSettingsEntity("app", roundingModeName, operationExpirationHours, cajaClosingTimeMinutes, seedCompleted)
+fun AppSettingsEntity.toDomain() = AppSettings(roundingModeName, operationExpirationHours, cajaClosingTimeMinutes, cajaReopenWindowMinutes, seedCompleted)
+fun AppSettings.toEntity() = AppSettingsEntity("app", roundingModeName, operationExpirationHours, cajaClosingTimeMinutes, cajaReopenWindowMinutes, seedCompleted)
 
 // ── Tasas ────────────────────────────────────────────────────────────
 
@@ -387,10 +387,12 @@ fun NotificationEntry.toEntity() = NotificationEntity(id, title, body, entityTyp
 fun CajaClosingEntity.toDomain() = CajaClosing(
     id, closedBy, closedAt, balancesSnapshot, note,
     periodStart, totalsSnapshot, forceReason, reopenedAt, reopenedBy, reopenReason,
+    reopenWindowEndsAt,
 )
 fun CajaClosing.toEntity() = CajaClosingEntity(
     id, closedBy, closedAt, balancesSnapshot, note,
     periodStart, totalsSnapshot, forceReason, reopenedAt, reopenedBy, reopenReason,
+    reopenWindowEndsAt,
 )
 
 fun UserProfileEntity.toDomain() = UserProfile(

@@ -62,3 +62,13 @@ Por tanto:
 - nueva asociación.
 
 ---
+
+---
+
+# 36. Eventos del cierre de caja
+
+- `CAJA_CLOSED`: cierre emitido, con saldos, totales del período y, si
+  aplica, `forceReason` por pendientes.
+- `CAJA_REOPENED`: reapertura dentro de la ventana de gracia (spec 39);
+  el motivo es opcional y el evento conserva actor y timestamp.
+- Ambas son append-only: el cierre reabierto no se borra ni se edita.

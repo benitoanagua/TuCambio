@@ -48,6 +48,7 @@ data class AppSettingsEntity(
     /** null = sin expiración configurada (política pendiente D04/P09). */
     val operationExpirationHours: Long?,
     val cajaClosingTimeMinutes: Int?,
+    val cajaReopenWindowMinutes: Long?,
     val seedCompleted: Boolean,
 )
 
@@ -329,6 +330,7 @@ data class CajaClosingEntity(
     val reopenedAt: Long?,
     val reopenedBy: String?,
     val reopenReason: String?,
+    val reopenWindowEndsAt: Long?,
 )
 
 // ── Perfiles de usuario (identidad local, PR-21/G-IDP-02) ─────────────

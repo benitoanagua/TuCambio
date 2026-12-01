@@ -359,8 +359,11 @@ class OperationUseCases(
     ): Operation {
         val op = operations.operation(operationId) ?: error("Operación inexistente")
         require(reason.isNotBlank()) { "La cancelación requiere motivo" }
-        return transition(op, OperationStatus.CANCELADA, actor, Capability.OPERAR,
+        val cancelled = transition(op, OperationStatus.CANCELADA, actor, Capability.OPERAR,
             "OPERATION_CANCELLED", reason, expectedVersion) { it.copy(cancelReason = reason) }
+        noteUC.systemNote(operationId,
+            "Operación cancelada por ${actor.displayName}: $reason")
+        return cancelled
     }
 
     /** EN_VERIFICACION → PENDIENTE_LIQUIDACION (aprueba el verificador). */
@@ -371,8 +374,11 @@ class OperationUseCases(
         require(op.appliedRateId != null) {
             "No se puede liquidar sin tasa aplicada al movimiento de origen verificado"
         }
-        return transition(op, OperationStatus.PENDIENTE_LIQUIDACION, actor,
+        val approved = transition(op, OperationStatus.PENDIENTE_LIQUIDACION, actor,
             Capability.VERIFICAR, "OPERATION_APPROVED", expectedVersion = expectedVersion)
+        noteUC.systemNote(operationId,
+            "Operación aprobada para liquidación por ${actor.displayName}")
+        return approved
     }
 
     /**
@@ -619,6 +625,9 @@ class OperationUseCases(
         if (movingToReview) {
             notifications.notify("Operación en verificación",
                 "${op.id}: origen verificado, tasa aplicada", "Operation", op.id)
+            noteUC.systemNote(op.id,
+                "Origen verificado: tasa ${rate.id} aplicada; monto final " +
+                    "${finalAmount.toPlainString()} ${finalAmount.currencyCode}")
         }
     }
 
@@ -904,6 +913,9 @@ class OperationUseCases(
             }
             outbox?.record(actor, SyncPayloads.finalizeSettlement(op, payout, destinationMovement))
         }
+        noteUC.systemNote(operationId,
+            "Operación finalizada: recepción confirmada por ${actor.displayName} " +
+                "por ${payout.amount.toPlainString()} ${payout.amount.currencyCode}")
         return operations.operation(op.id) ?: op
     }
 

@@ -389,3 +389,25 @@ class DepositWindowTest {
     }
 }
 
+
+class CajaClosingWindowTest {
+    private fun closing(reopenWindowEndsAt: Long?, reopenedAt: Long? = null) = CajaClosing(
+        id = "caja-1", closedBy = "admin", closedAt = 1_000L,
+        balancesSnapshot = "", note = null, reopenWindowEndsAt = reopenWindowEndsAt,
+        reopenedAt = reopenedAt,
+    )
+
+    @Test
+    fun `ventana de gracia permite reabrir solo dentro del plazo`() {
+        val c = closing(reopenWindowEndsAt = 31 * 60_000L)
+        assertTrue(c.canReopenAt(30 * 60_000L))
+        assertTrue(c.canReopenAt(31 * 60_000L))
+        assertFalse(c.canReopenAt(31 * 60_000L + 1))
+    }
+
+    @Test
+    fun `sin ventana o ya reabierto no permite reapertura`() {
+        assertFalse(closing(reopenWindowEndsAt = null).canReopenAt(0))
+        assertFalse(closing(reopenWindowEndsAt = 60_000L, reopenedAt = 1L).canReopenAt(0))
+    }
+}
