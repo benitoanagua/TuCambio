@@ -31,7 +31,7 @@ El contenido no debe quedar centrado arbitrariamente si eso rompe las líneas de
 
 ## 4. Componentes
 
-Los componentes de `ui/components/` son el vocabulario oficial: `TcButtons`, `TcCard`, `TcTextField`, `TcChips`, `TcFeedback`, `TcStatePanel`, `TcTileGrid`, `TcOfflineBanner`, `MoneyDisplay`. Los componentes de dominio (`TcOperationCard`, `TcRateCard`…) se construyen según `COMPONENTS.md` §2. Las pantallas usan exclusivamente la API `Tc*`.
+Los componentes de `ui/components/` son el vocabulario oficial: `TcButtons`, `TcCard`, `TcTextField`, `TcChips`, `TcTiles` (Content Switcher / Selectable Tile), `TcFeedback`, `TcStatePanel`, `TcTileGrid`, `TcBottomNav`, `TcOfflineBanner`, `MoneyDisplay`. Los componentes de dominio (`TcOperationCard`, `TcRateCard`…) se construyen según `COMPONENTS.md` §2. Las pantallas usan exclusivamente la API `Tc*`.
 
 Antes de crear otro componente:
 

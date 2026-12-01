@@ -4,6 +4,9 @@
 **Parcialmente reemplaza:** ADR-028 (iconografía y estilo; el resto de
 ADR-028 — adopción incremental del sistema `Tc*`, documentación en
 `docs/design-system/`, prefijo `Tc*` — sigue vigente).
+**Enmendado por:** ADR-045 (barra inferior ≤5 destinos),
+ADR-046 (`TcFloatingActionButton` eliminado — Carbon no define FAB;
+selección exclusiva con `TcContentSwitcher`/`TcSelectableTile`).
 
 ## Contexto
 
@@ -47,8 +50,9 @@ que la especificación debe implementarse de forma nativa.
    `TcBottomNav` (side-nav equivalente móvil: items icono+etiqueta,
    indicador de 3 dp), `TcAlertDialog` (modal layer-01, esquinas
    rectas, footer de acciones), `TcCheckbox` (caja cuadrada 16/24 dp),
-   `TcFloatingActionButton` (botón primario cuadrado flotante — Carbon
-   no define FAB), chips/tag píldora, botón primario/secundario/
+   `TcFloatingActionButton` *(retirado en ADR-046: Carbon no define
+   FAB; las acciones primarias de lista viven en el encabezado)*,
+   chips/tag píldora, botón primario/secundario/
    terciario/peligro. Radio y Switch se conservan de M3 por ser
    circular/píldora, visualmente equivalentes a los controles Carbon.
 

@@ -528,12 +528,14 @@ fun CajaScreen(vm: AppViewModel) {
                         }
                     }
                     TcTextField(adjAmount, { adjAmount = it }, label = stringResource(R.string.monto), singleLine = true)
-                    Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
-                        TcFilterChip(selected = adjDirection == MovementDirection.INGRESO,
-                            onClick = { adjDirection = MovementDirection.INGRESO }, label = stringResource(R.string.ingreso))
-                        TcFilterChip(selected = adjDirection == MovementDirection.EGRESO,
-                            onClick = { adjDirection = MovementDirection.EGRESO }, label = stringResource(R.string.egreso))
-                    }
+                    TcContentSwitcher(
+                        options = listOf(
+                            TcSwitcherOption(MovementDirection.INGRESO, stringResource(R.string.ingreso)),
+                            TcSwitcherOption(MovementDirection.EGRESO, stringResource(R.string.egreso)),
+                        ),
+                        selected = adjDirection,
+                        onSelect = { adjDirection = it },
+                    )
                     TcTextField(adjReason, { adjReason = it }, label = stringResource(R.string.motivo_obligatorio))
                 }
             },

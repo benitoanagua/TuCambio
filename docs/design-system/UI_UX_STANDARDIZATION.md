@@ -111,6 +111,7 @@ Las pantallas usan los componentes `Tc*` de feedback para confirmaciones; los ed
 - cuando un dashboard tiene dos elementos, usar `columns = 2` en vez de reservar una tercera celda vacía;
 - cuando hay tres elementos en una grilla de tres columnas, el tercer elemento puede cerrar la fila sin introducir una altura o gutter diferente;
 - no compensar manualmente alturas con `height`, `fillMaxHeight` o paddings asimétricos si `TcTileGrid` puede resolverlo.
+- los tiles de métrica/KPI usan fondo neutro `layer-01` con borde sutil y número en heading (ADR-046): la señal de estado, si hace falta, es una franja de soporte de 4 dp (`TcComponentTokens.MetricTile.AccentStrip`) o un `Tag` semántico — **nunca fondo saturado**.
 
 ### 5.1 Accesos rápidos
 

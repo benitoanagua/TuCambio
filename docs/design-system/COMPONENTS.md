@@ -19,6 +19,10 @@ Los nombres y APIs son propios de TuCambio. La referencia externa orienta compor
 | `TcCard` | `TcCard.kt` | Superficie y agrupación |
 | `TcTextField` | `TcTextField.kt` | Entrada de datos con estado de validación |
 | `TcStatusChip` | `TcChips.kt` | Estado compacto |
+| `TcFilterChip` | `TcChips.kt` | Filtro/acción auxiliar; **no** para selección exclusiva (ADR-046) |
+| `TcContentSwitcher` | `TcTiles.kt` | Selección exclusiva corta que alterna contexto (p. ej. Compra/Venta) |
+| `TcSelectableTile` | `TcTiles.kt` | Opción exclusiva de una fila (par de monedas, destino, contraparte) |
+| `TcBottomNav` | `TcBottomNav.kt` | Navegación inferior, máximo 5 destinos (ADR-045) |
 | `TcLoading`, `TcErrorState`, `TcConfirmationDialog` | `TcFeedback.kt` | Carga, error recuperable, confirmación crítica |
 | `TcStatePanel` | `TcStatePanel.kt` | Estado vacío / informativo |
 | `TcTileGrid` | `TcTileGrid.kt` | Dashboard |
@@ -49,7 +53,9 @@ Diferencias deliberadas respecto al origen:
 | Checkbox | `TcCheckbox` (caja cuadrada) |
 | Radio / toggle | `RadioButton` / `Switch` M3 (equivalentes visuales Carbon) |
 | Tabs | `TcFilterChip` / navegación por estado |
-| Tile | `TcCard` (clickable/selectable) |
+| Content switcher | `TcContentSwitcher` (selección exclusiva corta) |
+| Selectable tile / radio tile | `TcSelectableTile` (borde 2 dp `interactive` + check) |
+| Tile | `TcCard` (clickable) / `TcSelectableTile` (selección) |
 | Tag | `TcStatusChip` (píldora) |
 | Inline notification | `TcOfflineBanner`, `TcStatePanel` |
 | Toast notification | `SnackbarHost` con tokens Carbon |
@@ -58,6 +64,7 @@ Diferencias deliberadas respecto al origen:
 | Progress / steps | `CircularProgressIndicator` en `TcLoading` |
 | Loading / skeleton | `TcLoading` |
 | Header / side nav | `TcTopBar`, `TcBottomNav` |
+| Floating action button | **No existe en Carbon** — `TcPrimaryButton` con icono en el `actions` del `TcPageHeader` (ADR-046) |
 | Structured list | `LazyColumn` + `Tc*Card` |
 | Breadcrumb | `TcTopBar` (título de ruta) |
 | Date/time picker | `TcTextField` con formato validado |

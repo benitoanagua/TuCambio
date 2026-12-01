@@ -231,12 +231,11 @@ private fun UsersAdmin(vm: AppViewModel) {
                 Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                     TcTextField(newName, { newName = it },
                         label = stringResource(R.string.nombre_visible), singleLine = true)
-                    Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
-                        Role.entries.forEach { r ->
-                            TcFilterChip(selected = newRole == r, onClick = { newRole = r },
-                                label = r.label)
-                        }
-                    }
+                    TcContentSwitcher(
+                        options = Role.entries.map { r -> TcSwitcherOption(r, r.label) },
+                        selected = newRole,
+                        onSelect = { newRole = it },
+                    )
                     TcTextField(newPin, { newPin = it.filter(Char::isDigit).take(8) },
                         label = stringResource(R.string.pin_min_4), singleLine = true)
                 }
@@ -495,17 +494,20 @@ private fun CounterpartiesAdmin(vm: AppViewModel) {
                         label = stringResource(R.string.nombre), singleLine = true,
                         modifier = Modifier.fillMaxWidth())
                     Text(stringResource(R.string.tipo))
-                    CounterpartyKind.entries.forEach { k ->
-                        TcFilterChip(selected = kind == k, onClick = { kind = k },
-                            label = k.label)
-                    }
+                    TcContentSwitcher(
+                        options = CounterpartyKind.entries.map { k -> TcSwitcherOption(k, k.label) },
+                        selected = kind,
+                        onSelect = { kind = it },
+                    )
                     if (kind != CounterpartyKind.SUCURSAL && counterparties.any { it.kind == CounterpartyKind.SUCURSAL && it.active }) {
                         Text(stringResource(R.string.agrupar_bajo_sucursal_opcional))
                         counterparties.filter { it.kind == CounterpartyKind.SUCURSAL && it.active }
                             .forEach { s ->
-                                TcFilterChip(selected = parentId == s.id,
+                                TcSelectableTile(
+                                    label = s.name,
+                                    selected = parentId == s.id,
                                     onClick = { parentId = if (parentId == s.id) null else s.id },
-                                    label = s.name)
+                                )
                             }
                     }
                 }
@@ -885,23 +887,27 @@ private fun DestinationsAdmin(vm: AppViewModel) {
                         }
                     }
                     Text(stringResource(R.string.canal))
-                    ChannelType.entries.forEach { type ->
-                        TcFilterChip(selected = channel == type, onClick = { channel = type }, label = type.label)
-                    }
+                    TcContentSwitcher(
+                        options = ChannelType.entries.map { t -> TcSwitcherOption(t, t.label) },
+                        selected = channel,
+                        onSelect = { channel = it },
+                    )
                     TcTextField(holder, { holder = it }, label = stringResource(R.string.titular_opcional), singleLine = true)
                     TcTextField(account, { account = it }, label = stringResource(R.string.cuenta_bancaria), singleLine = true)
                     TcTextField(wallet, { wallet = it }, label = stringResource(R.string.direccion_de_billetera), singleLine = true)
                     TcTextField(qr, { qr = it }, label = stringResource(R.string.payload_qr), singleLine = true)
                     Text(stringResource(R.string.verificacion))
-                    VerificationMethod.entries.forEach { method ->
-                        TcFilterChip(selected = verification == method, onClick = { verification = method },
-                            label = method.label)
-                    }
+                    TcContentSwitcher(
+                        options = VerificationMethod.entries.map { m -> TcSwitcherOption(m, m.label) },
+                        selected = verification,
+                        onSelect = { verification = it },
+                    )
                     Text(stringResource(R.string.sentido_del_canal))
-                    DestinationDirection.entries.forEach { dir ->
-                        TcFilterChip(selected = direction == dir, onClick = { direction = dir },
-                            label = dir.label)
-                    }
+                    TcContentSwitcher(
+                        options = DestinationDirection.entries.map { d -> TcSwitcherOption(d, d.label) },
+                        selected = direction,
+                        onSelect = { direction = it },
+                    )
                     if (direction == DestinationDirection.PAGO) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TcCheckbox(checked = thirdParty, onCheckedChange = { thirdParty = it })
@@ -1189,10 +1195,11 @@ fun MyDestinationsScreen(vm: AppViewModel) {
                         }
                     }
                     Text(stringResource(R.string.canal))
-                    ChannelType.entries.forEach { t ->
-                        TcFilterChip(selected = channel == t, onClick = { channel = t },
-                            label = t.label)
-                    }
+                    TcContentSwitcher(
+                        options = ChannelType.entries.map { t -> TcSwitcherOption(t, t.label) },
+                        selected = channel,
+                        onSelect = { channel = it },
+                    )
                     TcTextField(holder, { holder = it }, label = stringResource(R.string.titular_2), singleLine = true)
                     TcTextField(account, { account = it }, label = stringResource(R.string.cuenta_bancaria), singleLine = true)
                     TcTextField(wallet, { wallet = it }, label = stringResource(R.string.direccion_de_billetera), singleLine = true)

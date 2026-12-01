@@ -38,19 +38,24 @@ fun OperationsScreen(vm: AppViewModel, onOpen: (String) -> Unit, onCreate: () ->
             if (me?.role == Role.SOCIO) list.filter { it.ownerId == me.id } else list
         }
 
-    Scaffold(
-        floatingActionButton = {
-            if (me?.can(Capability.OPERAR) == true) {
-                TcFloatingActionButton(onClick = onCreate) { Icon(TcIcons.Add, stringResource(R.string.nueva_operacion)) }
+    LazyColumn(
+        Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()),
+        contentPadding = PaddingValues(vertical = TcSpacing.Space06),
+        verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
+    ) {
+        item {
+            // ADR-046: Carbon no tiene FAB; la acción primaria va en el
+            // encabezado de la lista.
+            TcPageHeader(stringResource(R.string.operaciones)) {
+                if (me?.can(Capability.OPERAR) == true) {
+                    TcPrimaryButton(onClick = onCreate) {
+                        Icon(TcIcons.Add, contentDescription = null, modifier = Modifier.size(TcIcons.Md))
+                        Spacer(Modifier.width(TcSpacing.Space02))
+                        Text(stringResource(R.string.nueva_operacion))
+                    }
+                }
             }
-        },
-    ) { padding ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(padding).padding(horizontal = TcScreenMargin()),
-            contentPadding = PaddingValues(vertical = TcSpacing.Space06),
-            verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
-        ) {
-            item { TcPageHeader(stringResource(R.string.operaciones)) }
+        }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
                     item {
@@ -77,7 +82,6 @@ fun OperationsScreen(vm: AppViewModel, onOpen: (String) -> Unit, onCreate: () ->
             items(visible, key = { it.id }) { op ->
                 TcOperationCard(op, onClick = { onOpen(op.id) })
             }
-        }
     }
 }
 
@@ -129,25 +133,33 @@ fun OperationCreateScreen(vm: AppViewModel, onDone: () -> Unit) {
         item { TcPageHeader(stringResource(R.string.nueva_operacion)) }
         item {
             TcSection(title = stringResource(R.string.tipo)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
-                    CommercialType.entries.forEach { t ->
-                        TcFilterChip(selected = type == t, onClick = { type = t }, label = t.label)
-                    }
-                }
+                // ADR-046: Compra/Venta es una selección exclusiva corta →
+                // Content Switcher de Carbon, no chips.
+                TcContentSwitcher(
+                    options = CommercialType.entries.map {
+                        TcSwitcherOption(it, it.label)
+                    },
+                    selected = type,
+                    onSelect = { type = it },
+                )
             }
         }
         item {
             TcSection(title = stringResource(R.string.par_de_monedas)) {
-                TcCard {
+                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
                     pairs.filter { it.enabled }.forEach { p ->
-                        Row(
-                            Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space02 / 2),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text("${p.baseCurrencyCode} / ${p.quoteCurrencyCode}", style = TcType.Body02, color = TcColor.TextPrimary)
-                            RadioButton(selected = pairId == p.id, onClick = { pairId = p.id })
+                        // Dirección según tipo: COMPRA entregas base y recibes
+                        // quote; VENTA al revés.
+                        val (give, get) = when (type) {
+                            CommercialType.COMPRA -> p.baseCurrencyCode to p.quoteCurrencyCode
+                            CommercialType.VENTA -> p.quoteCurrencyCode to p.baseCurrencyCode
                         }
+                        TcSelectableTile(
+                            label = "${p.baseCurrencyCode} / ${p.quoteCurrencyCode}",
+                            subtitle = "Entregas $give · recibes $get",
+                            selected = pairId == p.id,
+                            onClick = { pairId = p.id },
+                        )
                     }
                 }
             }
@@ -531,15 +543,13 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (St
                                 }
                             }
                             if (me.can(Capability.OPERAR)) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
-                                    noteKinds.forEach { k ->
-                                        TcFilterChip(
-                                            selected = noteKind == k,
-                                            onClick = { noteKind = k },
-                                            label = k.label,
-                                        )
-                                    }
-                                }
+                                TcContentSwitcher(
+                                    options = noteKinds.map { k ->
+                                        TcSwitcherOption(value = k, label = k.label)
+                                    },
+                                    selected = noteKind,
+                                    onSelect = { noteKind = it },
+                                )
                                 TcTextField(noteBody, { noteBody = it },
                                     label = stringResource(R.string.agregar_nota))
                                 TcSecondaryButton(enabled = noteBody.isNotBlank(), onClick = {
@@ -624,21 +634,24 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String, onNavigate: (St
                 containerColor = TcColor.SuperficiePrimaria,
                 title = { Text(stringResource(R.string.seleccionar_destino), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
                 text = {
-                    Column {
+                    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
                         destinations.forEach { d ->
-                            TcTextButton(onClick = {
-                                vm.run {
-                                    if (destPickerForOwner) {
-                                        opUC.confirmPayoutDestination(me, op.id, d.id, op.version)
-                                    } else {
-                                        opUC.requestLiquidation(me, op.id, d.id, op.version)
+                            TcSelectableTile(
+                                label = "${d.label} — ${d.institution}",
+                                subtitle = "${d.currencyCode}" +
+                                    if (d.thirdParty) " · cuenta de terceros" else "",
+                                selected = false,
+                                onClick = {
+                                    vm.run {
+                                        if (destPickerForOwner) {
+                                            opUC.confirmPayoutDestination(me, op.id, d.id, op.version)
+                                        } else {
+                                            opUC.requestLiquidation(me, op.id, d.id, op.version)
+                                        }
                                     }
-                                }
-                                showDestPicker = false
-                            }, modifier = Modifier.fillMaxWidth()) {
-                                Text("${d.label} — ${d.institution} (${d.currencyCode})" +
-                                    if (d.thirdParty) " · cuenta de terceros" else "")
-                            }
+                                    showDestPicker = false
+                                },
+                            )
                         }
                         if (destinations.isEmpty()) {
                             Text("No hay destinos vigentes para ${op.targetCurrencyCode}",

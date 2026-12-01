@@ -398,42 +398,7 @@ object DarkColors {
     val TextMuted: Color = DarkTcPalette.textMuted
 }
 
-// Acentos categóricos para tiles/widgets (métricas del dashboard, badges de
-// categoría). Cada tono viene del mismo grado de saturación (~60, "mid-tone
-// fuerte") para que ningún color domine visualmente sobre los demás, y cada
-// uno trae su propio par onX ya verificado por contraste — así ningún tile
-// vuelve a quedar con texto illegible sobre su propio fondo (ver Yellow,
-// que necesita texto oscuro y no blanco).
-object TcAccent {
-    val Blue = Color(0xFF0043CE)
-    val OnBlue = Color(0xFFFFFFFF)
+// NOTA (ADR-046): no existen acentos categóricos saturados para tiles.
+// Los tiles de métricas usan fondos neutros layer-* con franja de soporte;
+// TcAccent/TcElevationColors se eliminaron para impedir la regresión.
 
-    val Teal = Color(0xFF005D5D)
-    val OnTeal = Color(0xFFFFFFFF)
-
-    val Purple = Color(0xFF6929C4)
-    val OnPurple = Color(0xFFFFFFFF)
-
-    val Green = Color(0xFF198038)
-    val OnGreen = Color(0xFFFFFFFF)
-
-    val Yellow = Color(0xFFF1C21B)
-    val OnYellow = Color(0xFF161616)
-
-    val Magenta = Color(0xFFD02670)
-    val OnMagenta = Color(0xFFFFFFFF)
-
-    val Red = Color(0xFFDA1E28)
-    val OnRed = Color(0xFFFFFFFF)
-
-    val Gray = Color(0xFF525252)
-    val OnGray = Color(0xFFFFFFFF)
-}
-
-@Suppress("Unused")
-object TcElevationColors {
-    val E1: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainerLow
-    val E2: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainer
-    val E3: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainerHigh
-    val E4: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainerHighest
-}

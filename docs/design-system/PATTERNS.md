@@ -44,6 +44,13 @@ Secuencia recomendada:
 
 Validar cerca del campo y evitar bloquear la acción antes de que el usuario tenga suficiente información para corregir.
 
+### Selección exclusiva (ADR-046)
+
+- **Selección exclusiva corta que alterna contexto** (p. ej. Compra/Venta, Ingreso/Egreso, rol Origen/Destino): `TcContentSwitcher` — control segmentado con borde inferior `interactive` en la opción activa.
+- **Opción exclusiva con contexto** (par de monedas, moneda, destino de pago, contraparte): `TcSelectableTile` — fila completa, borde 2 dp `interactive` + check al seleccionar.
+- `TcFilterChip` queda para **filtros y acciones auxiliares**, nunca para selección exclusiva del modelo del formulario.
+- Las acciones primarias de lista ("Nueva operación", "Registrar movimiento") viven en el `actions` del `TcPageHeader`: **Carbon no tiene FAB**.
+
 ## 6. Confirmación crítica
 
 Para cierre de caja, finalización de liquidación, rechazo, cancelación y otras acciones irreversibles:

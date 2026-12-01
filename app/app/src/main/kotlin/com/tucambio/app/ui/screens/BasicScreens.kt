@@ -158,19 +158,20 @@ fun MoreScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
         item {
             TcSection(title = stringResource(R.string.apariencia)) {
                 TcCard {
-                    Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
-                        ThemeMode.entries.forEach { mode ->
-                            TcFilterChip(
-                                selected = themeMode == mode,
-                                onClick = { vm.setThemeMode(mode) },
+                    TcContentSwitcher(
+                        options = ThemeMode.entries.map { mode ->
+                            TcSwitcherOption(
+                                value = mode,
                                 label = when (mode) {
                                     ThemeMode.LIGHT -> "Claro"
                                     ThemeMode.DARK -> "Oscuro"
                                     ThemeMode.SYSTEM -> "Sistema"
                                 },
                             )
-                        }
-                    }
+                        },
+                        selected = themeMode,
+                        onSelect = { vm.setThemeMode(it) },
+                    )
                 }
             }
         }

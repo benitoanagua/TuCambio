@@ -1,5 +1,6 @@
 package com.tucambio.app.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.*
@@ -122,23 +123,36 @@ private fun VigenteRateCards(vm: AppViewModel) {
     }
 }
 
-/** Tile de métrica con acento de categoría. */
+/**
+ * Tile de métrica Carbon (ADR-046): fondo neutro `layer-01` con borde
+ * sutil, número en heading y, si hace falta señal de estado, una franja
+ * de soporte de 4 dp — nunca fondo saturado.
+ */
 @Composable
 private fun MetricTile(
     value: String,
     label: String,
-    containerColor: Color = TcElevationColors.E3,
-    contentColor: Color = TcColor.TextPrimary,
+    accent: Color? = null,
 ) {
-    TcCard(
-        modifier = Modifier.fillMaxHeight(),
-        containerColor = containerColor,
-        contentColor = contentColor,
-    ) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            MoneyDisplay(value, size = MoneySize.Medium, color = contentColor)
-            Spacer(Modifier.height(TcSpacing.XS))
-            Text(label, style = TcTypography.LabelSmall, color = contentColor)
+    Box(Modifier.fillMaxHeight()) {
+        TcCard(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = TcColor.SuperficieSecundaria,
+        ) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                MoneyDisplay(value, size = MoneySize.Medium, color = TcColor.TextPrimary)
+                Spacer(Modifier.height(TcSpacing.XS))
+                Text(label, style = TcTypography.LabelSmall, color = TcColor.TextSecondary)
+            }
+        }
+        if (accent != null) {
+            Box(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .width(TcComponentTokens.MetricTile.AccentStrip)
+                    .fillMaxHeight()
+                    .background(accent),
+            )
         }
     }
 }
@@ -310,11 +324,11 @@ private fun HomeOperaciones(
             TcTileGrid(columns = 2, modifier = Modifier.fillMaxWidth()) {
                 tile(span = 1) {
                     MetricTile(pendingVerify.toString(), stringResource(R.string.por_verificar),
-                        containerColor = TcAccent.Yellow, contentColor = TcAccent.OnYellow)
+                        accent = TcColor.Warning)
                 }
                 tile(span = 1) {
                     MetricTile(openInc.toString(), stringResource(R.string.incidencias_abiertas),
-                        containerColor = TcAccent.Green, contentColor = TcAccent.OnGreen)
+                        accent = TcColor.Success)
                 }
                 tile(span = 1) {
                     MetricTile(declaredMovs.toString(), stringResource(R.string.movimientos_declarados))
@@ -435,11 +449,11 @@ private fun HomeAdmin(
             TcTileGrid(columns = 2, modifier = Modifier.fillMaxWidth()) {
                 tile(span = 1) {
                     MetricTile(pendingVerify.toString(), stringResource(R.string.pendientes),
-                        containerColor = TcAccent.Yellow, contentColor = TcAccent.OnYellow)
+                        accent = TcColor.Warning)
                 }
                 tile(span = 1) {
                     MetricTile(openInc.toString(), stringResource(R.string.incidencias_abiertas),
-                        containerColor = TcAccent.Green, contentColor = TcAccent.OnGreen)
+                        accent = TcColor.Success)
                 }
                 tile(span = 1) {
                     MetricTile(unassoc.toString(), stringResource(R.string.movimientos_sin_asociar))

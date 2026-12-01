@@ -34,19 +34,24 @@ fun MovementsScreen(vm: AppViewModel, onOpen: (String) -> Unit, onCreate: () -> 
         if (showUnassociated) m.operationId == null else true
     }
 
-    Scaffold(
-        floatingActionButton = {
-            if (me?.can(Capability.OPERAR) == true) {
-                TcFloatingActionButton(onClick = onCreate) { Icon(TcIcons.Add, stringResource(R.string.registrar_movimiento)) }
+    LazyColumn(
+        Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()),
+        contentPadding = PaddingValues(vertical = TcSpacing.Space06),
+        verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
+    ) {
+        item {
+            // ADR-046: Carbon no tiene FAB; la acción primaria va en el
+            // encabezado de la lista.
+            TcPageHeader(stringResource(R.string.movimientos)) {
+                if (me?.can(Capability.OPERAR) == true) {
+                    TcPrimaryButton(onClick = onCreate) {
+                        Icon(TcIcons.Add, contentDescription = null, modifier = Modifier.size(TcIcons.Md))
+                        Spacer(Modifier.width(TcSpacing.Space02))
+                        Text(stringResource(R.string.registrar_movimiento))
+                    }
+                }
             }
-        },
-    ) { padding ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(padding).padding(horizontal = TcScreenMargin()),
-            contentPadding = PaddingValues(vertical = TcSpacing.Space06),
-            verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
-        ) {
-            item { TcPageHeader(stringResource(R.string.movimientos)) }
+        }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
                     TcFilterChip(selected = !showUnassociated, onClick = { showUnassociated = false }, label = stringResource(R.string.todos))
@@ -65,7 +70,6 @@ fun MovementsScreen(vm: AppViewModel, onOpen: (String) -> Unit, onCreate: () -> 
             items(visible, key = { it.id }) { m ->
                 TcMovementCard(m, onClick = { onOpen(m.id) })
             }
-        }
     }
 }
 
@@ -244,21 +248,23 @@ fun RegisterMovementScreen(vm: AppViewModel, onDone: () -> Unit) {
                 TcCard {
                     Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
                         currencies.filter { it.enabled }.forEach { c ->
-                            Row(
-                                Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space02 / 2),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text("${c.code} — ${c.name}", style = TcType.Body02, color = TcColor.TextPrimary)
-                                RadioButton(selected = currency == c.code, onClick = { currency = c.code })
-                            }
+                            TcSelectableTile(
+                                label = "${c.code} — ${c.name}",
+                                selected = currency == c.code,
+                                onClick = { currency = c.code },
+                            )
                         }
                         TcTextField(amount, { amount = it }, label = stringResource(R.string.monto), singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                        Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
-                            TcFilterChip(selected = direction == MovementDirection.INGRESO, onClick = { direction = MovementDirection.INGRESO }, label = stringResource(R.string.ingreso))
-                            TcFilterChip(selected = direction == MovementDirection.EGRESO, onClick = { direction = MovementDirection.EGRESO }, label = stringResource(R.string.egreso))
-                        }
+                        // ADR-046: dirección es selección exclusiva corta →
+                        // Content Switcher, no chips.
+                        TcContentSwitcher(
+                            options = MovementDirection.entries.map {
+                                TcSwitcherOption(it, it.label)
+                            },
+                            selected = direction,
+                            onSelect = { direction = it },
+                        )
                     }
                 }
             }
@@ -317,18 +323,24 @@ fun RegisterMovementScreen(vm: AppViewModel, onDone: () -> Unit) {
             containerColor = TcColor.SuperficiePrimaria,
             title = { Text(stringResource(R.string.seleccionar_contraparte), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
             text = {
-                Column {
-                    TcTextButton(onClick = {
-                        selectedCounterparty = null
-                        showCpPicker = false
-                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ninguna)) }
-                    counterparties.filter { it.active }.forEach { cp ->
-                        TcTextButton(onClick = {
-                            selectedCounterparty = cp
+                Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
+                    TcSelectableTile(
+                        label = stringResource(R.string.ninguna),
+                        selected = selectedCounterparty == null,
+                        onClick = {
+                            selectedCounterparty = null
                             showCpPicker = false
-                        }, modifier = Modifier.fillMaxWidth()) {
-                            Text("${cp.name} — ${cp.kind.label}")
-                        }
+                        },
+                    )
+                    counterparties.filter { it.active }.forEach { cp ->
+                        TcSelectableTile(
+                            label = "${cp.name} — ${cp.kind.label}",
+                            selected = selectedCounterparty?.id == cp.id,
+                            onClick = {
+                                selectedCounterparty = cp
+                                showCpPicker = false
+                            },
+                        )
                     }
                     if (counterparties.none { it.active }) {
                         Text(stringResource(R.string.no_hay_contrapartes_activas), style = TcType.Body01, color = TcColor.TextSecondary)
@@ -499,13 +511,14 @@ fun MovementDetailScreen(vm: AppViewModel, movementId: String, onOpenOperation: 
                 containerColor = TcColor.SuperficiePrimaria,
                 title = { Text(stringResource(R.string.asociar_movimiento), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
                 text = {
-                    Column {
-                        Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
-                            TcFilterChip(selected = selectedRole == MovementOperationRole.ORIGEN,
-                                onClick = { selectedRole = MovementOperationRole.ORIGEN }, label = stringResource(R.string.origen))
-                            TcFilterChip(selected = selectedRole == MovementOperationRole.DESTINO,
-                                onClick = { selectedRole = MovementOperationRole.DESTINO }, label = stringResource(R.string.destino))
-                        }
+                    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                        TcContentSwitcher(
+                            options = MovementOperationRole.entries.map {
+                                TcSwitcherOption(it, it.label)
+                            },
+                            selected = selectedRole,
+                            onSelect = { selectedRole = it },
+                        )
                         candidates.forEach { op ->
                             TcTextButton(onClick = { selectedOp = op.id }, modifier = Modifier.fillMaxWidth()) {
                                 Text("${op.id.take(13)} — ${op.status.label} (${formatMoneyShort(op.requestedAmount)})")

@@ -16,6 +16,12 @@ import org.junit.Test
  * d) Todo `Icon(` accionable declara `contentDescription` (posicional o
  *    nombrado); los targets táctiles se verifican vía tokens (TouchTarget
  *    = 48 dp) y el test de contraste WCAG existente.
+ * e) (ADR-045) La barra inferior no supera 5 destinos.
+ * f) (ADR-046) No existe FAB (`TcFloatingActionButton`/`FloatingActionButton`)
+ *    ni acentos saturados (`TcAccent`, `TcElevationColors`) — fondos de
+ *    tiles solo roles `layer-*`/`field`.
+ * g) Todo archivo que pinta `Icon(` importa `TcIcons` (los vectores salen
+ *    del set Carbon, no de Material ni de drawables sueltos).
  */
 class CarbonRulesTest {
 
@@ -106,5 +112,58 @@ class CarbonRulesTest {
         assertTrue(TcSpacing.ControlLarge.value.toInt() >= 48)
         assertTrue(TcIcons.Md.value.toInt() == 20)
         assertTrue(TcIcons.Lg.value.toInt() == 24)
+    }
+
+    @Test
+    fun bottomBarHasAtMostFiveDestinations() {
+        assertTrue(
+            "ADR-045: la barra inferior admite máximo 5 destinos",
+            com.tucambio.app.ui.NavGraph.bottomBarRoutes.size <= 5,
+        )
+    }
+
+    @Test
+    fun noFloatingActionButton() {
+        val offenders = sources()
+            .filter { f ->
+                val text = f.readText()
+                text.contains("TcFloatingActionButton") ||
+                    Regex("""\bFloatingActionButton\b""").containsMatchIn(text)
+            }
+            .map { it.path }
+        assertTrue("Carbon no define FAB; usar TcPrimaryButton en encabezado: $offenders", offenders.isEmpty())
+    }
+
+    @Test
+    fun noSaturatedAccentTokens() {
+        val offenders = sources()
+            .filter { !isThemeFile(it) }
+            .filter { f ->
+                val text = f.readText()
+                text.contains("TcAccent") || text.contains("TcElevationColors")
+            }
+            .map { it.path }
+        assertTrue("Fondos saturados prohibidos (ADR-046): $offenders", offenders.isEmpty())
+    }
+
+    @Test
+    fun iconsComeFromTcIcons() {
+        // Todo archivo que pinta Icon( debe importar el set Carbon TcIcons;
+        // combinado con la prohibición de material.icons, el vector solo
+        // puede venir de TcIcons.* o de un parámetro tipado ImageVector.
+        val offenders = mutableListOf<String>()
+        sources().forEach { f ->
+            val text = f.readText()
+            val usesIcon = text.lines().any {
+                Regex("""\bIcon\(""").containsMatchIn(it) && !it.trimStart().startsWith("import ")
+            }
+            if (usesIcon &&
+                !text.contains("com.tucambio.app.ui.theme.TcIcons") &&
+                !text.contains("com.tucambio.app.ui.theme.*")
+            ) {
+                offenders += f.path
+            }
+        }
+        assertTrue("Icon( sin import de TcIcons: $offenders", offenders.isEmpty())
     }
 }

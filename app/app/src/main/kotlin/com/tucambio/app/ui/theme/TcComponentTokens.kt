@@ -40,6 +40,11 @@ object TcComponentTokens {
         val Hairline = TcBorders.BorderHairline
     }
 
+    /** Tile de métrica del panel (ADR-046): neutro + franja de soporte. */
+    object MetricTile {
+        val AccentStrip = 4.dp
+    }
+
     /** Barra inferior de navegación (ADR-045: máx. 5 destinos). */
     object BottomNav {
         /** Ancho mínimo por destino: 5 destinos legibles en 320 dp. */
