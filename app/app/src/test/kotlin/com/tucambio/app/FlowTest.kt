@@ -305,7 +305,7 @@ class FlowTest {
     }
 
     @Test
-    fun `diferencia de monto genera incidencia sin ajustar`() = runTest {
+    fun `diferencia de monto genera incidencia y bloquea hasta resolver`() = runTest {
         seedCatalog()
         val op = opUC.createOperation(
             socio, CommercialType.COMPRA, "pair-usd-bob", "USD", "BOB",
@@ -321,16 +321,30 @@ class FlowTest {
         movUC.associate(socio, mov.id, op.id, MovementOperationRole.ORIGEN)
         movUC.setVerification(operaciones, mov.id, MovementStatus.CONFIRMADO)
 
-        val updated = operations.operation(op.id)!!
-        // El cálculo usa el monto VERIFICADO (98 USD × 6.95 = 681.10 BOB), no el solicitado
-        assertEquals("BOB", updated.finalTargetAmount!!.currencyCode)
-        assertEquals(0, Money.of("BOB", "681.10").compareTo(updated.finalTargetAmount!!))
+        // Política de paridad: el depósito debe coincidir exactamente; la
+        // operación NO avanza ni aplica tasa mientras la incidencia esté abierta.
+        var updated = operations.operation(op.id)!!
+        assertEquals(OperationStatus.PENDIENTE, updated.status)
+        assertNull(updated.appliedRateId)
+        assertNull(updated.finalTargetAmount)
         assertEquals(0, Money.of("USD", "100").compareTo(updated.requestedAmount))
         assertEquals(0, Money.of("USD", "98").compareTo(movements.movement(mov.id)!!.amount))
         val inc = incidences.incidences().firstOrNull {
             it.entityId == op.id && it.type == IncidenceType.DIFERENCIA_MONTO_MENOR
         }
         assertNotNull("debió registrarse incidencia por diferencia", inc)
+
+        // VERIFICAR acepta la diferencia con motivo: se aplica la tasa al
+        // monto verificado (98 USD × 6.95 = 681.10 BOB) y la incidencia se resuelve.
+        opUC.acceptAmountDifference(operaciones, op.id, "Depósito parcial aceptado por el titular")
+        updated = operations.operation(op.id)!!
+        assertEquals(OperationStatus.EN_VERIFICACION, updated.status)
+        assertNotNull(updated.appliedRateId)
+        assertEquals("BOB", updated.finalTargetAmount!!.currencyCode)
+        assertEquals(0, Money.of("BOB", "681.10").compareTo(updated.finalTargetAmount!!))
+        val resolved = incidences.incidences().first { it.id == inc!!.id }
+        assertEquals(IncidenceStatus.RESUELTA, resolved.status)
+        assertEquals("Depósito parcial aceptado por el titular", resolved.resolution)
     }
 
     @Test

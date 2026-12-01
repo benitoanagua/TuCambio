@@ -5,7 +5,6 @@ import com.tucambio.app.domain.repository.*
 import com.tucambio.app.domain.service.AvailabilityEvaluator
 import com.tucambio.app.domain.service.ExchangeCalculator
 import kotlinx.coroutines.flow.Flow
-import java.math.BigDecimal
 
 /**
  * Casos de uso del ciclo de vida de la Operación.
@@ -439,9 +438,13 @@ class OperationUseCases(
 
     /**
      * Invocado cuando un movimiento queda CONFIRMADO.
-     * ORIGEN en operación PENDIENTE: resuelve tasa por instante efectivo,
-     * calcula monto final, registra diferencias como incidencia y pasa a
-     * EN_VERIFICACION. Sin tasa → incidencia SIN_TASA_APLICABLE (INV12).
+     * ORIGEN en operación PENDIENTE: el depósito debe coincidir exactamente
+     * en monto y moneda con lo solicitado (política de paridad adoptada de
+     * Tu-Pago-App, registrada en el ADR de paridad de políticas); si difiere
+     * se registra incidencia y la operación NO avanza hasta que VERIFICAR la
+     * resuelva con [acceptAmountDifference]. Con coincidencia exacta se
+     * resuelve la tasa por instante efectivo; sin tasa → incidencia
+     * SIN_TASA_APLICABLE (INV12).
      */
     suspend fun onSourceMovementConfirmed(movement: Movement) {
         val operationId = movement.operationId ?: return
@@ -469,6 +472,111 @@ class OperationUseCases(
                 "${op.id}: el movimiento fue confirmado, pero no se aplicó tasa", "Operation", op.id)
             return
         }
+
+        // Política de paridad: el depósito debe coincidir exactamente en
+        // monto y moneda. Money.equals compara por valor y moneda, así que
+        // una moneda distinta también cuenta como diferencia.
+        if (movement.amount != op.requestedAmount) {
+            val incType = if (
+                movement.amount.currencyCode == op.requestedAmount.currencyCode &&
+                movement.amount.amount < op.requestedAmount.amount
+            ) IncidenceType.DIFERENCIA_MONTO_MENOR else IncidenceType.DIFERENCIA_MONTO_MAYOR
+            val inc = Incidence(
+                id = Ids.newId("inc"),
+                type = incType,
+                entityType = "Operation", entityId = op.id,
+                description = "Monto verificado ${movement.amount.toPlainString()} ${movement.amount.currencyCode} difiere del solicitado ${op.requestedAmount.toPlainString()} ${op.requestedAmount.currencyCode}; la operación queda en espera hasta resolver la incidencia",
+                status = IncidenceStatus.ABIERTA, resolution = null,
+                createdBy = "system", createdAt = System.currentTimeMillis(),
+                resolvedBy = null, resolvedAt = null,
+            )
+            incidences.upsertIncidence(inc)
+            audit.audit("Operation", op.id, "INCIDENCE_RAISED", systemActor(),
+                "type=${incType.name} inc=${inc.id}")
+            notifications.notify("Diferencia de monto",
+                "${op.id}: el depósito no coincide con lo solicitado; resolver la incidencia", "Operation", op.id)
+            return
+        }
+
+        applyRateAndAdvance(op, movement, pair)
+    }
+
+    /**
+     * Resuelve una diferencia de monto aceptando el monto real verificado
+     * (VERIFICAR, con motivo). La incidencia abierta de diferencia queda
+     * RESUELTA y la operación aplica la tasa al monto verificado, pasando a
+     * EN_VERIFICACION. Si la operación fue rechazada entretanto, falla.
+     */
+    suspend fun acceptAmountDifference(
+        actor: UserProfile,
+        operationId: String,
+        reason: String,
+    ): Operation {
+        actor.require(Capability.VERIFICAR)
+        require(reason.isNotBlank()) { "El motivo de aceptación es obligatorio" }
+        val op = operations.operation(operationId) ?: error("Operación inexistente")
+        require(op.status == OperationStatus.PENDIENTE) {
+            "Solo se puede aceptar la diferencia de una operación pendiente"
+        }
+        val open = incidences.openIncidencesFor("Operation", op.id)
+            .firstOrNull {
+                it.type == IncidenceType.DIFERENCIA_MONTO_MENOR ||
+                    it.type == IncidenceType.DIFERENCIA_MONTO_MAYOR
+            }
+            ?: error("La operación no tiene una diferencia de monto abierta")
+        val movement = movements.movementsForOperation(op.id)
+            .firstOrNull {
+                it.operationRole == MovementOperationRole.ORIGEN &&
+                    it.status == MovementStatus.CONFIRMADO
+            }
+            ?: error("No hay movimiento origen confirmado para la operación")
+
+        val now = System.currentTimeMillis()
+        incidences.upsertIncidence(
+            open.copy(
+                status = IncidenceStatus.RESUELTA,
+                resolution = reason,
+                resolvedBy = actor.id,
+                resolvedAt = now,
+            )
+        )
+        audit.audit("Operation", op.id, "INCIDENCE_RESOLVED", actor,
+            "inc=${open.id} resolution=$reason")
+        audit.audit("Operation", op.id, "AMOUNT_DIFFERENCE_ACCEPTED", actor,
+            "verified=${movement.amount.toPlainString()} ${movement.amount.currencyCode}")
+
+        applyRateAndAdvance(op, movement, catalog.pair(op.pairId) ?: error("Par inexistente: ${op.pairId}"))
+        return operations.operation(op.id) ?: op
+    }
+
+    /**
+     * Resuelve la tasa vigente en el instante efectivo del movimiento y
+     * aplica el cálculo final. Sin tasa → incidencia SIN_TASA_APLICABLE.
+     */
+    private suspend fun applyRateAndAdvance(
+        op: Operation,
+        movement: Movement,
+        pair: CurrencyPair,
+    ) {
+        // P19: depósito durante suspensión del canal → incidencia, no se
+        // aplica tasa ni se avanza la operación.
+        if (!pair.enabled) {
+            incidences.upsertIncidence(
+                Incidence(
+                    id = Ids.newId("inc"), type = IncidenceType.CANAL_NO_DISPONIBLE,
+                    entityType = "Operation", entityId = op.id,
+                    description = "El par ${pair.canonicalKey} está suspendido; el depósito no puede liquidarse hasta reactivarlo",
+                    status = IncidenceStatus.ABIERTA, resolution = null,
+                    createdBy = "system", createdAt = System.currentTimeMillis(),
+                    resolvedBy = null, resolvedAt = null,
+                )
+            )
+            audit.audit("Operation", op.id, "CHANNEL_SUSPENDED", systemActor(),
+                "pair=${pair.canonicalKey}")
+            notifications.notify("Canal suspendido",
+                "${op.id}: el par ${pair.canonicalKey} está suspendido", "Operation", op.id)
+            return
+        }
         val rate = rates.rateAt(op.pairId, movement.effectiveAt)
         if (rate == null) {
             incidences.upsertIncidence(
@@ -494,26 +602,6 @@ class OperationUseCases(
             movement.amount, pair, rate, targetDecimals, rounding
         )
         val appliedRateValue = if (op.type == CommercialType.COMPRA) rate.buy else rate.sell
-
-        if (movement.amount != op.requestedAmount) {
-            val diff = movement.amount.amount.subtract(op.requestedAmount.amount)
-            val incType = if (diff < BigDecimal.ZERO) IncidenceType.DIFERENCIA_MONTO_MENOR
-            else IncidenceType.DIFERENCIA_MONTO_MAYOR
-            val inc = Incidence(
-                id = Ids.newId("inc"),
-                type = incType,
-                entityType = "Operation", entityId = op.id,
-                description = "Monto verificado ${movement.amount.toPlainString()} ${movement.amount.currencyCode} difiere del solicitado ${op.requestedAmount.toPlainString()} ${op.requestedAmount.currencyCode}",
-                status = IncidenceStatus.ABIERTA, resolution = null,
-                createdBy = "system", createdAt = System.currentTimeMillis(),
-                resolvedBy = null, resolvedAt = null,
-            )
-            incidences.upsertIncidence(inc)
-            audit.audit("Operation", op.id, "INCIDENCE_RAISED", systemActor(),
-                "type=${incType.name} inc=${inc.id}")
-            notifications.notify("Diferencia de monto",
-                "${op.id}: el monto verificado difiere del solicitado", "Operation", op.id)
-        }
 
         val movingToReview = op.status == OperationStatus.PENDIENTE
         val updated = op.copy(

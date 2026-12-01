@@ -6,8 +6,8 @@ Quedan pendientes de decisión:
 
 | IDPolítica pendiente |                                            |
 | -------------------- | ------------------------------------------ |
-| P01                  | Diferencia por depósito inferior           |
-| P02                  | Diferencia por depósito superior           |
+| ~~P01~~              | ~~Diferencia por depósito inferior~~ → resuelta por ADR-035: incidencia y bloqueo; avance solo por VERIFICAR con motivo aplicando la tasa al monto verificado |
+| ~~P02~~              | ~~Diferencia por depósito superior~~ → idem P01 (ADR-035) |
 | P03                  | Quién absorbe comisiones                   |
 | P04                  | Redondeo exacto                            |
 | P05                  | Mínimo por operación                       |
@@ -24,9 +24,9 @@ Quedan pendientes de decisión:
 | P16                  | Devolución/corrección después del depósito |
 | P17                  | Formatos de comprobante aceptados          |
 | P18                  | Datos obligatorios del comprobante         |
-| P19                  | Depósito durante suspensión                |
-| P20                  | Depósito durante ausencia de tasa          |
-| P21                  | Existencia de huecos entre tasas           |
+| ~~P19~~              | ~~Depósito durante suspensión~~ → resuelta por ADR-035: incidencia CANAL_NO_DISPONIBLE, sin avance |
+| ~~P20~~              | ~~Depósito durante ausencia de tasa~~ → resuelta por ADR-035: incidencia SIN_TASA_APLICABLE, la operación no avanza |
+| ~~P21~~              | ~~Existencia de huecos entre tasas~~ → resuelta por ADR-035: hueco = ausencia de tasa (P20), nunca se interpola |
 | P22                  | Expiración de la etapa de liquidación      |
 
 ---
