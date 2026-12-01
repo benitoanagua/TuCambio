@@ -16,8 +16,12 @@ import com.tucambio.app.ui.AppViewModel
 import com.tucambio.app.ui.components.*
 import com.tucambio.app.ui.layout.TcSection
 import com.tucambio.app.ui.theme.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.tucambio.app.R
+import com.tucambio.app.share.publicRateCard
+import com.tucambio.app.share.shareRateCard
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -69,6 +73,8 @@ private fun VigenteRateCards(vm: AppViewModel) {
         return
     }
     val now = System.currentTimeMillis()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     cards.forEach { (pair, rate) ->
         val fmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
         val validity = stringResource(
@@ -76,6 +82,18 @@ private fun VigenteRateCards(vm: AppViewModel) {
             fmt.format(Date(rate.validFrom)),
             rate.validUntil?.let { fmt.format(Date(it)) } ?: stringResource(R.string.vigencia_abierta),
         )
+        // ADR-040: tarjeta compartible por dirección (U5): tasa, vigencia y
+        // datos del canal de depósito en la moneda que el cliente entrega.
+        fun shareCard(operation: CommercialType) {
+            scope.launch {
+                val depositCurrency = if (operation == CommercialType.COMPRA)
+                    pair.baseCurrencyCode else pair.quoteCurrencyCode
+                val deposit = vm.destUC.depositChannelsFor(depositCurrency, now).firstOrNull()
+                val card = publicRateCard(pair, rate, operation, deposit)
+                runCatching { shareRateCard(context, card) }
+                    .onFailure { vm.notify("No se pudo compartir: ${it.message}") }
+            }
+        }
         Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.MD)) {
             TcExchangeRateCard(
                 rate = rate.buy.toPlainString(),
@@ -84,6 +102,11 @@ private fun VigenteRateCards(vm: AppViewModel) {
                 pairDirection = "${pair.baseCurrencyCode} → ${pair.quoteCurrencyCode}",
                 compact = true,
                 subtitle = validity,
+                trailing = {
+                    TcTextButton(onClick = { shareCard(CommercialType.COMPRA) }) {
+                        Text(stringResource(R.string.compartir_tarjeta))
+                    }
+                },
             )
             TcExchangeRateCard(
                 rate = rate.sell.toPlainString(),
@@ -92,6 +115,11 @@ private fun VigenteRateCards(vm: AppViewModel) {
                 pairDirection = "${pair.quoteCurrencyCode} → ${pair.baseCurrencyCode}",
                 compact = true,
                 subtitle = validity,
+                trailing = {
+                    TcTextButton(onClick = { shareCard(CommercialType.VENTA) }) {
+                        Text(stringResource(R.string.compartir_tarjeta))
+                    }
+                },
             )
         }
     }
