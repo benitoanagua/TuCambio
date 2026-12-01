@@ -8,6 +8,10 @@ repositories {
     gradlePluginPortal()
 }
 
+dependencies {
+    testImplementation(kotlin("test"))
+}
+
 gradlePlugin {
     plugins {
         create("tucambioTesting") {

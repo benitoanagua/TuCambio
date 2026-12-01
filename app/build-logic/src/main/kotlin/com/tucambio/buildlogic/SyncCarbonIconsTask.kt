@@ -59,7 +59,7 @@ abstract class SyncCarbonIconsTask : DefaultTask() {
         sb.append("import androidx.compose.ui.graphics.vector.PathParser\n")
         sb.append("import androidx.compose.ui.unit.dp\n\n")
         sb.append(
-            """private fun carbonIcon(name: String, vararg paths: String): ImageVector =
+            """private fun carbonIcon(name: String, vararg paths: Pair<String, PathFillType>): ImageVector =
     ImageVector.Builder(
         name = name,
         defaultWidth = 32.dp,
@@ -67,10 +67,10 @@ abstract class SyncCarbonIconsTask : DefaultTask() {
         viewportWidth = 32f,
         viewportHeight = 32f,
     ).apply {
-        paths.forEach { d ->
+        paths.forEach { (d, rule) ->
             addPath(
                 pathData = PathParser().parsePathString(d).toNodes(),
-                pathFillType = PathFillType.NonZero,
+                pathFillType = rule,
                 fill = SolidColor(Color.Black),
             )
         }
@@ -80,10 +80,16 @@ object TcIconVectors {
 """
         )
         for ((kotlinName, carbonName) in CURATED.toSortedMap()) {
-            val pathData = svgs.getValue(carbonName)
-                .map { "\"${it.replace("\\", "\\\\").replace("\"", "\\\"")}\"" }
-                .joinToString(", ")
-            sb.append("    val $kotlinName = carbonIcon(\"TcIcon$kotlinName\", $pathData)\n")
+            val specs = SvgIconParser.parse(svgs.getValue(carbonName))
+            check(specs.isNotEmpty()) { "El SVG de '$carbonName' no produjo paths" }
+            val args = specs.joinToString(", ") { spec ->
+                val rule = when (spec.fillRule) {
+                    SvgIconParser.FillRule.NonZero -> "PathFillType.NonZero"
+                    SvgIconParser.FillRule.EvenOdd -> "PathFillType.EvenOdd"
+                }
+                "\"${spec.d.replace("\\", "\\\\").replace("\"", "\\\"")}\" to $rule"
+            }
+            sb.append("    val $kotlinName = carbonIcon(\"TcIcon$kotlinName\", $args)\n")
         }
         sb.append("}\n")
 
@@ -104,9 +110,9 @@ object TcIconVectors {
     private fun download(url: String): ByteArray =
         URI(url).toURL().readBytes()
 
-    /** Extrae `d="..."` de todos los <path> de cada SVG del tarball. */
-    private fun extractSvgs(tgz: ByteArray): Map<String, List<String>> {
-        val result = mutableMapOf<String, List<String>>()
+    /** Extrae el contenido SVG de cada icono del tarball (tamaño 32). */
+    private fun extractSvgs(tgz: ByteArray): Map<String, String> {
+        val result = mutableMapOf<String, String>()
         GZIPInputStream(tgz.inputStream()).use { gz ->
             val tar = gz.readAllBytes()
             var offset = 0
@@ -124,10 +130,7 @@ object TcIconVectors {
                 if (svgName.startsWith("svg/32/") && svgName.endsWith(".svg") &&
                     !svgName.removePrefix("svg/32/").contains('/')) {
                     val iconName = svgName.removePrefix("svg/32/").removeSuffix(".svg")
-                    result[iconName] = Regex("""d="([^"]+)"""")
-                        .findAll(String(data, Charsets.UTF_8))
-                        .map { it.groupValues[1] }
-                        .toList()
+                    result[iconName] = String(data, Charsets.UTF_8)
                 }
                 offset = dataStart + (((size + 511) / 512) * 512).toInt()
             }
