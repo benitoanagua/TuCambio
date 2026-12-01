@@ -359,173 +359,169 @@ fun MovementDetailScreen(vm: AppViewModel, movementId: String, onOpenOperation: 
         }
     }
 
-    LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()),
-        contentPadding = PaddingValues(vertical = TcSpacing.Space06),
-        verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
-    ) {
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                MoneyDisplay(formatMoneyShort(m.amount), size = MoneySize.Large)
-                TcStatusChip(label = m.status.label, color = tcStatusTone(m.status.name))
-            }
-        }
-        item {
-            TcSection(title = stringResource(R.string.detalle)) {
-                TcCard {
-                    TcKvRow(stringResource(R.string.direccion), m.direction.label)
-                    TcKvRow(stringResource(R.string.tipo), m.kind.label)
-                    TcKvRow(stringResource(R.string.fecha_efectiva), EffectiveInstant.format(m.effectiveAt, m.effectiveZone))
-                    m.institution?.let { TcKvRow(stringResource(R.string.institucion), it) }
-                    m.reference?.let { TcKvRow(stringResource(R.string.referencia), it) }
-                    m.counterpartyName?.let { TcKvRow(stringResource(R.string.ordenante), it) }
-                    m.accountLabel?.let { TcKvRow(stringResource(R.string.cuenta), it) }
-                    m.notes?.let { TcKvRow(stringResource(R.string.notas), it) }
-                    m.operationId?.let {
-                        TcKvRow(stringResource(R.string.operacion), it.take(13))
-                        TcKvRow(stringResource(R.string.rol), m.operationRole?.label ?: "-")
-                    } ?: TcKvRow(stringResource(R.string.asociacion), stringResource(R.string.sin_operacion))
-                    m.verifiedBy?.let { TcKvRow(stringResource(R.string.verificado_por), it) }
-                    m.verifiedAt?.let { TcKvRow(stringResource(R.string.verificado_en), formatInstant(it)) }
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()),
+            contentPadding = PaddingValues(vertical = TcSpacing.Space06),
+            verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
+        ) {
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    MoneyDisplay(formatMoneyShort(m.amount), size = MoneySize.Large)
+                    TcStatusChip(label = m.status.label, color = tcStatusTone(m.status.name))
                 }
             }
-        }
-
-        item {
-            TcSection(title = stringResource(R.string.acciones)) {
-                TcCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
-                        if (me.can(Capability.OPERAR) && m.status == MovementStatus.DECLARADO && m.verifiedAt == null) {
-                            TcSecondaryButton(onClick = { showEditDeclared = true }) { Text(stringResource(R.string.editar_monto_fecha)) }
-                        }
-                        if (me.can(Capability.OPERAR)) {
-                            if (m.operationId == null && m.status != MovementStatus.CONFIRMADO) {
-                                TcPrimaryButton(onClick = { showAssociate = true }) { Text(stringResource(R.string.asociar_a_operacion)) }
-                            } else if (m.operationId != null && m.canBeModified) {
-                                TcSecondaryButton(onClick = { vm.run { movUC.unassociate(me, m.id) } }) {
-                                    Text(stringResource(R.string.desasociar))
-                                }
-                            }
-                        }
-                        if (me.can(Capability.VERIFICAR) && m.status != MovementStatus.CONFIRMADO && m.status != MovementStatus.NO_CONFIRMADO) {
-                            if (m.canTransitionTo(MovementStatus.EN_VERIFICACION)) {
-                                TcSecondaryButton(onClick = { vm.run { movUC.setVerification(me, m.id, MovementStatus.EN_VERIFICACION) } }) {
-                                    Text(stringResource(R.string.marcar_en_verificacion))
-                                }
-                            }
-                            if (m.canTransitionTo(MovementStatus.CONFIRMADO)) {
-                                TcPrimaryButton(onClick = { vm.run { movUC.setVerification(me, m.id, MovementStatus.CONFIRMADO) } }) {
-                                    Text(stringResource(R.string.confirmar_movimiento))
-                                }
-                            }
-                            if (m.canTransitionTo(MovementStatus.NO_CONFIRMADO)) {
-                                TcSecondaryButton(onClick = { vm.run { movUC.setVerification(me, m.id, MovementStatus.NO_CONFIRMADO) } }) {
-                                    Text(stringResource(R.string.no_confirmado))
-                                }
-                            }
-                        }
+            item {
+                TcSection(title = stringResource(R.string.detalle)) {
+                    TcCard {
+                        TcKvRow(stringResource(R.string.direccion), m.direction.label)
+                        TcKvRow(stringResource(R.string.tipo), m.kind.label)
+                        TcKvRow(stringResource(R.string.fecha_efectiva), EffectiveInstant.format(m.effectiveAt, m.effectiveZone))
+                        m.institution?.let { TcKvRow(stringResource(R.string.institucion), it) }
+                        m.reference?.let { TcKvRow(stringResource(R.string.referencia), it) }
+                        m.counterpartyName?.let { TcKvRow(stringResource(R.string.ordenante), it) }
+                        m.accountLabel?.let { TcKvRow(stringResource(R.string.cuenta), it) }
+                        m.notes?.let { TcKvRow(stringResource(R.string.notas), it) }
                         m.operationId?.let {
-                            TcTextButton(onClick = { onOpenOperation(it) }) { Text(stringResource(R.string.ver_operacion)) }
+                            TcKvRow(stringResource(R.string.operacion), it.take(13))
+                            TcKvRow(stringResource(R.string.rol), m.operationRole?.label ?: "-")
+                        } ?: TcKvRow(stringResource(R.string.asociacion), stringResource(R.string.sin_operacion))
+                        m.verifiedBy?.let { TcKvRow(stringResource(R.string.verificado_por), it) }
+                        m.verifiedAt?.let { TcKvRow(stringResource(R.string.verificado_en), formatInstant(it)) }
+                    }
+                }
+            }
+
+            item {
+                TcSection(title = stringResource(R.string.acciones)) {
+                    TcCard {
+                        Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                            if (me.can(Capability.OPERAR) && m.status == MovementStatus.DECLARADO && m.verifiedAt == null) {
+                                TcSecondaryButton(onClick = { showEditDeclared = true }) { Text(stringResource(R.string.editar_monto_fecha)) }
+                            }
+                            if (me.can(Capability.OPERAR)) {
+                                if (m.operationId == null && m.status != MovementStatus.CONFIRMADO) {
+                                    TcPrimaryButton(onClick = { showAssociate = true }) { Text(stringResource(R.string.asociar_a_operacion)) }
+                                } else if (m.operationId != null && m.canBeModified) {
+                                    TcSecondaryButton(onClick = { vm.run { movUC.unassociate(me, m.id) } }) {
+                                        Text(stringResource(R.string.desasociar))
+                                    }
+                                }
+                            }
+                            if (me.can(Capability.VERIFICAR) && m.status != MovementStatus.CONFIRMADO && m.status != MovementStatus.NO_CONFIRMADO) {
+                                if (m.canTransitionTo(MovementStatus.EN_VERIFICACION)) {
+                                    TcSecondaryButton(onClick = { vm.run { movUC.setVerification(me, m.id, MovementStatus.EN_VERIFICACION) } }) {
+                                        Text(stringResource(R.string.marcar_en_verificacion))
+                                    }
+                                }
+                                if (m.canTransitionTo(MovementStatus.CONFIRMADO)) {
+                                    TcPrimaryButton(onClick = { vm.run { movUC.setVerification(me, m.id, MovementStatus.CONFIRMADO) } }) {
+                                        Text(stringResource(R.string.confirmar_movimiento))
+                                    }
+                                }
+                                if (m.canTransitionTo(MovementStatus.NO_CONFIRMADO)) {
+                                    TcSecondaryButton(onClick = { vm.run { movUC.setVerification(me, m.id, MovementStatus.NO_CONFIRMADO) } }) {
+                                        Text(stringResource(R.string.no_confirmado))
+                                    }
+                                }
+                            }
+                            m.operationId?.let {
+                                TcTextButton(onClick = { onOpenOperation(it) }) { Text(stringResource(R.string.ver_operacion)) }
+                            }
+                        }
+                    }
+                }
+            }
+
+
+            item {
+                TcSection(title = "Evidencias (${mEvidences.size})") {
+                    TcCard {
+                        if (mEvidences.isEmpty()) {
+                            Text(stringResource(R.string.sin_evidencias), style = TcType.Body01, color = TcColor.TextSecondary)
+                        }
+                        mEvidences.forEach { e ->
+                            Text("• ${e.fileName} — ${e.reviewStatus.label}", style = TcType.Body01, color = TcColor.TextPrimary)
                         }
                     }
                 }
             }
         }
-
-
         if (showEditDeclared) {
-            item {
-                AlertDialog(
-                    onDismissRequest = { showEditDeclared = false },
-                    containerColor = TcColor.SuperficiePrimaria,
-                    title = { Text(stringResource(R.string.editar_declaracion), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
-                            TcTextField(editAmount, { editAmount = it },
-                                label = "Monto en ${m.currencyCode}", singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                            EffectiveDateTimeField(
-                                epochMillis = editEffectiveAt,
-                                zoneId = editEffectiveZone,
-                                onResolved = { epoch, zone -> editEffectiveAt = epoch; editEffectiveZone = zone },
-                            )
-                            Text(stringResource(R.string.solo_se_permite_antes_de_confirmar_el_movimiento),
-                                style = TcType.Body01, color = TcColor.TextSecondary)
-                        }
-                    },
-                    confirmButton = {
-                        TcPrimaryButton(
-                            enabled = Money.parseOrNull(m.currencyCode, editAmount) != null,
-                            onClick = {
-                                val amount = Money.parseOrNull(m.currencyCode, editAmount) ?: return@TcPrimaryButton
-                                vm.run {
-                                    movUC.editDeclaredMovement(
-                                        me, m.id, amount, editEffectiveAt, editEffectiveZone,
-                                    )
-                                }
-                                showEditDeclared = false
-                            },
-                        ) { Text(stringResource(R.string.guardar)) }
-                    },
-                    dismissButton = { TcTextButton(onClick = { showEditDeclared = false }) { Text(stringResource(R.string.cancelar)) } },
-                )
-            }
+            AlertDialog(
+                onDismissRequest = { showEditDeclared = false },
+                containerColor = TcColor.SuperficiePrimaria,
+                title = { Text(stringResource(R.string.editar_declaracion), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                        TcTextField(editAmount, { editAmount = it },
+                            label = "Monto en ${m.currencyCode}", singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                        EffectiveDateTimeField(
+                            epochMillis = editEffectiveAt,
+                            zoneId = editEffectiveZone,
+                            onResolved = { epoch, zone -> editEffectiveAt = epoch; editEffectiveZone = zone },
+                        )
+                        Text(stringResource(R.string.solo_se_permite_antes_de_confirmar_el_movimiento),
+                            style = TcType.Body01, color = TcColor.TextSecondary)
+                    }
+                },
+                confirmButton = {
+                    TcPrimaryButton(
+                        enabled = Money.parseOrNull(m.currencyCode, editAmount) != null,
+                        onClick = {
+                            val amount = Money.parseOrNull(m.currencyCode, editAmount) ?: return@TcPrimaryButton
+                            vm.run {
+                                movUC.editDeclaredMovement(
+                                    me, m.id, amount, editEffectiveAt, editEffectiveZone,
+                                )
+                            }
+                            showEditDeclared = false
+                        },
+                    ) { Text(stringResource(R.string.guardar)) }
+                },
+                dismissButton = { TcTextButton(onClick = { showEditDeclared = false }) { Text(stringResource(R.string.cancelar)) } },
+            )
         }
 
         if (showAssociate) {
-            item {
-                AlertDialog(
-                    onDismissRequest = { showAssociate = false },
-                    containerColor = TcColor.SuperficiePrimaria,
-                    title = { Text(stringResource(R.string.asociar_movimiento), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
-                    text = {
-                        Column {
-                            Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
-                                TcFilterChip(selected = selectedRole == MovementOperationRole.ORIGEN,
-                                    onClick = { selectedRole = MovementOperationRole.ORIGEN }, label = stringResource(R.string.origen))
-                                TcFilterChip(selected = selectedRole == MovementOperationRole.DESTINO,
-                                    onClick = { selectedRole = MovementOperationRole.DESTINO }, label = stringResource(R.string.destino))
-                            }
-                            candidates.forEach { op ->
-                                TcTextButton(onClick = { selectedOp = op.id }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("${op.id.take(13)} — ${op.status.label} (${formatMoneyShort(op.requestedAmount)})")
-                                }
-                            }
-                            if (candidates.isEmpty()) {
-                                Text("No hay operaciones candidatas para ${m.currencyCode} como ${selectedRole.label.lowercase()}",
-                                    style = TcType.Body01, color = TcColor.TextSecondary)
+            AlertDialog(
+                onDismissRequest = { showAssociate = false },
+                containerColor = TcColor.SuperficiePrimaria,
+                title = { Text(stringResource(R.string.asociar_movimiento), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
+                text = {
+                    Column {
+                        Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
+                            TcFilterChip(selected = selectedRole == MovementOperationRole.ORIGEN,
+                                onClick = { selectedRole = MovementOperationRole.ORIGEN }, label = stringResource(R.string.origen))
+                            TcFilterChip(selected = selectedRole == MovementOperationRole.DESTINO,
+                                onClick = { selectedRole = MovementOperationRole.DESTINO }, label = stringResource(R.string.destino))
+                        }
+                        candidates.forEach { op ->
+                            TcTextButton(onClick = { selectedOp = op.id }, modifier = Modifier.fillMaxWidth()) {
+                                Text("${op.id.take(13)} — ${op.status.label} (${formatMoneyShort(op.requestedAmount)})")
                             }
                         }
-                    },
-                    confirmButton = {
-                        TcPrimaryButton(
-                            enabled = selectedOp != null,
-                            onClick = {
-                                val opId = selectedOp
-                                if (opId != null) {
-                                    vm.run { movUC.associate(me, m.id, opId, selectedRole) }
-                                }
-                                showAssociate = false
-                            },
-                        ) { Text(stringResource(R.string.asociar)) }
-                    },
-                    dismissButton = { TcTextButton(onClick = { showAssociate = false }) { Text(stringResource(R.string.cancelar)) } },
-                )
-            }
-        }
-
-        item {
-            TcSection(title = "Evidencias (${mEvidences.size})") {
-                TcCard {
-                    if (mEvidences.isEmpty()) {
-                        Text(stringResource(R.string.sin_evidencias), style = TcType.Body01, color = TcColor.TextSecondary)
+                        if (candidates.isEmpty()) {
+                            Text("No hay operaciones candidatas para ${m.currencyCode} como ${selectedRole.label.lowercase()}",
+                                style = TcType.Body01, color = TcColor.TextSecondary)
+                        }
                     }
-                    mEvidences.forEach { e ->
-                        Text("• ${e.fileName} — ${e.reviewStatus.label}", style = TcType.Body01, color = TcColor.TextPrimary)
-                    }
-                }
-            }
+                },
+                confirmButton = {
+                    TcPrimaryButton(
+                        enabled = selectedOp != null,
+                        onClick = {
+                            val opId = selectedOp
+                            if (opId != null) {
+                                vm.run { movUC.associate(me, m.id, opId, selectedRole) }
+                            }
+                            showAssociate = false
+                        },
+                    ) { Text(stringResource(R.string.asociar)) }
+                },
+                dismissButton = { TcTextButton(onClick = { showAssociate = false }) { Text(stringResource(R.string.cancelar)) } },
+            )
         }
     }
 }
-

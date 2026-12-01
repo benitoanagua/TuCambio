@@ -2,6 +2,8 @@ package com.tucambio.app.ui.screens
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
@@ -33,7 +35,10 @@ fun ProfileSelectScreen(vm: AppViewModel) {
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.widthIn(max = TcSpacing.FormMaxWidth).fillMaxWidth(),
+            Modifier
+                .widthIn(max = TcSpacing.FormMaxWidth)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
         ) {
@@ -101,7 +106,7 @@ fun ProfileSelectScreen(vm: AppViewModel) {
 }
 
 // ── Home ─────────────────────────────────────────────────────────────
-// La Home por rol vive en HomeScreens.kt (paridad Tu-Pago-App).
+// La Home por rol vive en HomeScreens.kt.
 
 // ── Más ──────────────────────────────────────────────────────────────
 

@@ -44,8 +44,9 @@ private val navIcons = mapOf(
 @Composable
 fun TuCambioApp(container: com.tucambio.app.di.AppContainer,
                 initialDeepLink: Uri? = null,
-                sharedImage: SharedImage? = null) {
-    val vm = appViewModel()
+                sharedImage: SharedImage? = null,
+                viewModel: AppViewModel? = null) {
+    val vm = viewModel ?: appViewModel()
     val themeMode by vm.themeMode.collectAsState()
     TcTheme(themeMode = themeMode) {
         val profile by vm.profile.collectAsState()

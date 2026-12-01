@@ -33,11 +33,13 @@ class AppContainer(context: Context, databaseName: String = "tucambio.db") {
 
     val appContext: Context = context.applicationContext
 
-    val database: TuCambioDatabase = Room.databaseBuilder(
-        context.applicationContext,
-        TuCambioDatabase::class.java,
-        databaseName,
-    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
+    val database: TuCambioDatabase = (
+        if (databaseName == ":memory:") {
+            Room.inMemoryDatabaseBuilder(context.applicationContext, TuCambioDatabase::class.java)
+        } else {
+            Room.databaseBuilder(context.applicationContext, TuCambioDatabase::class.java, databaseName)
+        }
+        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
         .addCallback(AUDIT_IMMUTABILITY_CALLBACK)
         .build()
 
@@ -218,7 +220,7 @@ class AppContainer(context: Context, databaseName: String = "tucambio.db") {
     /** ADR-018: último DispatchReport para la pantalla de sincronización. */
     val syncStatusStore = SyncStatusStore(appContext)
 
-    /** Preferencia de tema claro/oscuro/sistema (Fase 1, ADR-028). */
+    /** Preferencia de tema claro/oscuro/sistema (ADR-028). */
     val themePreferenceStore = ThemePreferenceStore(appContext)
 
     /** PR-31 UI: casos de uso de la pantalla "Sincronización". */

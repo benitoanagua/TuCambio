@@ -28,6 +28,19 @@ data class Money(
     fun isZero() = amount.compareTo(BigDecimal.ZERO) == 0
     fun isNegative() = amount < BigDecimal.ZERO
 
+    /**
+     * La igualdad monetaria es por valor, no por escala decimal:
+     * `Money("BOB", 695.5) == Money("BOB", 695.50)`. `BigDecimal.equals`
+     * compararía la escala y rompería comparaciones como la del monto
+     * final de una operación tras serializarlo con `toPlainString()`.
+     */
+    override fun equals(other: Any?): Boolean =
+        other is Money && currencyCode == other.currencyCode &&
+            amount.compareTo(other.amount) == 0
+
+    override fun hashCode(): Int =
+        31 * currencyCode.hashCode() + amount.stripTrailingZeros().hashCode()
+
     fun abs() = copy(amount = amount.abs())
 
     override fun compareTo(other: Money): Int {

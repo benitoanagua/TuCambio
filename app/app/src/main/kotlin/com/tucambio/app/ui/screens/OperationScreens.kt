@@ -276,399 +276,394 @@ fun OperationDetailScreen(vm: AppViewModel, operationId: String) {
         }
     }
 
-    LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()),
-        contentPadding = PaddingValues(vertical = TcSpacing.Space06),
-        verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
-    ) {
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(op.id, style = TcType.Heading03, color = TcColor.TextPrimary)
-                TcStatusChip(label = op.status.label, color = tcStatusTone(op.status.name))
-            }
-        }
-        item {
-            TcSection(title = stringResource(R.string.detalle)) {
-                TcCard {
-                    TcKvRow(stringResource(R.string.tipo), op.type.label)
-                    TcKvRow("Origen", "${op.sourceCurrencyCode} (${formatMoneyShort(op.requestedAmount)})")
-                    TcKvRow(stringResource(R.string.destino), op.targetCurrencyCode)
-                    op.estimatedTargetAmount?.let { TcKvRow(stringResource(R.string.estimacion), formatMoneyShort(it)) }
-                    op.finalTargetAmount?.let { TcKvRow(stringResource(R.string.monto_final), formatMoneyShort(it)) }
-                    op.appliedRateValue?.let { TcKvRow(stringResource(R.string.tasa_aplicada), it.toPlainString()) }
-                    op.appliedRateAt?.let { TcKvRow(stringResource(R.string.tasa_vigente_desde), formatInstant(it)) }
-                    op.destinationSnapshot?.let { snap ->
-                        val d = Destination.parseSnapshot(snap)
-                        TcKvRow("Destino liquidación", "${d["label"]} — ${d["institution"]}")
-                    }
-                    op.depositDestinationSnapshot?.let { snap ->
-                        val d = Destination.parseSnapshot(snap)
-                        val detail = d["account"]?.takeIf { it.isNotBlank() }
-                            ?: d["wallet"]?.takeIf { it.isNotBlank() }
-                            ?: d["qr"]?.takeIf { it.isNotBlank() }
-                        TcKvRow("Depositar en", "${d["label"]} — ${d["institution"]}" +
-                            (detail?.let { " · $it" } ?: ""))
-                    }
-                    op.thirdPartyDestinationId?.let { destId ->
-                        // D08/ADR-009: autorización de cuenta de terceros visible
-                        // en la tarjeta de la operación.
-                        val dName = destinations.firstOrNull { it.id == destId }?.label
-                            ?: Destination.parseSnapshot(op.destinationSnapshot ?: "")["label"]
-                        TcSection(title = stringResource(R.string.cuenta_de_terceros)) {
-                            TcCard {
-                                TcKvRow("Destino", dName ?: "${destId.take(13)} (terceros)")
-                                op.thirdPartyDeclaredBy?.let { TcKvRow(stringResource(R.string.declarada_por), it.take(13)) }
-                                op.thirdPartyDeclaredReason?.let { TcKvRow(stringResource(R.string.motivo), it) }
-                                op.thirdPartyApprovedBy?.let { TcKvRow(stringResource(R.string.aprobada_por), it.take(13)) }
-                                op.thirdPartyRejectionReason?.let { TcKvRow(stringResource(R.string.rechazada), it) }
-                                when {
-                                    op.thirdPartyApprovedBy != null ->
-                                        Text(stringResource(R.string.autorizada_por_operaciones), style = TcType.Body01, color = TcColor.PrimaryAction)
-                                    op.thirdPartyRejectionReason != null ->
-                                        Text(stringResource(R.string.rechazada_requiere_nueva_declaracion), style = TcType.Body01, color = TcColor.Error)
-                                    op.thirdPartyDeclaredBy != null ->
-                                        Text(stringResource(R.string.pendiente_de_revision_por_operaciones), style = TcType.Body01, color = TcColor.TextSecondary)
-                                }
-                            }
-                        }
-                    }
-                    op.rejectReason?.let { TcKvRow(stringResource(R.string.motivo_rechazo), it) }
-                    op.cancelReason?.let { TcKvRow(stringResource(R.string.motivo_cancelacion), it) }
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize().padding(horizontal = TcScreenMargin()),
+            contentPadding = PaddingValues(vertical = TcSpacing.Space06),
+            verticalArrangement = Arrangement.spacedBy(TcSpacing.Space05),
+        ) {
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(op.id, style = TcType.Heading03, color = TcColor.TextPrimary)
+                    TcStatusChip(label = op.status.label, color = tcStatusTone(op.status.name))
                 }
             }
-        }
-
-        // Acciones por estado y capacidad. Las transiciones se ofrecen solo
-        // si la FSM las permite (OperationStatus.allowedTransitions) — la UI
-        // no duplica la lógica, solo consulta canTransitionTo.
-        item {
-            TcSection(title = stringResource(R.string.acciones)) {
-                TcCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
-                        when {
-                            op.status == OperationStatus.BORRADOR && me.can(Capability.OPERAR) -> {
-                                TcSecondaryButton(onClick = {
-                                    draftAmount = op.requestedAmount.toPlainString()
-                                    showEditDraft = true
-                                }) { Text(stringResource(R.string.editar_borrador)) }
-                                if (op.canTransitionTo(OperationStatus.PENDIENTE)) {
-                                    TcPrimaryButton(onClick = { vm.run { opUC.submit(me, op.id, op.version) } }) {
-                                        Text(stringResource(R.string.enviar_a_pendiente))
-                                    }
-                                }
-                            }
-                            op.status == OperationStatus.PENDIENTE -> {
-                                Text(stringResource(R.string.esperando_movimiento_de_origen_y_verificacion), style = TcType.Body01, color = TcColor.TextSecondary)
-                            }
-                            op.status == OperationStatus.EN_VERIFICACION && me.can(Capability.VERIFICAR) -> {
-                                if (op.canTransitionTo(OperationStatus.PENDIENTE_LIQUIDACION)) {
-                                    TcPrimaryButton(onClick = { vm.run { opUC.approveForLiquidation(me, op.id, op.version) } }) {
-                                        Text(stringResource(R.string.aprobar_para_liquidacion))
-                                    }
-                                }
-                                TcTextField(
-                                    value = reason,
-                                    onValueChange = { reason = it },
-                                    label = stringResource(R.string.motivo_para_rechazar),
-                                    singleLine = true,
-                                )
-                                if (op.canTransitionTo(OperationStatus.RECHAZADA)) {
-                                    TcDangerButton(onClick = {
-                                        vm.run { opUC.reject(me, op.id, reason.ifBlank { "Rechazado en revisión" }, op.version) }
-                                    }) { Text(stringResource(R.string.rechazar)) }
-                                }
-                            }
-                            op.status == OperationStatus.PENDIENTE_LIQUIDACION -> {
-                                // Destino de pago confirmado por el titular (G-LIQ-03).
-                                op.destinationSnapshot?.let { snap ->
-                                    val d = Destination.parseSnapshot(snap)
-                                    Text("Destino de pago: ${d["label"]} — ${d["institution"]}",
-                                        style = TcType.Body01, color = TcColor.TextSecondary)
-                                }
-                                if (me.can(Capability.OPERAR) && op.ownerId == me.id) {
-                                    TcSecondaryButton(onClick = {
-                                        destPickerForOwner = true
-                                        showDestPicker = true
-                                    }) {
-                                        Text(if (op.destinationId == null) stringResource(R.string.confirmar_destino_de_pago)
-                                            else "Cambiar destino de pago")
-                                    }
-                                    // D08: si el destino confirmado es de terceros y no
-                                    // hay autorización vigente, el titular lo declara.
-                                    val payoutThirdParty = destinations.firstOrNull {
-                                        it.id == op.destinationId && it.thirdParty
-                                    } != null
-                                    if (payoutThirdParty && op.thirdPartyApprovedBy == null &&
-                                        op.thirdPartyDeclaredBy == null) {
-                                        TcSecondaryButton(onClick = { showThirdPartyDeclare = true }) {
-                                            Text(stringResource(R.string.declarar_cuenta_de_terceros))
-                                        }
-                                    }
-                                }
-                                if (me.can(Capability.VERIFICAR) && op.thirdPartyDeclaredBy != null &&
-                                    op.thirdPartyApprovedBy == null && op.thirdPartyRejectionReason == null) {
-                                    // Revisión OPERACIONES de la declaración (D08).
-                                    TcSecondaryButton(onClick = {
-                                        vm.run {
-                                            opUC.reviewThirdPartyDestination(me, op.id, approve = true,
-                                                expectedVersion = op.version)
-                                        }
-                                    }) { Text(stringResource(R.string.aprobar_cuenta_de_terceros)) }
-                                    TcSecondaryButton(onClick = {
-                                        vm.run {
-                                            opUC.reviewThirdPartyDestination(me, op.id, approve = false,
-                                                rejectionReason = reason.ifBlank { "Declaración no procedente" },
-                                                expectedVersion = op.version)
-                                        }
-                                    }) { Text(stringResource(R.string.rechazar_cuenta_de_terceros)) }
-                                }
-                                if (me.can(Capability.LIQUIDAR) &&
-                                    op.canTransitionTo(OperationStatus.EN_LIQUIDACION)) {
-                                    TcSecondaryButton(onClick = {
-                                        destPickerForOwner = false
-                                        showDestPicker = true
-                                    }) { Text(stringResource(R.string.solicitar_liquidacion)) }
-                                }
-                            }
-                            op.status == OperationStatus.EN_LIQUIDACION -> {
-                                if (me.can(Capability.OPERAR) && op.ownerId == me.id &&
-                                    op.canTransitionTo(OperationStatus.FINALIZADA)) {
-                                    TcPrimaryButton(onClick = { vm.run { opUC.confirmReceipt(me, op.id, op.version) } }) {
-                                        Text(stringResource(R.string.confirmar_recepcion))
+            item {
+                TcSection(title = stringResource(R.string.detalle)) {
+                    TcCard {
+                        TcKvRow(stringResource(R.string.tipo), op.type.label)
+                        TcKvRow("Origen", "${op.sourceCurrencyCode} (${formatMoneyShort(op.requestedAmount)})")
+                        TcKvRow(stringResource(R.string.destino), op.targetCurrencyCode)
+                        op.estimatedTargetAmount?.let { TcKvRow(stringResource(R.string.estimacion), formatMoneyShort(it)) }
+                        op.finalTargetAmount?.let { TcKvRow(stringResource(R.string.monto_final), formatMoneyShort(it)) }
+                        op.appliedRateValue?.let { TcKvRow(stringResource(R.string.tasa_aplicada), it.toPlainString()) }
+                        op.appliedRateAt?.let { TcKvRow(stringResource(R.string.tasa_vigente_desde), formatInstant(it)) }
+                        op.destinationSnapshot?.let { snap ->
+                            val d = Destination.parseSnapshot(snap)
+                            TcKvRow("Destino liquidación", "${d["label"]} — ${d["institution"]}")
+                        }
+                        op.depositDestinationSnapshot?.let { snap ->
+                            val d = Destination.parseSnapshot(snap)
+                            val detail = d["account"]?.takeIf { it.isNotBlank() }
+                                ?: d["wallet"]?.takeIf { it.isNotBlank() }
+                                ?: d["qr"]?.takeIf { it.isNotBlank() }
+                            TcKvRow("Depositar en", "${d["label"]} — ${d["institution"]}" +
+                                (detail?.let { " · $it" } ?: ""))
+                        }
+                        op.thirdPartyDestinationId?.let { destId ->
+                            // D08/ADR-009: autorización de cuenta de terceros visible
+                            // en la tarjeta de la operación.
+                            val dName = destinations.firstOrNull { it.id == destId }?.label
+                                ?: Destination.parseSnapshot(op.destinationSnapshot ?: "")["label"]
+                            TcSection(title = stringResource(R.string.cuenta_de_terceros)) {
+                                TcCard {
+                                    TcKvRow("Destino", dName ?: "${destId.take(13)} (terceros)")
+                                    op.thirdPartyDeclaredBy?.let { TcKvRow(stringResource(R.string.declarada_por), it.take(13)) }
+                                    op.thirdPartyDeclaredReason?.let { TcKvRow(stringResource(R.string.motivo), it) }
+                                    op.thirdPartyApprovedBy?.let { TcKvRow(stringResource(R.string.aprobada_por), it.take(13)) }
+                                    op.thirdPartyRejectionReason?.let { TcKvRow(stringResource(R.string.rechazada), it) }
+                                    when {
+                                        op.thirdPartyApprovedBy != null ->
+                                            Text(stringResource(R.string.autorizada_por_operaciones), style = TcType.Body01, color = TcColor.PrimaryAction)
+                                        op.thirdPartyRejectionReason != null ->
+                                            Text(stringResource(R.string.rechazada_requiere_nueva_declaracion), style = TcType.Body01, color = TcColor.Error)
+                                        op.thirdPartyDeclaredBy != null ->
+                                            Text(stringResource(R.string.pendiente_de_revision_por_operaciones), style = TcType.Body01, color = TcColor.TextSecondary)
                                     }
                                 }
                             }
                         }
-                        if (!op.isTerminal && op.canTransitionTo(OperationStatus.CANCELADA) && me.can(Capability.OPERAR)) {
-                            TcDangerButton(onClick = {
-                                vm.run { opUC.cancel(me, op.id, "Cancelada por el usuario", op.version) }
-                            }) { Text(stringResource(R.string.cancelar_operacion)) }
-                        }
+                        op.rejectReason?.let { TcKvRow(stringResource(R.string.motivo_rechazo), it) }
+                        op.cancelReason?.let { TcKvRow(stringResource(R.string.motivo_cancelacion), it) }
                     }
                 }
             }
-        }
 
-        if (showEditDraft) {
+            // Acciones por estado y capacidad. Las transiciones se ofrecen solo
+            // si la FSM las permite (OperationStatus.allowedTransitions) — la UI
+            // no duplica la lógica, solo consulta canTransitionTo.
             item {
-                // Diálogo con campo de texto: TcConfirmationDialog no admite
-                // contenido libre; campos y botones ya son Tc*.
-                AlertDialog(
-                    onDismissRequest = { showEditDraft = false },
-                    containerColor = TcColor.SuperficiePrimaria,
-                    title = { Text(stringResource(R.string.editar_borrador), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
-                    text = {
-                        TcTextField(
-                            value = draftAmount,
-                            onValueChange = { draftAmount = it },
-                            label = "Monto (${op.sourceCurrencyCode})",
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        )
-                    },
-                    confirmButton = {
-                        TcPrimaryButton(onClick = {
-                            val m = Money.parseOrNull(op.sourceCurrencyCode, draftAmount)
-                            if (m != null) {
-                                vm.run { opUC.updateDraft(me, op.id, m, op.version) }
-                            }
-                            showEditDraft = false
-                        }) { Text(stringResource(R.string.guardar)) }
-                    },
-                    dismissButton = { TcTextButton(onClick = { showEditDraft = false }) { Text(stringResource(R.string.cancelar)) } },
-                )
-            }
-        }
-
-        if (showDestPicker) {
-            item {
-                AlertDialog(
-                    onDismissRequest = { showDestPicker = false },
-                    containerColor = TcColor.SuperficiePrimaria,
-                    title = { Text(stringResource(R.string.seleccionar_destino), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
-                    text = {
-                        Column {
-                            destinations.forEach { d ->
-                                TcTextButton(onClick = {
-                                    vm.run {
-                                        if (destPickerForOwner) {
-                                            opUC.confirmPayoutDestination(me, op.id, d.id, op.version)
-                                        } else {
-                                            opUC.requestLiquidation(me, op.id, d.id, op.version)
-                                        }
-                                    }
-                                    showDestPicker = false
-                                }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("${d.label} — ${d.institution} (${d.currencyCode})" +
-                                        if (d.thirdParty) " · cuenta de terceros" else "")
-                                }
-                            }
-                            if (destinations.isEmpty()) {
-                                Text("No hay destinos vigentes para ${op.targetCurrencyCode}",
-                                    style = TcType.Body01, color = TcColor.TextSecondary)
-                            }
-                        }
-                    },
-                    confirmButton = {},
-                    dismissButton = { TcTextButton(onClick = { showDestPicker = false }) { Text(stringResource(R.string.cerrar)) } },
-                )
-            }
-        }
-
-        if (showThirdPartyDeclare) {
-            item {
-                AlertDialog(
-                    onDismissRequest = { showThirdPartyDeclare = false },
-                    containerColor = TcColor.SuperficiePrimaria,
-                    title = { Text(stringResource(R.string.declarar_cuenta_de_terceros), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
-                    text = {
+                TcSection(title = stringResource(R.string.acciones)) {
+                    TcCard {
                         Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
-                            Text(
-                                stringResource(R.string.el_pago_se_dirige_a_una_cuenta_de_un_tercero_dec),
-                                style = TcType.Body01,
-                                color = TcColor.TextSecondary,
-                            )
-                            TcTextField(
-                                value = thirdPartyReason,
-                                onValueChange = { thirdPartyReason = it },
-                                label = stringResource(R.string.motivo_de_la_declaracion),
-                            )
-                        }
-                    },
-                    confirmButton = {
-                        TcPrimaryButton(
-                            enabled = thirdPartyReason.isNotBlank(),
-                            onClick = {
-                                vm.run {
-                                    opUC.declareThirdPartyDestination(me, op.id,
-                                        thirdPartyReason, op.version)
+                            when {
+                                op.status == OperationStatus.BORRADOR && me.can(Capability.OPERAR) -> {
+                                    TcSecondaryButton(onClick = {
+                                        draftAmount = op.requestedAmount.toPlainString()
+                                        showEditDraft = true
+                                    }) { Text(stringResource(R.string.editar_borrador)) }
+                                    if (op.canTransitionTo(OperationStatus.PENDIENTE)) {
+                                        TcPrimaryButton(onClick = { vm.run { opUC.submit(me, op.id, op.version) } }) {
+                                            Text(stringResource(R.string.enviar_a_pendiente))
+                                        }
+                                    }
                                 }
-                                thirdPartyReason = ""
-                                showThirdPartyDeclare = false
-                            },
-                        ) { Text(stringResource(R.string.declarar)) }
-                    },
-                    dismissButton = { TcTextButton(onClick = { showThirdPartyDeclare = false }) { Text(stringResource(R.string.cancelar)) } },
-                )
-            }
-        }
-
-        item {
-            TcSection(title = "Movimientos (${opMovements.size})") {
-                TcCard {
-                    if (opMovements.isEmpty()) {
-                        Text(stringResource(R.string.sin_movimientos_asociados), style = TcType.Body01, color = TcColor.TextSecondary)
-                    }
-                    opMovements.forEach { m ->
-                        Row(
-                            Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space02 / 2),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                "${m.operationRole?.label ?: ""} ${formatMoneyShort(m.amount)} — ${m.status.label}",
-                                style = TcType.Body01,
-                                color = TcColor.TextPrimary,
-                            )
-                            TcStatusChip(label = m.status.label, color = tcStatusTone(m.status.name))
+                                op.status == OperationStatus.PENDIENTE -> {
+                                    Text(stringResource(R.string.esperando_movimiento_de_origen_y_verificacion), style = TcType.Body01, color = TcColor.TextSecondary)
+                                }
+                                op.status == OperationStatus.EN_VERIFICACION && me.can(Capability.VERIFICAR) -> {
+                                    if (op.canTransitionTo(OperationStatus.PENDIENTE_LIQUIDACION)) {
+                                        TcPrimaryButton(onClick = { vm.run { opUC.approveForLiquidation(me, op.id, op.version) } }) {
+                                            Text(stringResource(R.string.aprobar_para_liquidacion))
+                                        }
+                                    }
+                                    TcTextField(
+                                        value = reason,
+                                        onValueChange = { reason = it },
+                                        label = stringResource(R.string.motivo_para_rechazar),
+                                        singleLine = true,
+                                    )
+                                    if (op.canTransitionTo(OperationStatus.RECHAZADA)) {
+                                        TcDangerButton(onClick = {
+                                            vm.run { opUC.reject(me, op.id, reason.ifBlank { "Rechazado en revisión" }, op.version) }
+                                        }) { Text(stringResource(R.string.rechazar)) }
+                                    }
+                                }
+                                op.status == OperationStatus.PENDIENTE_LIQUIDACION -> {
+                                    // Destino de pago confirmado por el titular (G-LIQ-03).
+                                    op.destinationSnapshot?.let { snap ->
+                                        val d = Destination.parseSnapshot(snap)
+                                        Text("Destino de pago: ${d["label"]} — ${d["institution"]}",
+                                            style = TcType.Body01, color = TcColor.TextSecondary)
+                                    }
+                                    if (me.can(Capability.OPERAR) && op.ownerId == me.id) {
+                                        TcSecondaryButton(onClick = {
+                                            destPickerForOwner = true
+                                            showDestPicker = true
+                                        }) {
+                                            Text(if (op.destinationId == null) stringResource(R.string.confirmar_destino_de_pago)
+                                                else "Cambiar destino de pago")
+                                        }
+                                        // D08: si el destino confirmado es de terceros y no
+                                        // hay autorización vigente, el titular lo declara.
+                                        val payoutThirdParty = destinations.firstOrNull {
+                                            it.id == op.destinationId && it.thirdParty
+                                        } != null
+                                        if (payoutThirdParty && op.thirdPartyApprovedBy == null &&
+                                            op.thirdPartyDeclaredBy == null) {
+                                            TcSecondaryButton(onClick = { showThirdPartyDeclare = true }) {
+                                                Text(stringResource(R.string.declarar_cuenta_de_terceros))
+                                            }
+                                        }
+                                    }
+                                    if (me.can(Capability.VERIFICAR) && op.thirdPartyDeclaredBy != null &&
+                                        op.thirdPartyApprovedBy == null && op.thirdPartyRejectionReason == null) {
+                                        // Revisión OPERACIONES de la declaración (D08).
+                                        TcSecondaryButton(onClick = {
+                                            vm.run {
+                                                opUC.reviewThirdPartyDestination(me, op.id, approve = true,
+                                                    expectedVersion = op.version)
+                                            }
+                                        }) { Text(stringResource(R.string.aprobar_cuenta_de_terceros)) }
+                                        TcSecondaryButton(onClick = {
+                                            vm.run {
+                                                opUC.reviewThirdPartyDestination(me, op.id, approve = false,
+                                                    rejectionReason = reason.ifBlank { "Declaración no procedente" },
+                                                    expectedVersion = op.version)
+                                            }
+                                        }) { Text(stringResource(R.string.rechazar_cuenta_de_terceros)) }
+                                    }
+                                    if (me.can(Capability.LIQUIDAR) &&
+                                        op.canTransitionTo(OperationStatus.EN_LIQUIDACION)) {
+                                        TcSecondaryButton(onClick = {
+                                            destPickerForOwner = false
+                                            showDestPicker = true
+                                        }) { Text(stringResource(R.string.solicitar_liquidacion)) }
+                                    }
+                                }
+                                op.status == OperationStatus.EN_LIQUIDACION -> {
+                                    if (me.can(Capability.OPERAR) && op.ownerId == me.id &&
+                                        op.canTransitionTo(OperationStatus.FINALIZADA)) {
+                                        TcPrimaryButton(onClick = { vm.run { opUC.confirmReceipt(me, op.id, op.version) } }) {
+                                            Text(stringResource(R.string.confirmar_recepcion))
+                                        }
+                                    }
+                                }
+                            }
+                            if (!op.isTerminal && op.canTransitionTo(OperationStatus.CANCELADA) && me.can(Capability.OPERAR)) {
+                                TcDangerButton(onClick = {
+                                    vm.run { opUC.cancel(me, op.id, "Cancelada por el usuario", op.version) }
+                                }) { Text(stringResource(R.string.cancelar_operacion)) }
+                            }
                         }
                     }
                 }
             }
-        }
 
-        item {
-            TcSection(title = "Evidencias (${opEvidences.size})") {
-                TcCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
-                        opEvidences.forEach { e ->
+
+            item {
+                TcSection(title = "Movimientos (${opMovements.size})") {
+                    TcCard {
+                        if (opMovements.isEmpty()) {
+                            Text(stringResource(R.string.sin_movimientos_asociados), style = TcType.Body01, color = TcColor.TextSecondary)
+                        }
+                        opMovements.forEach { m ->
                             Row(
                                 Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space02 / 2),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(e.fileName, style = TcType.Body01, color = TcColor.TextPrimary)
-                                    Text(e.reviewStatus.label, style = TcType.Label01, color = TcColor.TextSecondary)
-                                }
-                                TcStatusChip(label = e.reviewStatus.label, color = tcStatusTone(e.reviewStatus.name))
+                                Text(
+                                    "${m.operationRole?.label ?: ""} ${formatMoneyShort(m.amount)} — ${m.status.label}",
+                                    style = TcType.Body01,
+                                    color = TcColor.TextPrimary,
+                                )
+                                TcStatusChip(label = m.status.label, color = tcStatusTone(m.status.name))
                             }
-                        }
-                        if (me.can(Capability.OPERAR)) {
-                            TcSecondaryButton(onClick = {
-                                evidencePicker.launch(arrayOf("image/*", "application/pdf"))
-                            }) { Text(stringResource(R.string.adjuntar_comprobante)) }
                         }
                     }
                 }
             }
-        }
 
-        if (opIncidences.isNotEmpty()) {
             item {
-                TcSection(title = stringResource(R.string.incidencias)) {
+                TcSection(title = "Evidencias (${opEvidences.size})") {
                     TcCard {
-                        opIncidences.forEach { inc ->
-                            Text("• ${inc.type.label}: ${inc.description} (${inc.status.label})",
-                                style = TcType.Body01, color = TcColor.TextPrimary)
+                        Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
+                            opEvidences.forEach { e ->
+                                Row(
+                                    Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space02 / 2),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(e.fileName, style = TcType.Body01, color = TcColor.TextPrimary)
+                                        Text(e.reviewStatus.label, style = TcType.Label01, color = TcColor.TextSecondary)
+                                    }
+                                    TcStatusChip(label = e.reviewStatus.label, color = tcStatusTone(e.reviewStatus.name))
+                                }
+                            }
+                            if (me.can(Capability.OPERAR)) {
+                                TcSecondaryButton(onClick = {
+                                    evidencePicker.launch(arrayOf("image/*", "application/pdf"))
+                                }) { Text(stringResource(R.string.adjuntar_comprobante)) }
+                            }
                         }
                     }
                 }
             }
-        }
 
-        item {
-            TcSection(title = "Notas (${notes.size})") {
-                TcCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
-                        if (pendingInfo) {
-                            Text(stringResource(R.string.hay_una_solicitud_de_informacion_pendiente),
-                                style = TcType.Label01,
-                                color = TcColor.Info)
+            if (opIncidences.isNotEmpty()) {
+                item {
+                    TcSection(title = stringResource(R.string.incidencias)) {
+                        TcCard {
+                            opIncidences.forEach { inc ->
+                                Text("• ${inc.type.label}: ${inc.description} (${inc.status.label})",
+                                    style = TcType.Body01, color = TcColor.TextPrimary)
+                            }
                         }
-                        notes.takeLast(20).forEach { n ->
-                            Column(Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space02 / 2)) {
-                                Text("${formatInstant(n.createdAt)} — ${n.kind.label} · ${n.authorRole} ${n.authorId.take(8)}",
+                    }
+                }
+            }
+
+            item {
+                TcSection(title = "Notas (${notes.size})") {
+                    TcCard {
+                        Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                            if (pendingInfo) {
+                                Text(stringResource(R.string.hay_una_solicitud_de_informacion_pendiente),
                                     style = TcType.Label01,
-                                    color = TcColor.TextSecondary)
-                                Text(n.body, style = TcType.Body01, color = TcColor.TextPrimary)
+                                    color = TcColor.Info)
+                            }
+                            notes.takeLast(20).forEach { n ->
+                                Column(Modifier.fillMaxWidth().padding(vertical = TcSpacing.Space02 / 2)) {
+                                    Text("${formatInstant(n.createdAt)} — ${n.kind.label} · ${n.authorRole} ${n.authorId.take(8)}",
+                                        style = TcType.Label01,
+                                        color = TcColor.TextSecondary)
+                                    Text(n.body, style = TcType.Body01, color = TcColor.TextPrimary)
+                                }
+                            }
+                            if (me.can(Capability.OPERAR)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
+                                    noteKinds.forEach { k ->
+                                        TcFilterChip(
+                                            selected = noteKind == k,
+                                            onClick = { noteKind = k },
+                                            label = k.label,
+                                        )
+                                    }
+                                }
+                                TcTextField(noteBody, { noteBody = it },
+                                    label = stringResource(R.string.agregar_nota))
+                                TcSecondaryButton(enabled = noteBody.isNotBlank(), onClick = {
+                                    scope.launch {
+                                        vm.noteUC.addNote(me, op.id, noteKind, noteBody)
+                                        noteBody = ""
+                                    }
+                                }) { Text(stringResource(R.string.agregar)) }
                             }
                         }
-                        if (me.can(Capability.OPERAR)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(TcSpacing.Space02)) {
-                                noteKinds.forEach { k ->
-                                    TcFilterChip(
-                                        selected = noteKind == k,
-                                        onClick = { noteKind = k },
-                                        label = k.label,
-                                    )
-                                }
-                            }
-                            TcTextField(noteBody, { noteBody = it },
-                                label = stringResource(R.string.agregar_nota))
-                            TcSecondaryButton(enabled = noteBody.isNotBlank(), onClick = {
-                                scope.launch {
-                                    vm.noteUC.addNote(me, op.id, noteKind, noteBody)
-                                    noteBody = ""
-                                }
-                            }) { Text(stringResource(R.string.agregar)) }
+                    }
+                }
+            }
+
+            item {
+                TcSection(title = "Auditoría (${auditEvents.size})") {
+                    TcCard {
+                        auditEvents.takeLast(15).forEach { ev ->
+                            Text("${formatInstant(ev.at)} — ${ev.action} (${ev.actorId})",
+                                style = TcType.Label01,
+                                color = TcColor.TextSecondary)
                         }
                     }
                 }
             }
         }
+        if (showEditDraft) {
+            // Diálogo con campo de texto: TcConfirmationDialog no admite
+            // contenido libre; campos y botones ya son Tc*.
+            AlertDialog(
+                onDismissRequest = { showEditDraft = false },
+                containerColor = TcColor.SuperficiePrimaria,
+                title = { Text(stringResource(R.string.editar_borrador), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
+                text = {
+                    TcTextField(
+                        value = draftAmount,
+                        onValueChange = { draftAmount = it },
+                        label = "Monto (${op.sourceCurrencyCode})",
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    )
+                },
+                confirmButton = {
+                    TcPrimaryButton(onClick = {
+                        val m = Money.parseOrNull(op.sourceCurrencyCode, draftAmount)
+                        if (m != null) {
+                            vm.run { opUC.updateDraft(me, op.id, m, op.version) }
+                        }
+                        showEditDraft = false
+                    }) { Text(stringResource(R.string.guardar)) }
+                },
+                dismissButton = { TcTextButton(onClick = { showEditDraft = false }) { Text(stringResource(R.string.cancelar)) } },
+            )
+        }
 
-        item {
-            TcSection(title = "Auditoría (${auditEvents.size})") {
-                TcCard {
-                    auditEvents.takeLast(15).forEach { ev ->
-                        Text("${formatInstant(ev.at)} — ${ev.action} (${ev.actorId})",
-                            style = TcType.Label01,
-                            color = TcColor.TextSecondary)
+        if (showDestPicker) {
+            AlertDialog(
+                onDismissRequest = { showDestPicker = false },
+                containerColor = TcColor.SuperficiePrimaria,
+                title = { Text(stringResource(R.string.seleccionar_destino), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
+                text = {
+                    Column {
+                        destinations.forEach { d ->
+                            TcTextButton(onClick = {
+                                vm.run {
+                                    if (destPickerForOwner) {
+                                        opUC.confirmPayoutDestination(me, op.id, d.id, op.version)
+                                    } else {
+                                        opUC.requestLiquidation(me, op.id, d.id, op.version)
+                                    }
+                                }
+                                showDestPicker = false
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text("${d.label} — ${d.institution} (${d.currencyCode})" +
+                                    if (d.thirdParty) " · cuenta de terceros" else "")
+                            }
+                        }
+                        if (destinations.isEmpty()) {
+                            Text("No hay destinos vigentes para ${op.targetCurrencyCode}",
+                                style = TcType.Body01, color = TcColor.TextSecondary)
+                        }
                     }
-                }
-            }
+                },
+                confirmButton = {},
+                dismissButton = { TcTextButton(onClick = { showDestPicker = false }) { Text(stringResource(R.string.cerrar)) } },
+            )
+        }
+
+        if (showThirdPartyDeclare) {
+            AlertDialog(
+                onDismissRequest = { showThirdPartyDeclare = false },
+                containerColor = TcColor.SuperficiePrimaria,
+                title = { Text(stringResource(R.string.declarar_cuenta_de_terceros), style = TcTypography.HeadlineMedium, color = TcColor.TextPrimary) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(TcSpacing.Space03)) {
+                        Text(
+                            stringResource(R.string.el_pago_se_dirige_a_una_cuenta_de_un_tercero_dec),
+                            style = TcType.Body01,
+                            color = TcColor.TextSecondary,
+                        )
+                        TcTextField(
+                            value = thirdPartyReason,
+                            onValueChange = { thirdPartyReason = it },
+                            label = stringResource(R.string.motivo_de_la_declaracion),
+                        )
+                    }
+                },
+                confirmButton = {
+                    TcPrimaryButton(
+                        enabled = thirdPartyReason.isNotBlank(),
+                        onClick = {
+                            vm.run {
+                                opUC.declareThirdPartyDestination(me, op.id,
+                                    thirdPartyReason, op.version)
+                            }
+                            thirdPartyReason = ""
+                            showThirdPartyDeclare = false
+                        },
+                    ) { Text(stringResource(R.string.declarar)) }
+                },
+                dismissButton = { TcTextButton(onClick = { showThirdPartyDeclare = false }) { Text(stringResource(R.string.cancelar)) } },
+            )
         }
     }
 }
-
