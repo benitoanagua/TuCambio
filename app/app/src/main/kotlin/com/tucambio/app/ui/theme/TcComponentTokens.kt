@@ -70,4 +70,17 @@ object TcComponentTokens {
         val SelectionStrokeWidth = 3.dp
         val SelectionBorderWidth = 1.dp
     }
+
+    /** Switch Carbon: píldora con círculo deslizante. */
+    object Switch {
+        val TrackWidth = 44.dp
+        val TrackHeight = 20.dp
+        val ThumbSize = 16.dp
+        val Padding = TcSpacing.Space01
+    }
+
+    /** RadioButton Carbon: círculo con borde y punto central al marcar. */
+    object RadioButton {
+        val Size = TcIcons.Lg
+    }
 }

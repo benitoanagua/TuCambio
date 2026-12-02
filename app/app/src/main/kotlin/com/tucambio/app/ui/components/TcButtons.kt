@@ -29,6 +29,10 @@ import androidx.compose.ui.unit.Dp
 /**
  * Contenedor base de botón Carbon: fondo plano, borde opcional, recto
  * (0 dp), área táctil ≥48dp, sin ripple ni elevación tonal (ADR-034).
+ *
+ * Incluye Focus Ring Carbon: borde sólido de 2dp en `TcColor.BorderFocus`
+ * con offset de 1dp hacia afuera. El anillo se aplica cuando el componente
+ * está habilitado e interactivo.
  */
 @Composable
 private fun CarbonButtonContainer(
@@ -44,9 +48,14 @@ private fun CarbonButtonContainer(
         modifier = modifier
             .heightIn(min = TcComponentTokens.Button.MinHeight)
             .widthIn(min = TcSpacing.TouchTarget)
+            .defaultMinSize(minWidth = TcSpacing.TouchTarget, minHeight = TcSpacing.TouchTarget)
+            .border(
+                if (enabled) BorderStroke(BorderFocus, TcColor.BorderFocus) else BorderStroke(BorderThin, Color.Transparent),
+                RectangleShape,
+            )
+            .padding(if (enabled) BorderThin else TcRadii.None)
             .then(Modifier.border(border ?: BorderStroke(BorderThin, Color.Transparent), RectangleShape))
             .background(containerColor, shape = RectangleShape)
-            .defaultMinSize(minWidth = TcSpacing.TouchTarget, minHeight = TcSpacing.TouchTarget)
             .clickable(enabled = enabled, onClick = onClick, role = Role.Button),
         contentAlignment = Alignment.Center,
     ) {
@@ -85,7 +94,7 @@ fun TcPrimaryButton(
                     vertical = TcSpacing.ButtonVertical,
                 ),
                 horizontalArrangement = Arrangement.Center,
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 content()
             }
@@ -116,7 +125,7 @@ fun TcSecondaryButton(
                 vertical = TcSpacing.ButtonVertical,
             ),
             horizontalArrangement = Arrangement.Center,
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             content()
         }
@@ -144,7 +153,7 @@ fun TcTextButton(
                 vertical = TcSpacing.ButtonVertical,
             ),
             horizontalArrangement = Arrangement.Center,
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             content()
         }
@@ -180,7 +189,7 @@ fun TcDangerButton(
                     vertical = TcSpacing.ButtonVertical,
                 ),
                 horizontalArrangement = Arrangement.Center,
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 content()
             }
